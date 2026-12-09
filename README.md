@@ -3,7 +3,7 @@
 [![CAF Agent of the Week](https://img.shields.io/badge/CAF-Agent%20of%20the%20Week-blue)](https://github.com/AI-ModCon/BaseCAF_agent_of_the_week/blob/main/AotW-05-A2MC.md)
 
 **Status:** Implementation Complete <br>
-**Version:** 2.826 <br>
+**Version:** 2.827 <br>
 **Purpose:** Fully autonomous multi-target calibration of process-based environmental models using AI API + HPC + RAG/GraphRAG + Adaptive Memory. This repo is the **non-CIME line** (EcoSIM, PFLOTRAN, ATS, DVM-DOS-TEM, ecosys); for a CIME-configured Earth system model see **Which A2MC do you want?** below.
 
 > **New here? Start with the [Getting Started tutorial](https://jingtao-lbl.github.io/A2MC/tutorial/A2MC_Getting_Started.html).** It takes you from a machine with nothing installed to a calibration case ready for its first round: installing and signing in to Claude Code, cloning, the Python environment, building your model, and creating your case with the agent. In a clone it is `docs/tutorial/A2MC_Getting_Started.html`, one self-contained page you can open directly in a browser. For the full operational detail afterwards — configuration reference, per-phase behavior, module APIs, knowledge-system internals, state persistence, cost, and reporting — see the [**A2MC User Guide**](docs/a2mc_reference/user_guide.md).
@@ -84,12 +84,6 @@ A2MC is **model-aware**: the same repo calibrates several models, and each has i
 A discovery vetted by either agent is available to the other on the next run.
 
 ---
-
-## Architecture
-
-<p align="center">
-  <img src="plot/A2MC_Architecture.png" width="100%" alt="A2MC architecture: orchestrator state machine over reasoning, phase scripts, and shared tools">
-</p>
 
 ## The 7-phase workflow
 
