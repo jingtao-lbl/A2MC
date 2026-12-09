@@ -182,7 +182,39 @@ def test_P7_an_agreeing_shell_model_is_fine(tmp_path):
 
 
 def test_P8_a_model_without_a_store_is_refused_and_nothing_is_created(tmp_path):
-    """No FATES fallback, and no empty ATS store created in the repo."""
-    code, out = run(make_site(tmp_path, VERIFIED, models=["ats"]), *PROMOTE)
+    """No FATES fallback, and no empty store created in the repo. ATS was the example until it
+    gained a store (v2.642), so the case declares a model A2MC has not onboarded."""
+    assert not (ROOT / "memory" / "tem").exists(), "premise: the model must have no store"
+    code, out = run(make_site(tmp_path, VERIFIED, models=["tem"]), *PROMOTE)
     assert code == 2 and "has no knowledge store" in out, out
-    assert not (ROOT / "memory" / "ats").exists()
+    assert not (ROOT / "memory" / "tem").exists()
+
+
+# ---------------------------------------------------------------- the flat store MemoryManager writes
+
+def make_flat_site(tmp_path, discoveries, *, models=()):
+    """A case store as MemoryManager.add_discovery writes it: each entry a top-level key, beside an empty block."""
+    site = make_site(tmp_path, {}, models=models)
+    f = site / "memory" / "gained_knowledge" / "discoveries.json"
+    f.write_text(json.dumps({"_comment": "x", "discoveries": [], **discoveries}))
+    return site
+
+
+def test_a_flat_site_store_is_read(tmp_path):
+    """The tool read only the `discoveries` block and called every add_discovery-written store empty."""
+    code, out = run(make_flat_site(tmp_path, VERIFIED), "--list")
+    assert code == 0, out
+    assert "(1 discoveries)" in out and "carbon_gain_synergy" in out, out
+    code, out = run(make_flat_site(tmp_path / "b", VERIFIED), *PROMOTE)
+    assert code == 0 and "DRY RUN" in out, out
+
+
+def test_P2_matches_a_model_store_entry_by_its_id(tmp_path):
+    """A model store's list entry is keyed by a snake_case `id` and titled by a sentence `name`; a case key equal to
+    the id is the same discovery and must be refused, not promoted beside it."""
+    payload = json.loads(ECOSIM_STORE.read_text())["discoveries"]
+    existing_id = payload[0]["id"]
+    d = {existing_id: {"description": "d", "mechanism": "m", "verified": True, "confidence": 0.8}}
+    code, out = run(make_flat_site(tmp_path, d, models=["ecosim"]),
+                    "--name", existing_id, "--rationale", "r", "--dry-run")
+    assert code == 2 and "already in the ecosim model store" in out, out

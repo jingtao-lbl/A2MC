@@ -13,13 +13,21 @@ DERIVED, so it cannot go stale:
   - the SKILL -> checker edges, from every SKILL.md that names a `tools/check_*.py`
   - the AGENT HOOK nodes, from .claude/hooks/
 
-CURATED in docs/skill_graph/harness_data.yaml, because no parse yields it:
+CURATED in docs/a2mc_graph/harness_data.yaml, because no parse yields it:
   - what a gate pattern MEANS (`^memory/(dev_logs|ana_logs)` is "a development log")
   - the glosses
   - the RECIPROCAL bindings, which are a property of two checkers agreeing rather than of either
 
 A gate pattern with no mapping is REPORTED, not dropped silently: an unmapped gate is a checker
 whose subject nobody has named, which is exactly the thing this graph exists to make visible.
+
+ONE NAME, ONE KIND. Every node is keyed by its name alone, so a skill, a checker, an artifact and a
+hook may never share one: the first to claim it would keep it and the other would vanish, its edges
+attached to the wrong node, with nothing reported. `build()` raises `NameCollision` naming every
+shared name instead, and this script then writes nothing. The fix is always to rename the ARTIFACT
+or extra node in harness_data.yaml: the other names are interfaces (a skill's directory, a tool's
+filename, a registered hook's filename). Account:
+memory/dev_logs_adapterkit/20261029h_A_Skill_And_An_Artifact_May_Not_Share_A_Graph_Name.md.
 
 Usage:
     python3 tools/generate_harness_graph.py [--check]
@@ -29,6 +37,7 @@ Author: Jing Tao with Claude on Perlmutter.
 import argparse
 import html
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -36,7 +45,7 @@ ROOT = Path(__file__).resolve().parent.parent
 HOOK = ROOT / ".githooks" / "pre-commit"
 SKILLS = ROOT / ".claude" / "skills"
 AGENT_HOOKS = ROOT / ".claude" / "hooks"
-HERE = ROOT / "docs" / "skill_graph"
+HERE = ROOT / "docs" / "a2mc_graph"
 DATA = HERE / "harness_data.yaml"
 TEMPLATE = HERE / "harness_template.html"
 OUT = HERE / "A2MC_Harness_Network.html"
@@ -48,6 +57,12 @@ G_ART, G_SKILL, G_CHECK, G_GIT, G_AGENT = "meta", "knowledge", "phase", "calibra
 # A checker that verifies a link from BOTH ends gets its own group: neither half alone catches a
 # pointer that resolves to a real file containing none of the claimed content.
 G_RECIP = "authoring"
+KIND = {G_ART: "an artifact", G_SKILL: "a skill", G_CHECK: "a checker", G_GIT: "a git hook",
+        G_AGENT: "an agent hook", G_RECIP: "a checker"}
+
+
+class NameCollision(ValueError):
+    """Two kinds of node claimed one name. `args[0]` is the list of every clash found."""
 
 
 def load_yaml(p):
@@ -113,9 +128,23 @@ def hook_checks():
 def build(data):
     nodes, edges, warn = {}, [], []
     art = {k: tuple(v) for k, v in (data.get("artifacts") or {}).items()}
+    owner, clashes = {}, []
+
+    def claim(name, grp, gloss, source):
+        """Add a node, or keep the first gloss when the same KIND claims it again (a checker has
+        one claim per gate). A different kind claiming the name is recorded as a clash."""
+        if name not in owner:
+            owner[name] = (grp, source)
+            nodes[name] = (grp, gloss)
+        elif owner[name][0] != grp:
+            first_grp, first_src = owner[name]
+            msg = ("%r is %s (%s) and also %s (%s)"
+                   % (name, KIND.get(first_grp, first_grp), first_src, KIND.get(grp, grp), source))
+            if msg not in clashes:                       # a skill claims once per checker it names
+                clashes.append(msg)
 
     for name, (grp, gloss) in (data.get("extra_nodes") or {}).items():
-        nodes[name] = (grp, gloss)
+        claim(name, grp, gloss, "harness_data.yaml extra_nodes")
 
     seen_tools = set()
     for num, tool, gate in hook_checks():
@@ -125,13 +154,13 @@ def build(data):
         # computed its coverage over an incomplete set. An off-convention name is now WARNED rather
         # than used as grounds for exclusion.
         short = re.sub(r"^(check|validate)_", "", tool)
-        nodes.setdefault(short, (G_CHECK, "Check (%s): %s" % (num, tool)))
+        claim(short, G_CHECK, "Check (%s): %s" % (num, tool), "pre-commit check %s" % num)
         if tool not in seen_tools:
             edges.append(("pre-commit", short, "route", "check " + num))
             seen_tools.add(tool)
         if gate in art:
             a, gl = art[gate]
-            nodes.setdefault(a, (G_ART, gl))
+            claim(a, G_ART, gl, "harness_data.yaml artifacts, the gate of check %s" % num)
             edges.append((short, a, "support", "governs"))
         elif gate and gate != "(always)":
             warn.append("no artifact mapped for gate %r (check %s, %s)" % (gate[:46], num, tool))
@@ -145,13 +174,14 @@ def build(data):
         # keeps this from drawing an edge for every utility a skill happens to mention.
         for t in sorted(set(re.findall(r"tools/([a-z_]+)\.py", f.read_text(errors="replace")))):
             short = re.sub(r"^(check|validate)_", "", t)
-            if short in nodes:
-                nodes.setdefault(f.parent.name, (G_SKILL, "Skill: %s" % f.parent.name))
+            if short in nodes and nodes[short][0] == G_CHECK:
+                claim(f.parent.name, G_SKILL, "Skill: %s" % f.parent.name,
+                      ".claude/skills/%s/SKILL.md" % f.parent.name)
                 edges.append((f.parent.name, short, "route", "enforced by"))
 
     for name, gloss in (data.get("agent_hooks") or {}).items():
         if (AGENT_HOOKS / (name + ".py")).is_file():
-            nodes[name] = (G_AGENT, gloss)
+            claim(name, G_AGENT, gloss, ".claude/hooks/%s.py" % name)
         else:
             warn.append("agent hook %r is in the data file but not on disk" % name)
     for src, tgt, typ, lab in (data.get("agent_hook_edges") or []):
@@ -175,9 +205,21 @@ def build(data):
             if endp in nodes and nodes[endp][0] == G_CHECK:
                 nodes[endp] = (G_RECIP, nodes[endp][1] + " Verifies the link from both ends.")
 
+    if clashes:
+        raise NameCollision(clashes)
+
     linked = {x for e in edges for x in e[:2]}
     warn += ["%s is an ISOLATED node" % n for n in sorted(set(nodes) - linked)]
     return nodes, edges, warn
+
+
+def collision_report(exc):
+    """The lines to print for a NameCollision, shared by this script and harness_query."""
+    out = ["NAME COLLISION -- two kinds of node share a name, so the graph would silently merge them:"]
+    out += ["  %s" % c for c in exc.args[0]]
+    out.append("  Rename the artifact or extra node in docs/a2mc_graph/harness_data.yaml; the other "
+               "names are interfaces.")
+    return out
 
 
 
@@ -220,18 +262,37 @@ def render(nodes, edges, template=None, heading=None, desc=None):
             .replace("__DESC__", desc))
 
 
-def counts():
-    """The live numbers the overview's labels carry, so even a concept diagram cannot drift."""
-    checks = len(re.findall(r"^# \(\d+\)", HOOK.read_text(errors="replace"), re.M))
-    tools = sorted(set(re.findall(r"tools/([a-z_]+)\.py", HOOK.read_text(errors="replace"))))
-    skills = sorted(SKILLS.glob("*/SKILL.md"))
+def _tracked(root, pattern):
+    """The files git tracks under `root` that match a glob such as `tools/*.py` (`*` stays within one
+    directory). A committed page counts what the branch holds, never a file present on one disk only.
+    `root` must be the top of a git checkout: a folder inside some other repository would otherwise be
+    answered by that repository's index, so this stops rather than count the wrong tree."""
+    top = subprocess.run(["git", "-C", str(root), "rev-parse", "--show-toplevel"],
+                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True)
+    if top.returncode != 0 or Path(top.stdout.strip()).resolve() != Path(root).resolve():
+        raise SystemExit("counting tracked files needs %s to be the top of a git checkout" % root)
+    r = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--", ":(glob)" + pattern],
+                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True)
+    if r.returncode != 0:
+        raise SystemExit("counting tracked files: `git ls-files` failed in %s" % root)
+    return sorted(Path(root) / p for p in r.stdout.split("\0") if p)
+
+
+def counts(root=ROOT):
+    """The live numbers the overview's labels carry, so even a concept diagram cannot drift.
+    Files are counted as git tracks them in `root` (see `_tracked`)."""
+    hook = Path(root) / ".githooks" / "pre-commit"
+    checks = len(re.findall(r"^# \(\d+\)", hook.read_text(errors="replace"), re.M))
+    tools = sorted(set(re.findall(r"tools/([a-z_]+)\.py", hook.read_text(errors="replace"))))
+    skills = _tracked(root, ".claude/skills/*/SKILL.md")
     with_checker = [f for f in skills
                     if re.search(r"tools/(check|validate)_[a-z_]+\.py", f.read_text(errors="replace"))]
-    mem = [x for x in (ROOT / ".claude_memory").glob("*.md") if x.name != "MEMORY.md"]
+    # The bucket's MEMORY.md is its index and CLAUDE.md its own documentation; neither is a memory.
+    mem = [x for x in _tracked(root, ".claude_memory/*.md") if x.name not in ("MEMORY.md", "CLAUDE.md")]
     return {"skills": len(skills), "checks": checks, "checkers": len(tools),
-            "skills_with_checker": len(with_checker), "agenthooks": len(list(AGENT_HOOKS.glob("*.py"))),
-            "memories": len(mem), "devlogs": len(list((ROOT / "memory" / "dev_logs_adapterkit").glob("*.md"))),
-            "tools": len(list((ROOT / "tools").glob("*.py")))}
+            "skills_with_checker": len(with_checker), "agenthooks": len(_tracked(root, ".claude/hooks/*.py")),
+            "memories": len(mem), "devlogs": len(_tracked(root, "memory/dev_logs_adapterkit/*.md")),
+            "tools": len(_tracked(root, "tools/*.py"))}
 
 
 def build_overview(data, c):
@@ -265,7 +326,11 @@ def main():
         out = render(nodes, edges, OV_TEMPLATE,
                      heading=d["heading"], desc=" ".join(d["desc"].split()))
     else:
-        nodes, edges, warn = build(load_yaml(DATA))
+        try:
+            nodes, edges, warn = build(load_yaml(DATA))
+        except NameCollision as exc:
+            sys.stderr.write("\n".join(collision_report(exc)) + "\n")
+            return 2
         out = render(nodes, edges)
     for w in warn:
         print("  [warn] " + w)

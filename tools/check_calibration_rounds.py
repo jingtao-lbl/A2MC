@@ -8,7 +8,7 @@ drift from the config the run actually uses. Also confirms the referenced files
 exist. Exit 0 = all pass; exit 1 = at least one mismatch.
 
 Usage (source the site config first -- it auto-loads the machine config, v2.306):
-    source use_cases/<site>/config/<site>_config.sh
+    source use_cases/<Model>_<Case>/config/<case>_config.sh
     python tools/check_calibration_rounds.py --round 1
 
 Pairs with tools/generate_calibration_rounds.py. Author: Jing Tao with Claude.

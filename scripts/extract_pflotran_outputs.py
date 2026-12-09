@@ -194,13 +194,15 @@ def parse_args() -> argparse.Namespace:
 
 
 def main() -> int:
+    from tools.retired_names import refuse_retired
+    refuse_retired()
     args = parse_args()
     tape = args.from_tape or resolve_tape()
     out_path = args.output or default_registry_path(args.commit)
 
     if not tape.is_file():
         print(f"ERROR: reference tape not found: {tape}", file=sys.stderr)
-        print("       Set A2MC_PFLOTRAN_REFERENCE_MAS (or A2MC_PFLOTRAN_CASE_DIR), "
+        print("       Set A2MC_PFLOTRAN_REFERENCE_MAS (or A2MC_BASE_INPUT_DIR), "
               "or pass --from-tape.", file=sys.stderr)
         return 1
 

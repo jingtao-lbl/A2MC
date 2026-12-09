@@ -1,14 +1,13 @@
-# ATS case TEMPLATE
+# [Site Name] - A2MC ATS Use Case
 
-Copy this directory to `use_cases/ATS_<YourCase>/` and work through it. It is the ATS
-counterpart of `use_cases/PFLOTRAN_template/` and `use_cases/EcoSIM_template/`.
+**Location:** [City/Region, Country]
+**Coordinates:** [Lat, Lon]
+**System:** [e.g., headwater catchment, hillslope, column]
+**Status:** [Planning / Active / Complete]
 
-**Created 2026-08-25, and the reason is worth knowing before you use it.** `models/ats/`
-has shipped a complete adapter — spec, backend, parameter parser, output parser, datasets,
-prompts, 1141 lines — with **no case at all**, while EcoSIM and PFLOTRAN each had a
-template. So nothing in the repo exercised that adapter end to end, and a user onboarding
-ATS had no starting point. This closes the second half; the first half is still open, and
-§"What is not proven" below says exactly how far.
+ATS (the Advanced Terrestrial Simulator) is a **standalone C++ binary built inside Amanzi** (non-CIME), driven by an XML ParameterList **deck**: the deck IS the parameter file, and a parameter is addressed by its path in it. No ADSP/RGSP/TRANS phases, no `elm_options`, no PFT axis: its grouping axis is the mesh **region**. ATS writes no history tape; the outputs are the delimited-text observation files the deck's `observations` block names. See `models/ats/` for the adapter, `models/ats/BUILD.md` for the build, and `docs/ats-knowledge-base/` for the source-grounded wiki. **Time:** ATS counts model time from the deck's own start, so the calendar date of model day 0 is a fact of the case, stated on each target as `model_start_date`; its visualization output writes times in years of 365.25 days. ATS was proven by a first case's test run: `models/ats/BUILD.md` records it, and `ats-run-workflow` is how a case is run.
+
+---
 
 ## Folder map — and which skill governs each
 
@@ -25,91 +24,88 @@ ATS had no starting point. This closes the second half; the first half is still 
 | [`memory/phase_results/`](memory/phase_results/README.md) | self-documenting artifact folders, one per phase, sharing the log's stem | `plotting` · `calibration-log` |
 | [`memory/model_evolution/`](memory/model_evolution/README.md) | changes to the MODEL's source, and which round ran which binary | **`model-evolution`** · `log` |
 | [`memory/gained_knowledge/`](memory/gained_knowledge/README.md) | the curated KB — and the human gate in front of it | **`curate-knowledge`** · `inject-knowledge` |
+| [`memory/run_records_r01.json`](memory/run_records_r01.json) · [`memory/SIMULATIONS_r01.md`](memory/SIMULATIONS_r01.md) | the RUN LEDGER of this round's test runs, pilots, gates, probes and reruns, one file per round, and its table, which `tools/record_run_status.py` rewrites on every ledger write. A run is registered as it is submitted (`tools/submit_run.py`) and settled to the model's verdict when its job ends. A full config-generated Phase-0 ensemble is NOT recorded here: its record is that round's Phase-0 stem folder | **`phase5-testing`** (step 2c) · `phase0-design` · `round-housekeeping` |
+| `memory/workflow_state_offline_r{RR}.json` *(not shipped)* | the offline resume state: position, decisions, open threads. Written by `tools/workflow_state_offline.py` from Phase 0 on, and deliberately ABSENT from a template: the setup-stage router reads its presence as "setup is done", so a shipped one would make a new case look past setup | **`calibration-goal`** · `onboard-session` |
+| `CASE_STATE.json` · `TODO.md` *(not shipped)* | the case BOARD and the to-do list generated from it: the open items that outlive a round or that only a person can close (the setup gates, reviews, decisions, questions for the model's developers). Written by `tools/case_state.py`, which `tools/create_use_case.py` runs when the case is created; deliberately ABSENT from a template, which is not a case. Change both only through that tool: it rewrites `TODO.md` from the board on every change, and `python3 tools/case_state.py --case <this case>` lists what is ready | **`onboard-case`** (Step 3) |
 | [`reports/`](reports/README.md) | project-team-facing synthesis, tracing back to the logs and artifacts | **`write-report`** · `summarize-calibration-round` |
 
 **Above all of them:** `calibration-goal` drives the loop, and `calibration-discipline` says when a phase is actually finished rather than merely done.
 
-## ★ Every value in here is a placeholder, on purpose
+---
 
-Structure is wired; values are **not**. `targets.yaml` carries `observed: null` on every
-target, the config carries `<PLACEHOLDER>` on every path, and the parameter list has only
-commented example rows.
+## Overview
 
-That is the project's convention, not laziness: **wire the structure with null values and
-let the RED gate be the deliverable** ([[feedback_placeholder_targets_structure_not_values]]).
-A target with a plausible invented number is worse than a missing one, because it scores.
-A fabricated parameter list is worse than none, because it looks like a starting point.
+Brief description of the system and calibration goals.
 
-## What ATS does differently from every other onboarded model
+---
 
-| | ATS |
-|---|---|
-| **Run style** | standalone C++ binary, **non-CIME** → source `a2mc_noncime_config.sh`, never `a2mc_config.sh` ([[feedback_two_machine_configs_cime_vs_noncime]]) |
-| **Parameter file** | an **XML ParameterList deck**. A knob is a full path address (`a/b/c/leaf`), so `name` contains slashes, spaces and bracketed units |
-| **Grouping axis** | **`region`** — the mesh region / material. No PFT axis at all (`spec.py`: `grouping_axis="region"`, `default_groups=()`) |
-| **Outputs** | ATS writes its own observations; no host-model variables (`key_external_outputs=()`) |
+## Model setup
 
-### The grouping axis, and a verified consequence
+- **Mesh / regions:** [the mesh file, and the regions the observations are reduced over, e.g. `external_sides` for an outlet flux]
+- **Process kernels:** [the deck's PK tree, e.g. coupled surface-subsurface flow with snow and canopy water]
+- **Forcing:** [the meteorological forcing file, its time axis and its calendar]
+- **Initial state:** [a spin-up chain, or a restart checkpoint, and how it was made]
 
-ATS is the **third** axis type in this kit, after EcoSIM/FATES's integer PFT and PFLOTRAN's
-mineral names. Per the canonical template's axis rule, carry the region name in the `pft`
-column as the documented single-axis stopgap and declare the real axis — do **not** rename
-`pft`.
+---
 
-**Verified 2026-08-25 against a region-axis list** (`tests/test_bound_source_vocabulary.py`):
+## Validation Targets
 
-- `tools/check_bound_source.py` **reads it**.
-- `tools/param_spec.load_param_spec` **raises** on it (`pft='upland' is not an integer`),
-  exactly as it does for PFLOTRAN's minerals.
+`validation/targets.yaml` targets name an observation by `variable` and `region`, the two fields the deck's `observations` block declares; ATS has no `PFT<id>_<vartype>` bare-key convention, which is FATES-only. A daily outlet discharge series is scored with `reduce: discharge_series` (`models/ats/backend.py`), which converts the time-integrated molar flux to a depth per day and needs the start date of the model clock, the catchment area and the observation unit stated on the target. Read `models/ats/backend.py`'s `reduce_derived` before using any other reduce.
 
-So use the sampler path (`scripts/create_adapter_parameter_sample.py`, which is
-column-name based), not the canonical loader.
+| Target | Variable | Region | Reduce | Metric | Source |
+|---|---|---|---|---|---|
+| `[name]` | `surface-water_flux` | `[region]` | discharge_series | KGE (NSE and rescaled KGE reported) | [Citation] |
 
-## What is in here
+---
 
-| Path | What it is |
-|---|---|
-| `config/ats_template_config.sh` | the site config. Every `<PLACEHOLDER>` is deliberate |
-| `config/calibration_rounds.yaml` | the round record, with the `model_change_ledger` shape pre-wired |
-| `parameters/parameter_list_template.csv` | the parameter list, with the five-prefix `bound_source` vocabulary and commented examples only |
-| `validation/targets.yaml` | the targets, every `observed` null |
+## Data Sources
 
-## Getting started
+- **Observations:** [Source/Citation, gauge, period]
+- **Forcing:** [Source]
+- **Mesh / geometry:** [Source]
+
+---
+
+## Configuration
+
+Key site-specific settings (see `config/ats_<case>_config.sh`, sourced after `a2mc_noncime_config.sh`, **not** `a2mc_config.sh`, which is for the CIME-driven models):
 
 ```bash
-python tools/create_use_case.py --model ats --case <YourCase>   # never cp -r: it renames the config
-source use_cases/ATS_<YourCase>/config/ats_<yourcase>_config.sh # loads a2mc_noncime_config.sh itself
-python3 tools/check_stage_ready.py --case ATS_<YourCase>          # what is still outstanding?
+export A2MC_SITE_NAME="[Site Name]"
+export A2MC_MODEL_PATH="[path to the ATS checkout at the binary's commit]"
+export A2MC_ATS_BINARY="[path to the archived ats binary]"
+export A2MC_MODEL_BINARY="${A2MC_ATS_BINARY}"   # the shared name A2MC reads, set on the next line
+export A2MC_ATS_DECK="[path to the case deck, with absolute input paths]"
 ```
 
-Then work the `onboard-case` skill. Its interview → research plan → parameter list →
-Phase 0 arc is model-agnostic and applies here unchanged.
+---
 
-## What is NOT proven — read this before assuming a full round runs
+## Key Findings
 
-`models/ats/backend.py` states its own maturity in its class docstring:
+Document discoveries and lessons learned during calibration.
 
-> *"Standalone-ATS backend. Parameter/output I/O is complete; run wiring is v0.1."*
+### Discovery 1: [Name]
 
-Parameter parsing, output parsing and the spec are real and tested. The
-**submit / monitor / extract path is not proven end to end**, because until this template
-there was no ATS case to prove it with. Treat the first real case as onboarding the *run
-path* as well, and log what it takes — that is the gap this template exists to let someone
-close, and it will not close itself.
+**Description:** ...
 
-Two more things a first case will need that are not here, because both require domain
-content that would be fabrication to invent:
+**Mechanism:** ...
 
-1. **Real parameters, bounds and their `bound_source` provenance.** The five-prefix
-   vocabulary is documented in the parameter list's own header.
-2. **Real observations** for `targets.yaml`, with a `reduce` keyword confirmed against
-   `models/ats/backend.py`. An **unregistered** reduce keyword is the dangerous case: it
-   does not raise, it falls through to a snapshot and returns a plausible wrong number
-   (measured on EcoSIM, v2.247). If a target has no valid reducer, leave it undeclared and
-   say so in `not_yet_declared`.
+**Affected parameters:** ...
 
-## Related
+---
 
-- `models/ats/spec.py` — the parameter and output categories, the mechanism map, the axis
-- `use_cases/PFLOTRAN_template/` — the sibling non-CIME template this one mirrors
-- `use_cases/EcoSIM_BioCON/` — a real, worked adapter case, three rounds deep
+## Files
+
+| File | Description |
+|------|-------------|
+| `config/ats_<case>_config.sh` | Site configuration (sourced after `a2mc_noncime_config.sh`) |
+| `config/calibration_rounds.yaml` | Per-round record (parameters, ensembles, outcome) |
+| `parameters/*.csv` | Morris/Sobol parameter list, each parameter by its deck address |
+| `validation/targets.yaml` | Calibration targets + reduce + cost config. See `docs/24_Generic_Obs_Comparison_Plan.md` |
+
+---
+
+## References
+
+- [Relevant publications]
+- [Data sources]

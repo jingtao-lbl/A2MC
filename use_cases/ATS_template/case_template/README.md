@@ -22,7 +22,7 @@
 ## Traps worth not rediscovering
 
 - **The deck IS the parameter file**, and a parameter is addressed by its **path through the nested ParameterList**, not by a bare name.
-- **The run wiring is v0.1 and unproven.** `models/ats/backend.py` says so in its own docstring: a first real ATS case is onboarding the run path as well as the case.
+- **The case brings its own deck.** For ATS the deck is the case study (its mesh, regions, forcing and parameters), so this folder ships none; a case puts its deck here, or names one on project storage in `A2MC_ATS_DECK`, with absolute input paths (`scripts/derive_ats_deck.py`). The run wiring was proven by a first case's test run (`models/ats/BUILD.md`); `models/ats/backend.py` still calls it v0.1, and `ats-run-workflow` says which half has run on a real case.
 
 ## Phase 5 archives its submit scripts
 

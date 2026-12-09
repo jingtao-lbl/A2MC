@@ -1,0 +1,87 @@
+# =============================================================================
+# ecosys validation targets TEMPLATE — becomes use_cases/Ecosys_<Case>/validation/targets.yaml
+# =============================================================================
+# MODEL-SPECIFIC, SITE-AGNOSTIC. Every value below is a placeholder; the STRUCTURE is the model's.
+#
+# HOW AN ECOSYS TARGET IS WRITTEN (models/ecosys/backend.py reads these fields):
+#
+#   variable   the output column, as its header row names it (SHOOT_C, LEAF_C, GPP, WTR_1, ...).
+#              Its file must be switched on in the runscript's output-control entries.
+#   tape       REQUIRED. The output registry's name of the daily file the column is in
+#              (docs/ecosys-knowledge-base/ecosys_output_info_<commit>.yaml, `tapes`):
+#              soil_daily_carbon, soil_daily_water, soil_daily_nitrogen, soil_daily_phosphorus,
+#              soil_daily_heat (one file per cell per year), or plant_daily_carbon,
+#              plant_daily_water, plant_daily_nitrogen, plant_daily_phosphorus, plant_daily_heat
+#              (one file per cell per plant slot per year). Hourly tapes are not read yet.
+#   cell       the grid cell, [column, row] as the runscript's grid counts them (1-based). A
+#              one-cell deck may omit it. A transect case names the cell of every target.
+#   pft        the plant slot, 1-based, in the order the cell's plant-management file names
+#              them; `pfts: [1, 3]` sums several. With neither, a plant tape's value is the sum
+#              over every slot. Leave both out for a soil tape.
+#   year       the simulated year of the file read; required when the run has more than one.
+#   window     [first, last] day of year, inclusive. With `reduce`: mean, last or max. A plant
+#              file has no row on days its plant type is absent, so a window over such days
+#              holds no value.
+#   observed   the measured value, in the column's own units as the model writes them. A column
+#              whose `area_basis` in the registry is `landscape` is divided by the area of ALL
+#              cells, so on a multi-cell deck one cell's value is a fraction of its own.
+#
+# A TRANSECT (a deck of several cells): write one target per cell and plant group, with the
+# cell in the target's name, as `shoot_c_pft1_cell2` below. The backend refuses a target without
+# a `cell` on a multi-cell deck rather than reading the first cell. Scoring sees each per-cell
+# target on its own: nothing yet weights cells or scores the pattern along the slope.
+#
+# CALIBRATION DATA ONLY: a series kept for comparison and not scored does not belong here.
+# Raw observation files go in validation/data/.
+# =============================================================================
+
+
+site: MySite
+model: ecosys
+observation_source: <OBSERVATION_SOURCE>
+observation_period: "[the period the observations represent]"
+
+grouping_axis: pft
+
+cost_config:
+  error_method: relative_error
+  aggregation_method: rmsre
+  tolerance: 0.25
+  tolerance_type: relative
+
+targets:
+
+  shoot_c_pft1:
+    variable: SHOOT_C
+    tape: plant_daily_carbon
+    cell: [1, 1]
+    pft: 1
+    year: 2000
+    window: [182, 243]
+    reduce: max
+    observed: X.X
+    units: "g C m-2"
+    description: "[what was measured, and where the number comes from]"
+
+  shoot_c_pft1_cell2:              # a transect deck's second cell; DELETE in a one-cell case, where the backend refuses a cell the deck does not have
+    variable: SHOOT_C
+    tape: plant_daily_carbon
+    cell: [2, 1]
+    pft: 1
+    year: 2000
+    window: [182, 243]
+    reduce: max
+    observed: X.X
+    units: "g C m-2"
+    description: "[what was measured in this cell's position, and where the number comes from]"
+
+  soil_water_layer1:
+    variable: WTR_1
+    tape: soil_daily_water
+    cell: [1, 1]
+    year: 2000
+    window: [182, 243]
+    reduce: mean
+    observed: X.X
+    units: "[units]"
+    description: "[what was measured, and where the number comes from]"

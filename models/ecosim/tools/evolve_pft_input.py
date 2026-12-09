@@ -23,7 +23,7 @@ reads the binary's required per-PFT vars from ``spec.input_reader_sources`` via
 Typical use (BioCON test1_ex1 vs the api-2dea74d9 binary — 17 missing vars):
     python models/ecosim/tools/evolve_pft_input.py \
         --input  Offline/.../ds_input__pft_test__ex1.nc \
-        --checkout ~/EcoSIM \
+        --checkout /global/cfs/cdirs/m5199/jingtao/EcoSIM \
         --donor  input_data/ecosim_pftpar_20260520.nc \
         --out    Offline/.../ds_input__pft_test__ex1__evolved.nc
 

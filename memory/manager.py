@@ -906,7 +906,7 @@ class MemoryManager:
            - Used by generic knowledge (memory/gained_knowledge/discoveries.json)
            - Keyed by 'id' field (e.g., 'suplphos_rgsp_for_p_limitation')
         2. Flat format: {"discovery_name": {source, confidence, ...}, ...}
-           - Used by site-specific knowledge (use_cases/{site}/.../discoveries.json)
+           - Used by site-specific knowledge (use_cases/<Model>_<Case>/.../discoveries.json)
            - Key is the discovery name itself
 
         Both formats may coexist in the same file. Metadata fields (strings, lists)

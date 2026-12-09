@@ -68,7 +68,8 @@ it from memory. A bar carried in the head drifts across a long round.
 
 **And VERIFY the numbers you act on against the STEM FOLDER the log points at.** The general rule is
 `calibration-log`'s and is stated there: a phase log is a SYNTHESIS of its `phase_results/{stem}/`, the
-folder is upstream, and where the two disagree the folder wins. **Its Phase-6 application is the sharp
+folder is upstream, and where the two disagree the check starts in the folder, whose scripts and data can be
+re-run, without presuming the folder is right. **Its Phase-6 application is the sharp
 one**, because this phase is where a number stops being descriptive and starts deciding a verdict: the
 bar, the base's own scores and what each arm returned all get re-read from the script that computed them
 and the data file that holds them, before anything is ruled CONFIRMED or REFUTED. Prefer the mechanical
@@ -150,7 +151,7 @@ such figure at all, because nothing in its own run procedure asked for one.
 | model family | the driver for this step |
 |---|---|
 | **ELM / ELM-FATES** (CIME) | `tools/extract_and_plot_selected_cases.py`, below |
-| **a non-CIME adapter model** | that model's own run skill — `ecosim-run-workflow`, `pflotran-run-workflow`, `ats-run-workflow` — each owning its tape layout, its reducers and its calendar. For PFLOTRAN the panels are the ten outflow concentrations plus the hydrograph, scored through each target's own `reduce` via `tools/pflotran_evaluate_case.py`, on the target's OWN window (the chemistry ends at model hour 1574, the hydrograph at 1612 — they are different datasets and must not share one) |
+| **a non-CIME adapter model** | that model's own run skill — `ecosim-run-workflow`, `pflotran-run-workflow`, `ats-run-workflow`, `dvmdostem-run-workflow`, `ecosys-run-workflow` — each owning its tape layout, its reducers and its calendar. For PFLOTRAN the panels are the ten outflow concentrations plus the hydrograph, scored through each target's own `reduce` via `tools/pflotran_evaluate_case.py`, on the target's OWN window (the chemistry ends at model hour 1574, the hydrograph at 1612 — they are different datasets and must not share one) |
 
 If your model has no driver yet, **write the figure script into `phase_results/{stem}/` as canonical**
 and satisfy the requirement there; do not skip it because no tool exists. Score every series through
@@ -286,8 +287,9 @@ has already cleared.**
   source read that adds an edge; it never justifies one (PI, 2026-09-08).
   **A link the source shows and the graph lacks is a GAP, and it is staged, not written:** in the
   cycle report's `graph_gap_candidates.yaml` (`write-report` item 5, `tools/graph_gaps.py`), with its
-  source line, for a human to review at cycle end before `tools/graph_gaps.py promote` moves it to
-  `models/<model>/`; the build side (`wire-knowledge-graph`, `inject-knowledge`) adds it to the seed.
+  source line, reviewed at cycle end by the agent (citations re-verified at the round's commit, any
+  condition the edge holds under stated in its claim; PI, 2026-10-20) before `tools/graph_gaps.py promote`
+  moves it to `models/<model>/`; the build side (`wire-knowledge-graph`, `inject-knowledge`) adds it to the seed.
 
 ## Step 3b — promote reusable scripts into the shared library (round close)
 

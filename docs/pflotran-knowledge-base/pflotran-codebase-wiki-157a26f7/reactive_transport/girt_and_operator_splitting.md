@@ -302,7 +302,7 @@ internally: `RT_TEMPERATURE_FOLLOW_FLOW = 1`, `RT_TEMPERATURE_ISOTHERMAL = 2`,
 (`src/pflotran/pm_rt.F90:157-158`) — i.e. **transport diffusion is isothermal by default even
 when the flow mode is non-isothermal**, whereas reactions inherit the flow mode's setting.
 The resolution to booleans happens in `factory_subsurface.F90:471-494`
-(`FOLLOW_FLOW` maps to `option%flow%isothermal`). `option%transport%isothermal_transport` and
+(`RT_TEMPERATURE_FOLLOW_FLOW` maps to `option%flow%isothermal`). `option%transport%isothermal_transport` and
 `isothermal_reaction` both default `PETSC_TRUE` (`src/pflotran/option_transport.F90:131-132`).
 
 Setting `TRANSPORT_TEMPERATURE_DEPENDENCE ANISOTHERMAL` makes
@@ -351,7 +351,7 @@ Units are as coded. "Default" is the value in force when the card is absent.
 | `MULTIPLE_CONTINUUM` | `OPTIONS` | `pm_rt.F90:228-229` | — | off | enables secondary-continuum transport; multiplies accumulation by $\epsilon$ (`reactive_transport.F90:1155-1158`) |
 | `MULTIPLE_CONTINUUM_FIXED_DENSITY` | `OPTIONS` | `pm_rt.F90:230-231` | — | off | fixes secondary water density |
 | `TRANSPORT_TEMPERATURE_DEPENDENCE` | `OPTIONS` | `pm_rt.F90:255-266` | — | `ISOTHERMAL` (`pm_rt.F90:157`) | Arrhenius / $T^{1.8}$ scaling of $D_m$ |
-| `REACTION_TEMPERATURE_DEPENDENCE` | `OPTIONS` | `pm_rt.F90:267-278` | — | `FOLLOW_FLOW` (`pm_rt.F90:158`) | temperature dependence of reaction coefficients |
+| `REACTION_TEMPERATURE_DEPENDENCE` | `OPTIONS` | `pm_rt.F90:267-278` | — | follows the flow mode: the internal value `RT_TEMPERATURE_FOLLOW_FLOW` (`pm_rt.F90:158`), which no deck word sets; the card accepts only `ISOTHERMAL` and `ANISOTHERMAL` | temperature dependence of reaction coefficients |
 | `REFERENCE_TEMPERATURE` | `OPTIONS` | `pm_rt.F90:279-281` | °C (compared against database temperatures at `reaction_aux.F90:1244-1248`) | `UNINITIALIZED_DOUBLE` (`pm_rt.F90:159`); falls back to `option%flow%reference_temperature` (`factory_subsurface.F90:495-500`) | reference $T$ used to initialize reaction coefficients and to pick the database temperature |
 | `REFACTORED_CONVERGENCE` | `OPTIONS` | `pm_rt.F90:252-254` | — | off | alternate GIRT convergence test + post-convergence check |
 | `EXPLICIT_ADVECTION [limiter]` | `CHEMISTRY` (not `OPTIONS`) | `reaction.F90:841-866` | — | off | switches `option%itranmode` to `EXPLICIT_ADVECTION` (TVD). Errors if `nphase > 1`, if `ncomp /= naqcomp`, or if mass balance is on (`reactive_transport.F90:4367-4381`). Limiters: `UPWIND`/`MINMOD`/`MC`/`SUPERBEE`/`VANLEER` (`reaction.F90:847-861`) |

@@ -1,0 +1,53 @@
+{
+  "orphan_checks": [
+    "capability_map",
+    "generate_capability_index",
+    "phase_script_docs",
+    "source_notes",
+    "todo_scope"
+  ],
+  "skills_total": 58,
+  "skills_without_checker": [
+    "a2mc-init",
+    "add-fates-parameter",
+    "ats-run-workflow",
+    "build-surrogate",
+    "compare-calibration-rounds",
+    "curate-knowledge",
+    "ecosim-trait-check-refine",
+    "ecosim-version-drift",
+    "markdown-to-pdf",
+    "offline-testing-workflow",
+    "pflotran-run-workflow",
+    "port-param-file",
+    "restart-adapter-ensemble",
+    "restart-failed-jobs",
+    "scientific-analysis",
+    "summarize-calibration-round"
+  ],
+  "undeclared_gates": [
+    "tools/capability_map.py@commit",
+    "tools/case_script_index.py@edit",
+    "tools/check_memory_bucket.py@edit",
+    "tools/check_param_branch_sites.py@submit",
+    "tools/check_phase_script_docs.py@commit",
+    "tools/check_rag_queries.py@build",
+    "tools/check_source_notes.py@commit",
+    "tools/check_todo_scope.py@commit",
+    "tools/figure_provenance.py@turn-end",
+    "tools/generate_capability_index.py@commit",
+    "tools/harness_query.py@edit",
+    "tools/kb_network.py@source-read",
+    "tools/kb_network.py@submit",
+    "tools/kb_profile.py@build",
+    "tools/kb_profile.py@edit",
+    "tools/kb_profile.py@submit",
+    "tools/record_run_status.py@turn-end",
+    "tools/script_effects.py@edit",
+    "tools/script_effects.py@submit",
+    "tools/session_tmpdir.py@submit",
+    "tools/step_preflight.py@edit",
+    "tools/submit_run.py@submit"
+  ],
+  "ungoverned_artifacts": []
+}

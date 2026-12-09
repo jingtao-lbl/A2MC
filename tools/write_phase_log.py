@@ -34,6 +34,8 @@ one). It must define:
     COUNTERS   dict  -- iteration / calibration_round / experiment_count / skip_testing_count
     HANDSHAKE  dict  -- inherited_from / handed_to / next_action
     LOG        dict  -- the phase method's own kwargs, EXCLUDING title
+    STEM       str   -- optional; an existing stem this payload rewrites (a living log updated on a
+                        later day keeps its stem rather than being minted again under the new date)
 
 `LOG` is passed through verbatim, so this tool never has to know a phase's kwarg names and does not
 fork the contract when `PhaseLogger` gains a field. It is a thin front-end over the same API the
@@ -46,7 +48,11 @@ import argparse
 import importlib.util
 import os
 import pathlib
+import re
 import sys
+
+#: An offline stem: date, same-day letter(s), then the part TITLE and COUNTERS determine.
+STEM_RE = re.compile(r"^(?P<date>\d{8})(?P<letter>[a-z]+)(?P<suffix>_phase\d_.+)$")
 
 METHOD = {0: "log_design", 1: "log_exploration", 2: "log_screening", 3: "log_diagnosis",
           4: "log_hypothesis", 5: "log_testing", 6: "log_refinement"}
@@ -113,6 +119,25 @@ def main() -> int:
     # (3) ONE STRING, ONE STEM. The artifact dir and the log both derive from `title` here, and the
     # pairing is asserted below rather than left to a later checker.
     stem = lg.topic_stem(a.phase, title)
+
+    # (3b) A LIVING LOG KEEPS ITS STEM ACROSS DAYS. `topic_stem` reuses an existing stem only for
+    # the SAME date, so a log written at one phase's start and rewritten when its results land on a
+    # later day was minted again under the new date: one phase, two logs, two folders. A payload's
+    # STEM pins it when that stem is already on disk and agrees with TITLE and COUNTERS in
+    # everything but its date and letter; one that disagrees is refused rather than silently
+    # replaced. A STEM that is not yet a real stem (the template's placeholder) is ignored.
+    pinned = getattr(pl, "STEM", None)
+    m_pin, m_new = STEM_RE.match(pinned or ""), STEM_RE.match(stem)
+    if m_pin and m_new:
+        if m_pin.group("suffix") != m_new.group("suffix"):
+            raise SystemExit(
+                "ERROR: payload STEM does not match what TITLE and COUNTERS mint.\n"
+                "  STEM   : %s\n  minted : %s\n"
+                "  Fix the TITLE or the COUNTERS, or the STEM, so they name the same log." % (pinned, stem))
+        if (site_p / "memory" / "logs" / (pinned + ".md")).is_file() or \
+                (site_p / "memory" / "phase_results" / pinned).is_dir():
+            lg._offline_stems[(a.phase, lg._clean_descriptor(title))] = pinned
+            stem = pinned
     art = lg.topic_artifact_dir(a.phase, title)
 
     method = a.method or METHOD[a.phase]

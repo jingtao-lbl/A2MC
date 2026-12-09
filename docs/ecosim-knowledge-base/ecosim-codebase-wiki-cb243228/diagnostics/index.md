@@ -1,5 +1,5 @@
 ---
-**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `0340d71b` (see the wiki `index.md`, Patches applied)
+**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `32f5f8c9` (see the wiki `index.md`, Patches applied)
 **Scope:** `f90src/ModelDiags/` (5 files) and `f90src/DebugTools/` (1 file)
 **Last verified:** 2026-10-15
 ---
@@ -12,7 +12,7 @@
 
 | file | lines | public routines | called from |
 |---|---|---|---|
-| `BalancesMod.F90` | 521 | `BegCheckBalances` (`:37`), `EndCheckBalances` (`:170`), `SummarizeTracerMass` (`:510`), `SummarizeSnowMass` (`:97`), `SummarizeTracers` (`:433`) (`:30-34`) | `hour1` (`f90src/Modelforc/Hour1Mod.F90:149`, `:151`); `Run_EcoSIM_one_step` (`drivers/ecosim/EcoSIMAPI.F90:124`); restart path (`:504`) |
+| `BalancesMod.F90` | 521 | `BegCheckBalances` (`:37`), `EndCheckBalances` (`:170`), `SummarizeTracerMass` (`:510`), `SummarizeSnowMass` (`:97`), `SummarizeTracers` (`:433`) (`:30-34`) | `hour1` (`f90src/Modelforc/Hour1Mod.F90:149`, `:151`); `Run_EcoSIM_one_step` (`drivers/ecosim/EcoSIMAPI.F90:124`); restart path (`:506`) |
 | `HydrologyDiagMod.F90` | 123 | `DiagWaterTBLDepz` (`:23`) | `hour1` (`Hour1Mod.F90:178`) |
 | `SoilDiagsMod.F90` | 70 | `DiagSoilGasPressure` (`:31`) | `Run_EcoSIM_one_step` (`EcoSIMAPI.F90:122`) |
 | `MLDataDiagMod.F90` (new) | 270 | `MLDataDiag` (`:39`); helpers `compute_fcon_average` (`:135`), `compute_fmas_average` (`:198`), `check_interp` (`:258`) | `Run_EcoSIM_one_step` when `lmicrobeMLdiag` (`EcoSIMAPI.F90:66`) |
@@ -56,8 +56,8 @@ Shared summation routines, now in their own module. `sumORGMLayL` sums all organ
 ## 8. Order inside the hour
 
 ```
-PrepHourlyWeather                               EcoSIMAPI.F90:518   (before the step)
-Run_EcoSIM_one_step                             EcoSIMAPI.F90:522
+PrepHourlyWeather                               EcoSIMAPI.F90:520   (before the step)
+Run_EcoSIM_one_step                             EcoSIMAPI.F90:524
   HOUR1                                         :49
     [SummarizeTracerMass if soil reset]         Hour1Mod.F90:149
     BegCheckBalances                            Hour1Mod.F90:151
@@ -69,7 +69,7 @@ Run_EcoSIM_one_step                             EcoSIMAPI.F90:522
   soluteModel, TranspNoSalt (ExitMassCheck), TranspSalt, EROSION, REDIST
   DiagSoilGasPressure                           :122
   EndCheckBalances                              :124
-history update                                  EcoSIMAPI.F90:526
+history update                                  EcoSIMAPI.F90:528
 ```
 
 ## 9. Side-channel files
@@ -79,7 +79,7 @@ history update                                  EcoSIMAPI.F90:526
 | 110 | `EndCheckBalances` | column water budget dump (`BalancesMod.F90:232-270`) and the unreachable energy dump |
 | 111 | `EndCheckBalances` | per-gas budget dump (`:324-396`) |
 | 121 | `TranspNoSaltMod::ExitMassCheck` | transport gas budget dump (`f90src/Transport/Nonsalt/TranspNoSaltMod.F90:200` onward) |
-| 888 | `CheckPlantBalanceZ` | plant C, N, P budget dump (`f90src/Plant_bgc/PlantBalMod.F90:879-967`) |
+| 888 | `CheckPlantBalanceZ` | plant C, N, P budget dump (`f90src/Plant_bgc/PlantBalMod.F90:899-987`) |
 | 993-996 | `ExitMassBalanceM` | WATSUB water dumps (`f90src/HydroTherm/SoilPhys/WatsubMod.F90:253-284`) |
 | 104 | `InitTracerIDs` | tracer id listing (`f90src/Modelconfig/TracerIDMod.F90:378-386`) |
 

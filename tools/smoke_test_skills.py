@@ -91,6 +91,9 @@ CHECKS = [
     # skill now tells a reader to LAUNCH them — an undocumented-but-broken backing command is what
     # Tier-2 is for.
     ("check_watcher_state --help", "monitoring", "sys", ["tools/check_watcher_state.py", "--help"], "usage"),
+    # the machine username `a2mc-init` Step 0 and `setup-discipline` Stage 1 tell the agent to detect
+    # (2026-11-13). Read-only; its writing twin, --set-mach-user, is covered by its unit tests instead.
+    ("whoami --mach-user", "setup", "sys", ["tools/whoami.py", "--mach-user"], None),
     ("watch_slurm_array syntax", "monitoring", "bash", ["-n", "tools/watch_slurm_array.sh"], None),
     # validator CLIs. codebase_wiki_validator is stdlib-only (runs anywhere); yaml_wiki_validator
     # needs PyYAML and rag_diff needs networkx, so those two run under ~/a2mc_env.

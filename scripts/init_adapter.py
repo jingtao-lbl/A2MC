@@ -171,7 +171,23 @@ def mark_step(state: State, step: int, status: str, **kwargs) -> None:
 REWRITE_SUFFIXES = {".py", ".yaml", ".yml", ".md", ".tmpl", ".sh", ".txt"}
 
 
-def step_1_scaffold(state: State, model: str, dry_run: bool = False) -> None:
+# A word the name rewrite must leave alone: the configuration concept RUNTEMPLATE contains
+# "TEMPLATE", and rewriting it gave every new spec a concept no code reads.
+PROTECTED_WORDS = ("RUNTEMPLATE",)
+
+
+def rewrite_names(text: str, model: str) -> str:
+    """The template's three name forms replaced by the model's, protected words kept."""
+    for i, w in enumerate(PROTECTED_WORDS):
+        text = text.replace(w, f"\x00{i}\x00")
+    text = (text.replace("Template", to_capwords(model)).replace("TEMPLATE", to_upper_snake(model))
+            .replace("_template", model))
+    for i, w in enumerate(PROTECTED_WORDS):
+        text = text.replace(f"\x00{i}\x00", w)
+    return text
+
+
+def step_1_scaffold(state: State, model: str, dry_run: bool = False, display_name: str = "") -> None:
     """Copy `models/_template/` to `models/<model>/` with class-name rewrites."""
     print(f"\n=== Step 1: Scaffold adapter directory ===")
     dest = REPO_ROOT / "models" / model
@@ -192,8 +208,7 @@ def step_1_scaffold(state: State, model: str, dry_run: bool = False) -> None:
 
     if dry_run:
         print(f"  [DRY-RUN] would copy + rewrite. Skipping.")
-        mark_step(state, 1, "skipped", notes="dry-run")
-        return
+        return        # nothing recorded: a dry run must not make the real run skip this step
 
     shutil.copytree(TEMPLATE_PATH, dest)
 
@@ -214,17 +229,67 @@ def step_1_scaffold(state: State, model: str, dry_run: bool = False) -> None:
             continue
 
         text = path.read_text()
-        new_text = (
-            text.replace("Template", capwords)
-                .replace("TEMPLATE", upper)
-                .replace("_template", model)
-        )
+        new_text = rewrite_names(text, model)
+        if display_name and path.name == "spec.py":
+            new_text = new_text.replace(f'display_name="{capwords} Model"', f'display_name="{display_name}"')
         if new_text != text:
             path.write_text(new_text)
             n_rewritten += 1
 
     print(f"  rewrote {n_rewritten} file(s) under {dest.relative_to(REPO_ROOT)}")
     mark_step(state, 1, "completed", notes=f"scaffolded; {n_rewritten} files rewritten")
+
+
+# =============================================================================
+# Step 1b — the per-model scripts that are thin entries over a shared part
+# =============================================================================
+
+SCRIPT_TEMPLATES = REPO_ROOT / "templates" / "model_scripts"
+# template file -> where it lands, with {m} the model's directory name
+SCRIPT_SCAFFOLDS = {
+    "validate_MODEL_wiki.py.tmpl": "tools/validate_{m}_wiki.py",
+    "repin_MODEL_wiki.py.tmpl": "scripts/repin_{m}_wiki.py",
+    "run_MODEL_smoke_ensemble.py.tmpl": "scripts/run_{m}_smoke_ensemble.py",
+    "MODEL_evaluate_case.py.tmpl": "tools/{m}_evaluate_case.py",
+}
+
+
+def model_display_name(model: str, root: Path = REPO_ROOT) -> str:
+    """The display name the model's spec declares, else the CapWords form of its directory name."""
+    import re
+    spec = root / "models" / model / "spec.py"
+    if spec.is_file():
+        m = re.search(r"display_name\s*=\s*[\"']([A-Za-z0-9._-]+)[\"']", spec.read_text())
+        if m:
+            return m.group(1)
+    return to_capwords(model)
+
+
+def scaffold_model_scripts(model: str, dry_run: bool = False, root: Path = REPO_ROOT,
+                           templates: Path = SCRIPT_TEMPLATES, display_name: str = "") -> list:
+    """Render each script template into the repository as the model's own script.
+
+    A file that already exists is left as it is. Returns the paths written (or, in a dry run,
+    that would be). The whole per-model script set, scaffolded or not, is tools/model_script_set.py.
+    """
+    print(f"\n=== Step 1b: Scaffold the per-model scripts ===")
+    display = display_name or model_display_name(model, root)
+    written = []
+    for tmpl, pattern in SCRIPT_SCAFFOLDS.items():
+        dest = root / pattern.replace("{m}", model)
+        if dest.exists():
+            print(f"  [keep]  {dest.relative_to(root)} exists; not overwritten")
+            continue
+        written.append(dest)
+        if dry_run:
+            print(f"  [DRY-RUN] would write {dest.relative_to(root)}")
+            continue
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text((templates / tmpl).read_text().replace("{{model}}", model).replace("{{Display}}", display))
+        todo = "  (carries SCAFFOLD-TODO: the model's own part is still to write)" if "SCAFFOLD-TODO" in dest.read_text() else ""
+        print(f"  [write] {dest.relative_to(root)}{todo}")
+    print(f"  the model's whole script set: python3 tools/model_script_set.py --model {model}")
+    return written
 
 
 # =============================================================================
@@ -392,6 +457,12 @@ def main() -> int:
     p.add_argument("--output-cdl", type=Path, help="Output CDL path (used by V4 Dim 6)")
     p.add_argument("--no-iterate", action="store_true", help="Don't loop on validator Yellow/Red")
     p.add_argument("--dry-run", action="store_true", help="Print what would happen without changing files")
+    p.add_argument("--display-name", default="",
+                   help="The model's display name, which is also its case prefix (e.g. 'DVM-DOS-TEM'). "
+                        "Written into the new spec and the scaffolded scripts; default the CapWords "
+                        "form of --model, to be corrected by hand")
+    p.add_argument("--scripts-only", action="store_true",
+                   help="Only scaffold the per-model scripts (step 1b) for an existing adapter, then stop")
 
     args = p.parse_args()
 
@@ -400,6 +471,13 @@ def main() -> int:
     except ValueError as e:
         print(f"ERROR: {e}", file=sys.stderr)
         return 2
+
+    if args.scripts_only:
+        if not (REPO_ROOT / "models" / model).is_dir():
+            print(f"ERROR: models/{model}/ does not exist; run without --scripts-only first", file=sys.stderr)
+            return 2
+        scaffold_model_scripts(model, dry_run=args.dry_run, display_name=args.display_name)
+        return 0
 
     state = load_state(model)
 
@@ -424,9 +502,12 @@ def main() -> int:
 
     # ---- Step 1: Scaffold ----
     if state.get(1).status not in ("completed", "skipped"):
-        step_1_scaffold(state, model, dry_run=args.dry_run)
+        step_1_scaffold(state, model, dry_run=args.dry_run, display_name=args.display_name)
     else:
         print(f"\n[Step 1 already {state.get(1).status} — skipping. --restart-from 1 to redo.]")
+
+    # ---- Step 1b: the per-model scripts (never overwrites; safe on every run) ----
+    scaffold_model_scripts(model, dry_run=args.dry_run, display_name=args.display_name)
 
     # ---- Step 2: V4 conformance ----
     if state.get(2).status not in ("completed", "skipped"):

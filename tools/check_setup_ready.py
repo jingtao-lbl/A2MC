@@ -20,7 +20,7 @@ Exit 0 = no failures (N/A and INFO don't fail); exit 1 = at least one FAIL.
 
 Usage:
     source a2mc_config.sh
-    source use_cases/<site>/config/<site>_config.sh
+    source use_cases/<Model>_<Case>/config/<case>_config.sh
     python tools/check_setup_ready.py
 
 Companion doc for the milestone step: docs/a2mc_reference/version_association_howto.md.
@@ -29,6 +29,7 @@ Author: Jing Tao with Claude.
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -115,13 +116,21 @@ def targets_check_verdict(model: str, rc: int):
     return rc >= 2, rc == 1
 
 
-#: Env var holding the adopted binary, per non-CIME model. CIME models build per case and have no
-#: single archived executable, so they are absent here and the check reports N/A. VERIFIED against
-#: the shipped configs -- only these two exist. ATS is deliberately ABSENT rather than guessed:
-#: inventing `A2MC_ATS_BINARY` here would create a second name for a quantity ATS does not yet
-#: define, which is the "two names for one quantity" shape the config check exists to prevent.
-_BINARY_ENV = {"ecosim": "A2MC_ECOSIM_BINARY",
-               "pflotran": "A2MC_PFLOTRAN_BINARY"}
+def _own_binary_var(root: Path, model: str):
+    """The model's own binary variable (`A2MC_<MODEL>_BINARY`), from its spec's `config_bindings`,
+    or None for a model that binds none. A CIME model builds per case, has no single archived
+    executable and no adapter package, so the check reports N/A for it. Derived from the spec rather
+    than listed here, so a model onboarded later is covered without an edit (ATS was missing from
+    the hand-kept list that this replaces)."""
+    import importlib
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    try:
+        importlib.import_module(f"models.{model}")
+        from models.registry import get_model
+        return get_model(model).spec.config_bindings.get("BINARY")
+    except Exception:
+        return None
 
 
 def _declared_switches(root: Path, model: str, binary: str):
@@ -174,12 +183,19 @@ def _namelist_sets(nml: Path, key: str):
 def check_binary_switches(add, root: Path, model: str):
     """Does this case SET the runtime switches its adopted binary declares?"""
     grp = "Binary provenance"
-    var = _BINARY_ENV.get(model)
+    var = _own_binary_var(root, model)
     if not var:
         add(grp, NA, "adopted-binary runtime switches",
             f"{model} builds per case (CIME) — no single archived binary")
         return
-    binary = env(var)
+    # A2MC reads the shared A2MC_MODEL_BINARY, which the site config binds from `var`; the
+    # lookup refuses a binding that is missing or holds another value.
+    from models.registry import concept_from_env
+    try:
+        binary = concept_from_env(model, "BINARY") or ""
+    except ValueError as e:
+        add(grp, FAIL, "the binary's shared name is bound from the case's own", str(e))
+        return
     if not binary:
         add(grp, NA, "adopted-binary runtime switches", f"{var} unset")
         return
@@ -221,6 +237,69 @@ def check_binary_switches(add, root: Path, model: str):
                 f"deliberate: {label} recommends {want}")
         else:
             add(grp, PASS, f"{key} = {got} in {nml.name}", f"matches what {label} recommends")
+
+
+#: EcoSIM's scoring-calendar checker is a script of the EcoSIM case template, not a root tool: only
+#: EcoSIM cases need it. A case made from the template carries its own copy under scripts/.
+CALENDAR_CHECK = "check_ecosim_validation_years.py"
+CALENDAR_CHECK_TEMPLATE = "use_cases/EcoSIM_template/scripts/" + CALENDAR_CHECK
+
+
+def calendar_check_path(use_case_dir: str = "") -> str:
+    """The case's own copy of the calendar checker when it has one, else the EcoSIM template's."""
+    own = Path(use_case_dir) / "scripts" / CALENDAR_CHECK if use_case_dir else None
+    return str(own) if own is not None and own.is_file() else CALENDAR_CHECK_TEMPLATE
+
+
+#: The adapter models that have a tested-parameters tool, tools/check_<model>_tested_params_in_kb.py.
+KB_COVERAGE_MODELS = ("ecosim", "pflotran", "ats", "dvmdostem", "ecosys")
+
+
+def check_ecosim_calendar_and_kb(add, run, py: str, model: str, param_list: str) -> None:
+    """Two rows: the SCORING calendar is the run's calendar (EcoSIM), and the knowledge base covers
+    every parameter this round tests (each model in KB_COVERAGE_MODELS, through its own tool).
+
+    Both are checked before Phase 0 because it is the last moment either is free to fix: a
+    calendar wrong at submission scores the whole round over the wrong years with every count
+    still correct, and a parameter the knowledge base cannot connect to an output leaves diagnosis
+    to reason about it blind. The calendar check's warnings do not block; its errors, and a
+    calendar it cannot read at all, do. The coverage check FAILs on any failing parameter
+    (Decision 5 of the checker-wiring plan) and when it could not run. `run(argv)` returns
+    (exit code, stdout + stderr), so a test can feed each checker's output.
+    """
+    if model != "ecosim":
+        add("Scoring calendar", NA, "scoring calendar vs the run's namelist", "EcoSIM only")
+    else:
+        rc, out = run([py, calendar_check_path(env("A2MC_USE_CASE_DIR"))])
+        lines = out.splitlines()
+        errs = [ln.strip()[len("ERROR"):].strip() for ln in lines if ln.startswith("ERROR")]
+        nwarn = sum(1 for ln in lines if ln.startswith("WARN"))
+        add("Scoring calendar", PASS if rc == 0 else WARN if rc == 1 else FAIL,
+            "scoring calendar matches the run's start_date and forc_periods (check_ecosim_validation_years.py)",
+            "" if rc == 0 else
+            f"{nwarn} warning(s) — do not block Phase 0; run it directly to review" if rc == 1 else
+            ("; ".join(errs[:2]) or "run it directly for details"))
+
+    if model not in KB_COVERAGE_MODELS:
+        add("Knowledge base", NA, "tested parameters covered by the knowledge base",
+            "adapter models only: " + ", ".join(KB_COVERAGE_MODELS))
+        return
+    tool = f"check_{model}_tested_params_in_kb.py"
+    rc, out = run([py, f"tools/{tool}", "--param-list", param_list or "<unset>"])
+    bad: dict = {}
+    for ln in out.splitlines():
+        # "  <name> <check> <message>"; a name may hold spaces (an ATS parameter), so it runs up
+        # to the first check code
+        m = re.match(r"^  (.+?)\s+([SGKW]\d)\s", ln)
+        if m and m.group(2) not in bad.setdefault(m.group(1), []):
+            bad[m.group(1)].append(m.group(2))
+    head = next((ln.strip() for ln in out.splitlines()
+                 if " KB coverage of " in ln or ln.startswith("NOT CHECKED")), "")
+    add("Knowledge base", PASS if rc == 0 else FAIL,
+        f"every tested parameter is covered by the knowledge base ({tool})",
+        head if rc == 0 else
+        ("failing: " + ", ".join(f"{n} ({' '.join(c)})" for n, c in bad.items())) if bad else
+        (head or f"exit {rc} — run it directly for details"))
 
 
 def main() -> None:
@@ -331,9 +410,14 @@ def main() -> None:
     else:
         _tgt = env("A2MC_VALIDATION_TARGETS") or str(
             Path(env("A2MC_USE_CASE_DIR") or ".") / "validation" / "targets.yaml")
+        # The case's base namelist activates outputs too (its hist_fincl1, which the backend keeps),
+        # so the validator is given it when the model has one, under the same per-model name the
+        # binary-switch check below reads.
+        _nml = env(f"A2MC_{active_model.upper()}_BASE_NAMELIST")
         rc, out = _run([py, "tools/validate_model_targets.py",
-                        "--model", active_model, "--targets", _tgt])
-        _which = f"validate_model_targets.py --model {active_model}"
+                        "--model", active_model, "--targets", _tgt]
+                       + (["--namelist", _nml] if _nml and Path(_nml).is_file() else []))
+        _which = f"validate_model_targets.py --model {active_model}" + (" --namelist" if _nml else "")
 
     # THE TWO VALIDATORS HAVE DIFFERENT EXIT-CODE CONTRACTS. Normalise here, or dispatching
     # alone would leave the gate just as unreachable:
@@ -432,6 +516,8 @@ def main() -> None:
         elif cols:
             add("Parameters", PASS, "the ensemble matrix matches THIS round's dimension",
                 f"{Path(mf).name}: {cols} columns")
+
+    check_ecosim_calendar_and_kb(add, _run, py, active_model, env("A2MC_PARAM_LIST_FILE"))
 
     # calibration_rounds.yaml present + consistent
     cr = root / "use_cases" / Path(env("A2MC_USE_CASE_DIR")).name / "config" / "calibration_rounds.yaml"
@@ -560,8 +646,8 @@ def main() -> None:
     check_binary_switches(add, root, env("A2MC_MODEL", "fates").lower())
 
     # ---- report ----
-    order = ["Model + milestone", "Config layering", "Targets + cost fn", "Parameters",
-             "Round record", "PFT inventory (PFT-level goal)", "PFT inventory", "FATES base file",
+    order = ["Model + milestone", "Config layering", "Targets + cost fn", "Scoring calendar",
+             "Parameters", "Knowledge base", "Round record", "PFT inventory (PFT-level goal)", "PFT inventory", "FATES base file",
              "Base readable by binary",
              "Simulation protocol", "Binary provenance"]
     # Any group NOT named in `order` is appended rather than dropped. `seen_groups` used to be

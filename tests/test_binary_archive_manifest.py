@@ -37,7 +37,7 @@ BAM = _mod()
 def make_archive(tmp_path, label="R9_test_abc1234", content=b"fake-binary",
                  sha_in_provenance="match"):
     """Build a synthetic archive dir. `sha_in_provenance`: match | wrong | absent."""
-    root = tmp_path / "build_archive"
+    root = tmp_path / "EcoSIM" / "build_archive"     # <A2MC_BINARY_ARCHIVE_ROOT>/<Model>/build_archive
     d = root / label
     d.mkdir(parents=True, exist_ok=True)
     binp = d / "ecosim.f90.x"
@@ -56,8 +56,10 @@ def make_archive(tmp_path, label="R9_test_abc1234", content=b"fake-binary",
 
 
 def point_at(monkeypatch, tmp_path, root):
+    """Point the tool at a synthetic archive folder `root`, which is <archive root>/EcoSIM/build_archive."""
+    assert root.parts[-2:] == ("EcoSIM", "build_archive"), root
+    monkeypatch.setenv("A2MC_BINARY_ARCHIVE_ROOT", str(root.parent.parent))
     monkeypatch.setitem(BAM.ARCHIVES, "ecosim", {
-        "archive_root": str(root),
         "manifests": [tmp_path / "manifest.json"],
         "binary_name": "ecosim.f90.x",
     })
@@ -77,8 +79,8 @@ def test_generate_records_the_real_hash(tmp_path, monkeypatch):
 
 def test_generate_on_an_empty_root_is_an_error_not_a_pass(tmp_path, monkeypatch):
     """Anti-silent-pass: 'no archives found' must not write a cheerful empty manifest."""
-    root = tmp_path / "build_archive"
-    root.mkdir()
+    root = tmp_path / "EcoSIM" / "build_archive"
+    root.mkdir(parents=True)
     point_at(monkeypatch, tmp_path, root)
     assert BAM.cmd_generate(["ecosim"], "2026-08-25") == 2
 
@@ -157,11 +159,15 @@ def test_the_manifest_is_small(tmp_path, monkeypatch):
 
 # ------------------------------------------------------------------ the live tree
 
-def test_the_real_manifest_verifies():
-    """The six real EcoSIM archives are present and unaltered. Skips where CFS is unavailable, so
+def test_the_real_manifest_verifies(monkeypatch):
+    """The real EcoSIM archives are present and unaltered. The archive root is the user's, so it is
+    taken from the folder the manifest itself records. Skips where that folder is unavailable, so
     this never fails for being off the HPC filesystem."""
-    if not Path(BAM.ARCHIVES["ecosim"]["archive_root"]).is_dir():
+    recorded = Path(json.loads(BAM.ARCHIVES["ecosim"]["manifests"][0].read_text())["_archive_root"])
+    if not recorded.is_dir():
         pytest.skip("EcoSIM archive root not present on this machine")
+    assert recorded.parts[-2:] == ("EcoSIM", "build_archive"), recorded
+    monkeypatch.setenv("A2MC_BINARY_ARCHIVE_ROOT", str(recorded.parent.parent))
     assert BAM.cmd_verify(["ecosim"]) == 0
 
 
@@ -297,8 +303,8 @@ def test_generate_writes_EVERY_manifest_and_verify_checks_EVERY_ledger(tmp_path,
     import json
     root, _ = make_archive(tmp_path)
     a, b = tmp_path / "caseA" / "m.json", tmp_path / "caseB" / "m.json"
+    monkeypatch.setenv("A2MC_BINARY_ARCHIVE_ROOT", str(root.parent.parent))
     monkeypatch.setitem(BAM.ARCHIVES, "ecosim", {
-        "archive_root": str(root),
         "manifests": [a, b],
         "binary_name": "ecosim.f90.x",
     })
@@ -315,3 +321,32 @@ def test_generate_writes_EVERY_manifest_and_verify_checks_EVERY_ledger(tmp_path,
     # change exists to end is a case whose ledger nothing looked at.
     _ledger(b, "R9_test_abc1234", ("0" if sha[0] != "0" else "1") + sha[1:8])
     assert BAM.cmd_verify(["ecosim"]) == 2
+
+
+# ------------------------------------------------------------------ the archive root (plan 20261112e, step 4)
+
+def test_the_archive_folder_is_the_root_plus_the_models_display_name(tmp_path):
+    env = {"A2MC_BINARY_ARCHIVE_ROOT": str(tmp_path)}
+    assert BAM.archive_root("ecosim", env) == tmp_path / "EcoSIM" / "build_archive"
+    assert BAM.archive_root("pflotran", env) == tmp_path / "PFLOTRAN" / "build_archive"
+    assert BAM.archive_root("ats", env) == tmp_path / "ATS" / "build_archive"
+
+
+@pytest.mark.parametrize("value", ["", "   ", "<PATH_TO_BINARY_ARCHIVE_ROOT>"])
+def test_an_unset_or_placeholder_root_is_refused(value):
+    with pytest.raises(BAM.ArchiveRootUnset, match="A2MC_BINARY_ARCHIVE_ROOT"):
+        BAM.archive_root("ecosim", {"A2MC_BINARY_ARCHIVE_ROOT": value})
+
+
+def test_the_command_line_refuses_without_a_root_and_prints_the_folder_with_one(tmp_path):
+    import os
+    import subprocess
+    import sys
+    env = {k: v for k, v in os.environ.items() if k != "A2MC_BINARY_ARCHIVE_ROOT"}
+    tool = str(ROOT / "tools" / "binary_archive_manifest.py")
+    r = subprocess.run([sys.executable, tool, "--verify"], env=env, capture_output=True, text=True)
+    assert r.returncode == 2 and "A2MC_BINARY_ARCHIVE_ROOT is not set" in r.stderr, r.stderr
+    env["A2MC_BINARY_ARCHIVE_ROOT"] = str(tmp_path)
+    r = subprocess.run([sys.executable, tool, "--archive-dir", "pflotran"], env=env,
+                       capture_output=True, text=True)
+    assert r.returncode == 0 and r.stdout.strip() == str(tmp_path / "PFLOTRAN" / "build_archive")

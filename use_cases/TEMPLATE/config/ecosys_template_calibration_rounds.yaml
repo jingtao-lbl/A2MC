@@ -1,0 +1,101 @@
+# =============================================================================
+# ecosys calibration-rounds TEMPLATE — copy to
+#   use_cases/Ecosys_<Case>/config/calibration_rounds.yaml
+# =============================================================================
+# MODEL-SPECIFIC, CASE-AGNOSTIC. ecosys is a standalone (non-CIME) Fortran 77 binary run serially in
+# a deck directory. NO ELM/FATES/CIME concepts apply here — no ADSP/RGSP/TRANS phases, no
+# elm_options, no E3SM checkout. Its spin-up is part of the deck: the runscript's scenario blocks
+# recycle weather years before the transient years. This template mirrors
+# use_cases/TEMPLATE/config/dvmdostem_template_calibration_rounds.yaml.
+#
+# Regenerate + validate with the ADAPTER-model generator (NOT tools/generate_calibration_rounds.py,
+# which is FATES/CIME-only):
+#   source use_cases/Ecosys_<Case>/config/ecosys_<case>_config.sh
+#   python scripts/generate_adapter_calibration_rounds.py --round 1 --write
+#   python scripts/check_adapter_calibration_rounds.py    --round 1
+# --write MERGES: it refreshes DERIVED fields in place and never overwrites AUTHORED
+# ones (rationale, changes_from_previous, outcome, status), so it is safe to re-run on a
+# completed round. A surprise in its report means the CONFIG drifted, not the record.
+#
+# ★ EVERY VALUE BELOW IS A PLACEHOLDER. Structure is wired; values are NOT.
+#
+# COMMENTS: the generator preserves this header block but cannot preserve inline per-key
+# comments (PyYAML cannot round-trip them). Put anything durable up here.
+# =============================================================================
+
+model: ecosys
+site: MySite            # [AUTHORED] matches $A2MC_SITE_NAME
+
+rounds:
+
+  # ---------------------------------------------------------------------------
+  # Round 1 — the first round on this lineage
+  # ---------------------------------------------------------------------------
+  1:
+    # -- [DERIVED] from the site config; regenerate rather than edit ----------
+    parameters: <N_PARAMS>                # $A2MC_N_PARAMS (from the param list CONTENT)
+    ensembles: <TOTAL>                    # $A2MC_TOTAL_ENSEMBLE (by scheme; Morris = traj x (P+1))
+    trajectories: <N_TRAJ>                # $A2MC_N_TRAJECTORIES
+    sampling_scheme: morris               # $A2MC_SAMPLING_SCHEME
+    config_file: use_cases/MySite/config/ecosys_mysite_config.sh
+    paths:
+      output_root: <PATH_TO_ENSEMBLE_OUTPUT_ROOT_ON_CFS>   # $A2MC_OUTPUT_ROOT -- CFS, never ~/
+      ensemble_name: R1_<NPARA>Para_Morris<NTRAJ>
+      ensemble_output: ${A2MC_OUTPUT_ROOT}/R1_<NPARA>Para_Morris<NTRAJ>
+      case_name_pattern: <CASE>_case{N}
+      param_list: use_cases/MySite/parameters/ecosys_mysite_param_list.csv
+      salib_problem: use_cases/MySite/parameters/salib_problem_ecosys_mysite.txt
+      base_param_file: <PATH_TO_BASE_DECK_DIRECTORY>   # $A2MC_BASE_PARAM_FILE, the base deck
+
+    # ecosys targets are read from its daily text output, one file per grid cell (and per plant
+    # type for the plant tapes) per year -- one dict per target, matching validation/targets.yaml.
+    targets:
+      - name: shoot_c_pft1
+        variable: SHOOT_C
+        tape: plant_daily_carbon
+        pft: 1
+        year: <YEAR>
+        reduce: max
+        observed: <OBSERVED>
+        units: "g C m-2"
+
+    validation_targets_file: use_cases/MySite/validation/targets.yaml
+
+    # A standalone binary has no CIME phases. Record what actually varies run to run.
+    protocol:
+      run_type: <spinup_recycled_weather_then_transient>
+      runscript: "<RUNSCRIPT_FILE_NAME>"    # $A2MC_ECOSYS_RUNSCRIPT
+      years: "<FIRST_YEAR>-<LAST_YEAR>"
+      grid: "<NHW NVN NHE NVS>"             # the runscript's first line: one cell, or a transect
+      parallelism: SLURM sbatch; each case one serial process on one CPU
+
+    # -- [AUTHORED] never overwritten by --write ------------------------------
+    rationale: >-
+      <Why this round exists and what it is meant to establish.>
+    changes_from_previous: n/a (first round)
+    outcome: <not yet run>
+    status: planned
+
+    # -- Model provenance ------------------------------------------------------
+    # WHAT THIS ROUND ACTUALLY RAN, which is not the same as what it was configured
+    # against. Record the ARCHIVED binary, never the live build path
+    # ([[feedback_bind_runs_to_archived_binaries]]).
+    ecosys_source:
+      version: <COMMIT_SHORT>               # [DERIVED] the model commit, e.g. 8e15619
+      checkout: <PATH_TO_ECOSYS_CHECKOUT>   # [DERIVED] $A2MC_MODEL_PATH
+      branch: ""                            # [AUTHORED] experiment branch, if not the anchor
+      binary: <PATH_TO_ARCHIVED_BINARY>     # [AUTHORED] the ARCHIVED binary the round ran
+
+# =============================================================================
+# model_change_ledger — `changes`: one entry per MODEL-SOURCE change, if this case ever
+# evolves the model's own Fortran (as opposed to tuning parameters); empty until then.
+# `round_binaries`: each round's archived binary, read by tools/round_binary.py (which
+# tools/submit_run.py calls) and cross-checked against config/binary_archive_manifest.json
+# by tools/binary_archive_manifest.py --verify. Both live UNDER model_change_ledger, where
+# those tools read them. See the `model-evolution` skill for the workflow.
+# =============================================================================
+model_change_ledger:
+  changes: []
+  round_binaries: {}
+
+comparability: {}

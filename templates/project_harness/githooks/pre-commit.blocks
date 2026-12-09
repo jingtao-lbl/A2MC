@@ -1,0 +1,32 @@
+# Blocks that tools/adopt_project_harness.py inserts into <Project>/.githooks/pre-commit, ABOVE the
+# line that chains the framework's hook. Each block is delimited by its own begin and end markers, so
+# adoption is idempotent: a block already present is left as it is. The hook defines ROOT, P, rc and
+# staged() before these run.
+
+# --- harness: log debt ---
+# Counts your commits to this project since your last log: warns from the 3rd, refuses the 5th.
+# Staging a log in this commit clears it (scripts/log_debt.py).
+if [ -f "$ROOT/$P/scripts/log_debt.py" ]; then
+    python3 "$ROOT/$P/scripts/log_debt.py" --pre-commit || rc=1
+fi
+# --- end harness: log debt ---
+
+# --- harness: memory bucket ---
+# A staged memory must pass the project's own memory checker (scripts/check_memory.py).
+if staged | grep -q "^$P/\.claude_memory/"; then
+    python3 "$ROOT/$P/scripts/check_memory.py" || rc=1
+fi
+# --- end harness: memory bucket ---
+
+# --- harness: work without a log ---
+# A staged script, figure or artifact under an area folder needs a log in the same commit
+# (create-project-agent Step 10, the third layer). The log can say `**Status:** in progress`.
+WORK=$(staged | grep -E "^$P/[^/]+/(scripts|figures|artifacts)/" | grep -v '/README\.md$' || true)
+LOGS=$(staged | grep -E "^$P/([^/]+/)?logs/[^/]+\.md$" | grep -v '/README\.md$' || true)
+if [ -n "$WORK" ] && [ -z "$LOGS" ]; then
+    echo "pre-commit: work staged with no log beside it:" >&2
+    echo "$WORK" | sed 's/^/    /' >&2
+    echo "  Stage a log (it can say **Status:** in progress), or commit with --no-verify deliberately." >&2
+    rc=1
+fi
+# --- end harness: work without a log ---

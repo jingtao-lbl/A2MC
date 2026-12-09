@@ -41,7 +41,10 @@ from pathlib import Path
 
 # `module procedure X` opens a SUBMODULE body (closed by `end procedure`), e.g. the history update
 # routines in f90src/IOutils/HistData/; without it, a line there resolved to the wrong routine.
+# A typed function (`integer function RootAcctLayerEnd()`) is a routine too, as the model spec's
+# `routine_decl_patterns` already say; without the type prefix its body resolved to module scope.
 ROUTINE_HDR = re.compile(r"^\s*(?:(?:recursive|pure|elemental|impure|module)\s+)*"
+                         r"(?:(?:integer|real|logical|character|complex|type)(?:\s*\([^)]*\))?\s+)?"
                          r"(?:subroutine|function|procedure)\s+([A-Za-z_]\w*)", re.I)
 ROUTINE_END = re.compile(r"^\s*end\s+(?:subroutine|function|procedure)\b", re.I)
 GETVAR = re.compile(r"ncd_getvar\s*\(\s*([^,]+?)\s*,\s*'([A-Za-z0-9_]+)'\s*,(.*)$", re.I)
@@ -59,8 +62,10 @@ class Source:
         self.full = full
 
     def _git(self, *args) -> str:
+        # errors="replace": ecosys's stomate.f carries a Windows-1252 apostrophe (0x92) in a comment,
+        # and a strict decode made every reader of that file raise instead of returning its lines.
         r = subprocess.run(["git", "-C", self.root, *args], stdout=subprocess.PIPE,
-                           stderr=subprocess.PIPE, universal_newlines=True)
+                           stderr=subprocess.PIPE, universal_newlines=True, errors="replace")
         return r.stdout
 
     def grep(self, pattern: str, *flags) -> list[tuple[str, int, str]]:

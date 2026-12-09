@@ -19,7 +19,7 @@ run standalone before invoking the orchestrator.
 
 Usage:
     source a2mc_config.sh
-    source use_cases/<site>/config/<round>_config.sh
+    source use_cases/<Model>_<Case>/config/<round>_config.sh
 
     # Standalone (no per-case scripts yet)
     python tools/validate_submission_plan.py --start 1 --end 4890

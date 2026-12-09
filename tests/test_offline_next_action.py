@@ -327,3 +327,20 @@ def test_the_whole_close_sequence_holds_for_a_NON_ECOSIM_case(tmp_path):
     st.set_housekeeping(kb_curated=True, scripts_reviewed=True)
     na = st.resolve_next_action()
     assert (na.kind, na.phase) == ("run_phase", "design"), na         # next round opens
+
+
+def test_round_close_detail_names_the_condition_that_fired(monkeypatch):
+    """The early round-close branch fires for a round-ending decision AND for the limit; its
+    detail must say which, so a converge below the limit is never reported as an exhausted
+    middle loop. Dev log: 20261128f_The_Offline_Resolver_Says_Why_A_Round_Is_Closing."""
+    monkeypatch.setenv("A2MC_MAX_EXPERIMENTS", "10")
+    st = _st(round_closed=False, housekeeping_done=False, current_phase="refinement", experiment_count=2)
+    st.set_phase6_decision(decision="converge", objective="6 targets", best_so_far="6/6", max_experiments=10)
+    na = st.resolve_next_action()
+    assert (na.kind, na.phase) == ("close", "round_close")
+    assert "'converge' ends the round" in na.detail and "at its limit" not in na.detail, na.detail
+
+    st = _st(round_closed=False, housekeeping_done=False, current_phase="diagnosis", experiment_count=10)
+    na = st.resolve_next_action()
+    assert (na.kind, na.phase) == ("close", "round_close")
+    assert "at its limit" in na.detail, na.detail

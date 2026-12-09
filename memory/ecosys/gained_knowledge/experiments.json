@@ -1,0 +1,7 @@
+{
+  "_comment": "ecosys experiments - adapter-kit seed scaffold (empty; populated by calibration + PI curation)",
+  "_schema_version": "1.0",
+  "_last_updated": "2026-11-27",
+  "_source": "adapter-kit seed (ai-draft) from facts read in the ecosys source at 8e15619 while onboarding the model (dev logs 20261127o, 20261127p, 20261127r; the codebase wiki ecosys-codebase-wiki-8e15619). Model-level only: each holds for any site and grid. Each was re-read in the source at its cited lines when this store was written; the stack-limit entry was also seen in a run. NOT curated by the PI or the model's developers.",
+  "experiments": []
+}

@@ -54,7 +54,7 @@ model_change_ledger:
 
 
 def _case(tmp_path: Path, ledger: str = LEDGER, record: str | None = RECORD) -> Path:
-    """A minimal use_cases/<Case>/ with a ledger and (optionally) the record it names."""
+    """A minimal use_cases/<Model>_<Case>/ with a ledger and (optionally) the record it names."""
     case = tmp_path / "use_cases" / "EcoSIM_Test"
     (case / "config").mkdir(parents=True)
     (case / "config" / "calibration_rounds.yaml").write_text(ledger)
@@ -175,3 +175,59 @@ def test_a_PRE_CONTRACT_record_with_no_row_is_exempt(tmp_path):
     (case / "memory" / "model_evolution"
      / "20260824b_model_evolution_r03_old_unledgered.md").write_text(RECORD)
     assert [f for f in mcl.check_case(case) if f.code == "G3"] == []
+
+
+# --- G10 / G11: a verified change needs an adoption decision (2026-10-20) ----------------------
+# A run is staged by copying its base, so it inherits the base's binary; a verified fix the round
+# never decided about sat beside EcoSIM_Lusignan R2 for six cycles. Account:
+# memory/dev_logs_adapterkit/20261020g_A_Verified_Fix_Sat_Unadopted_For_Six_Cycles.md
+
+ADOPT_LEDGER = """\
+model_change_ledger:
+  round_binaries:
+    2:
+      commit: aaaa1111
+      archived_build: build_archive/fix-old_aaaa1111/model.x
+  changes:
+    - id: the-fix
+      commit: bbbb2222
+      affects_science: true
+      v0_at_equality: PASS - identical
+{adoption}
+"""
+
+
+def _codes(findings, code):
+    return [f for f in findings if f.code == code]
+
+
+def test_g10_a_malformed_adoption_is_an_error(tmp_path):
+    case = _case(tmp_path, ADOPT_LEDGER.format(adoption="      adoption:\n        status: adopted\n"), None)
+    g10 = _codes(mcl.check_case(case, tmp_path), "G10")
+    assert g10 and g10[0].level == "error" and "round, from_cycle" in g10[0].msg
+
+
+def test_g11_an_undecided_verified_change_is_an_error(tmp_path, monkeypatch):
+    case = _case(tmp_path, ADOPT_LEDGER.format(adoption=""), None)
+    monkeypatch.setenv("A2MC_MODEL_PATH", str(tmp_path))
+    monkeypatch.setattr(mcl.round_binary, "is_ancestor", lambda *a: False)
+    g11 = _codes(mcl.check_case(case, tmp_path), "G11")
+    assert g11 and g11[0].level == "error" and "the-fix" in g11[0].msg
+
+
+def test_g11_a_decided_or_contained_change_is_clean(tmp_path, monkeypatch):
+    """Positive controls: a decision recorded, or the binary already holds the change."""
+    monkeypatch.setenv("A2MC_MODEL_PATH", str(tmp_path))
+    adopted = "      adoption:\n        status: adopted\n        round: 2\n        from_cycle: 6\n"
+    monkeypatch.setattr(mcl.round_binary, "is_ancestor", lambda *a: False)
+    assert not [f for f in _codes(mcl.check_case(_case(tmp_path, ADOPT_LEDGER.format(adoption=adopted), None),
+                                                 tmp_path), "G11") if f.level == "error"]
+    monkeypatch.setattr(mcl.round_binary, "is_ancestor", lambda *a: True)
+    other = tmp_path / "b"
+    assert not _codes(mcl.check_case(_case(other, ADOPT_LEDGER.format(adoption=""), None), other), "G11")
+
+
+def test_g11_without_the_model_checkout_says_it_was_not_evaluated(tmp_path, monkeypatch):
+    monkeypatch.delenv("A2MC_MODEL_PATH", raising=False)
+    g11 = _codes(mcl.check_case(_case(tmp_path, ADOPT_LEDGER.format(adoption=""), None), tmp_path), "G11")
+    assert g11 and g11[0].level == "note"

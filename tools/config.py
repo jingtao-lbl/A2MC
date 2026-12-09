@@ -56,19 +56,19 @@ class A2MCConfig:
     def E3SM_ROOT(self) -> str:
         """E3SM/FATES source code root"""
         return os.environ.get('A2MC_E3SM_ROOT',
-            '~/E3SM_FATES')
+            '/global/cfs/cdirs/m2467/jingtao/E3SM_FATES')
 
     @property
     def OUTPUT_ROOT(self) -> str:
         """Output root for simulation results"""
         return os.environ.get('A2MC_OUTPUT_ROOT',
-            '~')
+            '/global/cfs/cdirs/m2467/jingtao')
 
     @property
     def SCRIPTS_DIR(self) -> str:
         """Scripts directory (where case scripts are generated)"""
         return os.environ.get('A2MC_SCRIPTS_DIR',
-            '~/CaseScripts')
+            '/pscratch/sd/j/jingtao/CaseScripts')
 
     @property
     def PARAM_DIR(self) -> str:
@@ -397,8 +397,22 @@ class A2MCConfig:
         return os.environ.get('A2MC_PROJECT', 'm2467')
 
     @property
-    def USER(self) -> str:
-        return os.environ.get('A2MC_USER', os.environ.get('USER', 'jingtao'))
+    def MACH_USER(self) -> str:
+        """The user's login username on this machine: $A2MC_MACH_USER, else what
+        tools/whoami.py --mach-user resolves (the clone's .mach_user, $USER, the login account);
+        '' when none resolves. The account, not the person (that is A2MC_USER_NAME)."""
+        user = os.environ.get('A2MC_MACH_USER')
+        if user:
+            return user
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            '_a2mc_whoami', Path(__file__).with_name('whoami.py'))
+        try:
+            whoami = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(whoami)
+            return whoami.resolve_mach_user()[0] or ''
+        except Exception:
+            return ''
 
     # ========================
     # HELPER METHODS
@@ -492,7 +506,7 @@ class A2MCConfig:
             print(f"Use Case Dir: {self.USE_CASE_DIR}")
         else:
             print("WARNING: No site configuration loaded!")
-            print("  Run: source use_cases/{site}/config/{site}_config.sh")
+            print("  Run: source use_cases/<Model>_<Case>/config/<case>_config.sh")
 
         print("")
         print("HPC Paths:")

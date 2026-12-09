@@ -7,7 +7,9 @@ and cites the producing script, and when the figure changes you regenerate it in
 re-copy. One report's Figure 1 then drifted THREE corrections behind its source -- a restructured
 panel, a retitled figure, and three relocated legends -- while the report was re-rendered to PDF and
 docx three times in that window, each render faithfully re-embedding the stale image. Nothing
-noticed, because `check_report_figures.py` inspects alt text and no other check looks at the bytes.
+noticed, because `check_report_figures.py` then inspected only alt text and no other check looked at
+the bytes. (It has since become check 46, which asks which script produced each figure; alt text is
+check 16's rule R7.)
 
 WHY A DECLARED MAPPING AND NOT FILENAME MATCHING. Reports RENAME figures on copy: the measured case
 is `R1b_kgml_emulator.png` becoming `fig1_emulator.png`, which is good practice (a report numbers
@@ -20,7 +22,7 @@ would make this checker report clean across a repo that has adopted none of it
 ([[feedback_a_check_that_cannot_fail]]). The counts are printed on every run for the same reason.
 
     figure_sources.tsv  (in the report folder, tab-separated, '#' comments allowed)
-        fig1_emulator.png	use_cases/<Case>/memory/phase_results/<stem>/R1b_kgml_emulator.png
+        fig1_emulator.png	use_cases/<Model>_<Case>/memory/phase_results/<stem>/R1b_kgml_emulator.png
 
 Usage::
 

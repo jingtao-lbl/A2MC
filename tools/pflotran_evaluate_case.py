@@ -76,7 +76,8 @@ def targets_from_yaml(yaml_file) -> List[Dict[str, Any]]:
     ``model_evaluate_case`` consumes, carrying the fields a PFLOTRAN derived reduce
     needs — ``denominator`` (the ratio's second column), the hour ``window``, and
     ``observed_series_file`` (the full measured series ``outflow_flux`` scores
-    against).
+    against) — and the target's ``weight`` when it declares one, which
+    ``evaluate_model_case`` applies to the aggregate.
 
     Targets with no ``variable`` are skipped: on this model that means a target
     recorded in the file but not scorable from the mass-balance tape (miniLEO's
@@ -106,6 +107,8 @@ def targets_from_yaml(yaml_file) -> List[Dict[str, Any]]:
             spec["time"] = t.time_index
         if t.pft is not None:
             spec["pft"] = t.pft
+        if "weight" in (t.extra or {}):
+            spec["weight"] = t.extra["weight"]
         specs.append(spec)
     return specs
 

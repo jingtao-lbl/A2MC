@@ -105,6 +105,23 @@ def test_b5_carried_provisional_debt_warns(tmp_path):
     assert "CARRIED, not paid" in out
 
 
+def test_b5_counts_each_plant_type_row_of_a_parameter(tmp_path):
+    """Two plant-type rows of one parameter, each carried with its own text, are TWO carried debts.
+
+    REGRESSION: keyed on the name alone, the previous round's rows collapse into the last one's text,
+    so the first row's carried bound is compared against the second row's text and missed (on one
+    61-row list the check reported 17 carried where 29 were)."""
+    a = "provisional: EcoSIM's own records for this type"
+    b = "provisional: the base +/-50% for this type"
+    rows = f"CHL,1,cat,desc,unit,npfts,1.0,0.5,1.5,{a}\n" + f"CHL,2,cat,desc,unit,npfts,1.0,0.5,1.5,{b}\n"
+    (tmp_path / "list_r01.csv").write_text(HEADER + rows)
+    p2 = tmp_path / "list_r02.csv"
+    p2.write_text(HEADER + rows)
+    code, out = run(p2)
+    assert code == 1, out
+    assert "2 `provisional:` bound(s)" in out and "CHL_1" in out and "CHL_2" in out, out
+
+
 def test_b5_refined_provisional_is_clean(tmp_path):
     (tmp_path / "list_r02.csv").write_text(HEADER + row("A", "provisional: default +/-50%"))
     p3 = tmp_path / "list_r03.csv"

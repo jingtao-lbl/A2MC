@@ -188,6 +188,14 @@ class HullGate:
 class SurrogateModel(ABC):
     """A trained emulator of a physics model's calibration targets."""
 
+    #: Does a prediction cut the record into windows that each START WITHOUT the record's past? True
+    #: means a window's first steps are predicted blind to what came before it, and the shared
+    #: diagnosis measures what that costs (`diagnose.window_reset_sensitivity`). False means the
+    #: class carries its memory across the record, or has no time axis. Every concrete class
+    #: declares it; a test refuses one that leaves it None, so a new architecture cannot skip the
+    #: question.
+    STARTS_WINDOWS_BLIND: Optional[bool] = None
+
     def __init__(self, spec: SurrogateSpec) -> None:
         self.spec = spec
         self.fitted = False
@@ -199,10 +207,13 @@ class SurrogateModel(ABC):
 
         ``X``      (N, P) parameter values in ``spec.input_names`` order.
         ``Y``      (N, T) reduced target values in ``spec.targets`` order. Rows
-                   for non-viable cases may be NaN and MUST be tolerated.
-        ``viable`` (N,) bool, or None when every row is viable. Failed, dead and
-                   crashed runs are training signal for the classifier, not
-                   rows to discard (docs/41 section 7 constraint 3).
+                   for collapsed cases may be NaN and MUST be tolerated.
+        ``viable`` (N,) bool: True for a valid run, False for one that collapsed
+                   by the case's declared rule, which trains the classifier only;
+                   None when every row is valid. A run that did not finish,
+                   crashed or produced an impossible value is unresolved and is
+                   not passed at all (``models/surrogate/viability.py``; docs/41
+                   section 7 constraint 3).
         """
 
     @abstractmethod
@@ -222,10 +233,17 @@ class SurrogateModel(ABC):
         directory = Path(directory)
         directory.mkdir(parents=True, exist_ok=True)
         self.spec.write(directory / "spec.json")
-        (directory / "tier.json").write_text(json.dumps({"class": type(self).__name__}))
+        tier = {"class": type(self).__name__, "starts_windows_blind": self.STARTS_WINDOWS_BLIND}
+        if self.STARTS_WINDOWS_BLIND:
+            tier["window_layout"] = self.window_layout()
+        (directory / "tier.json").write_text(json.dumps(tier))
         write_environment(directory)
         self._save_artifacts(directory)
         return directory
+
+    def window_layout(self) -> Optional[Dict[str, Any]]:
+        """How a prediction is cut into windows, for a class whose windows start blind; None otherwise."""
+        return None
 
     @abstractmethod
     def _save_artifacts(self, directory: Path) -> None:

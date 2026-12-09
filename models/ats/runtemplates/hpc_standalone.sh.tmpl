@@ -1,0 +1,85 @@
+#!/bin/bash
+# =============================================================================
+# ATS run template: HPC + standalone binary (built inside Amanzi), MPI via srun
+# =============================================================================
+#
+# Rendered per case by the A2MC run machinery; every {{...}} placeholder is filled from the case's
+# site config. The run shape is what ATS itself requires, read in source at 88356cde:
+#   * the executable takes the XML deck as `--xml_file=<deck>` (src/executables/main.cc);
+#   * a deck names its inputs relative to the directory ATS runs in, so each case runs in its
+#     own directory, and a case deck carries absolute input paths (scripts/derive_ats_deck.py
+#     --spec ... with absolute_paths: true) so it runs from anywhere;
+#   * the outputs are the observation files the deck's `observations` block names, under any
+#     suffix and with the deck's delimiter; there is no NetCDF history tape. Each one's first
+#     line is `# Observation File: <name> column names:` (amanzi
+#     src/state/UnstructuredObservations.cc:188).
+#
+# The MODULES placeholder sources models/ats/build_scripts/perlmutter_env.sh, the environment the binary was
+# built in, so the run meets the MPI and runtime libraries it was linked against.
+
+#SBATCH --job-name={{CASE_NAME}}
+#SBATCH --account={{ACCOUNT}}
+#SBATCH --qos={{QUEUE}}
+#SBATCH --constraint=cpu
+#SBATCH --nodes={{NODES}}
+#SBATCH --ntasks={{MPI_RANKS}}
+#SBATCH --cpus-per-task={{CPUS_PER_TASK}}
+#SBATCH --time={{WALLTIME}}
+#SBATCH --output={{OUTPUT_DIR}}/slurm_%j.out
+#SBATCH --error={{OUTPUT_DIR}}/slurm_%j.err
+
+set -euo pipefail
+export SLURM_CPUS_PER_TASK={{CPUS_PER_TASK}}
+
+# ---- Toolchain (runtime): the build's own environment ----
+set +u
+{{MODULES}}
+set -u
+export OMP_NUM_THREADS={{OMP_NUM_THREADS}}   # ATS parallelism is MPI, not OpenMP
+
+# ---- Paths ----
+EXE={{MODEL_BINARY}}      # the ARCHIVED ats binary (tools/model_archive_build.sh), never the build tree
+DECK={{RUN_CMD}}          # the case's ATS XML deck
+WORK={{OUTPUT_DIR}}       # the case directory: ATS writes its observation, checkpoint and vis files here
+
+[ -x "$EXE" ]  || { echo "ERROR: ATS binary not found/executable at $EXE" >&2; exit 1; }
+[ -f "$DECK" ] || { echo "ERROR: ATS input deck not found at $DECK" >&2; exit 1; }
+
+# ---- Pre-run hook ----
+{{PRE_RUN_HOOK}}
+
+# ---- Run ----
+cd "$WORK"
+DECK_ABS="$(cd "$(dirname "$DECK")" && pwd)/$(basename "$DECK")"
+echo "ATS start: $(date)  binary=$EXE  deck=$DECK_ABS  (cwd=$WORK)"
+set +e
+srun -n {{MPI_RANKS}} "$EXE" --xml_file="$DECK_ABS"
+RC=$?
+set -e
+echo "ATS end:   $(date)  rc=$RC"
+if [ "$RC" -ne 0 ]; then
+  echo "ERROR: ATS exited $RC." >&2
+  touch A2MC_FAILED
+  exit "$RC"
+fi
+
+# ---- Output check: every observation file the deck names must exist ----
+# A run that ends with rc 0 but wrote no observation file has nothing to score.
+MISSING=0
+for f in $(grep -o 'name="observation output filename" type="string" value="[^"]*"' "$DECK_ABS" \
+           | sed 's/.*value="//; s/"$//'); do
+  if [ -f "$f" ] && head -c 19 "$f" | grep -q '^# Observation File:'; then
+    echo "  observation file: $f ($(wc -l < "$f") lines)"
+  else
+    echo "ERROR: the deck names observation file '$f', and it was not written." >&2
+    MISSING=1
+  fi
+done
+if [ "$MISSING" -ne 0 ]; then
+  touch A2MC_FAILED
+  exit 2
+fi
+touch A2MC_COMPLETED
+
+# ---- Post-run hook (extraction, target evaluation) ----
+{{POST_RUN_HOOK}}

@@ -215,3 +215,31 @@ def test_a_gap_file_that_fails_its_schema_warns(tmp_path):
 def test_reports_before_the_cutoff_and_round_reports_are_exempt(tmp_path):
     assert M.graph_section_issues(_report(tmp_path, "20261017b_R2_cycle1_topic")) == []
     assert M.graph_section_issues(_report(tmp_path, "20261018a_R2_round_summary")) == []
+
+
+def test_a_staged_gap_promoted_and_built_draws_no_warning_on_the_real_tree():
+    """A cycle report's gap file is checked through `tools/graph_gaps.py check`, which recognises a staged
+    candidate whose promoted copy in `models/<model>/graph_gap_candidates.yaml` is marked `in_graph`
+    (the guards are pinned in `tests/test_graph_gaps.py`). Here the wiring, on the tracked tree: a report
+    with such a candidate draws no "already joined" warning, and at least one report is examined. The
+    reports are chosen from the model files' own `promoted_from` and `in_graph`, not by the lookup under
+    test, so a broken lookup fails here instead of leaving nothing to examine."""
+    import subprocess
+    import yaml
+    ls = lambda pat: subprocess.run(["git", "-C", str(ROOT), "ls-files", pat],
+                                    capture_output=True, text=True).stdout.split()
+    built_in = set()                    # staging files with a candidate whose promoted copy is marked in_graph
+    for mf in ls("models/*/graph_gap_candidates.yaml"):
+        for e in (yaml.safe_load((ROOT / mf).read_text()) or {}).get("candidates") or []:
+            if e.get("in_graph") and "#" in str(e.get("promoted_from", "")):
+                built_in.add(str(e["promoted_from"]).split("#")[0])
+    seen = 0
+    for f in ls("use_cases/*/reports/*/graph_gap_candidates.yaml"):
+        p = ROOT / f
+        if f not in built_in or not M.report_cycles(p.parent.name) or p.parent.name[:9] < M.GRAPH_SECTION_FROM:
+            continue
+        seen += 1
+        issues = M.graph_section_issues(p.parent)
+        assert not any("already joined" in i for i in issues), (f, issues)
+    if not seen:
+        pytest.skip("no cycle report in this checkout has a promoted and built gap")

@@ -39,7 +39,9 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 _TERMINAL = {"COMPLETED", "FAILED", "CANCELLED", "TIMEOUT", "NODE_FAIL", "OUT_OF_MEMORY", "PREEMPTED"}
-_FAIL_PAT = re.compile(r"ENDRUN|Program aborted|srun: error|Variable not found|IO ERROR|Killed|OOM|Segmentation", re.I)
+# Word boundaries on the short tokens: case-insensitive `OOM` also matched EcoSIM's history
+# variable `CumDryDepoOM_col`, listed at start-up.
+_FAIL_PAT = re.compile(r"ENDRUN|Program aborted|srun: error|Variable not found|IO ERROR|\bKilled\b|\bOOM\b|Segmentation", re.I)
 
 
 def normalize_state(raw: str) -> str:
@@ -113,14 +115,22 @@ def ensemble_jobs_terminal(job_ids: list[str]) -> tuple[bool, dict[str, str]]:
 
 
 def _fail_reason(case_dir: Path) -> str:
+    """The run's own stop message: the LAST matching line in a job log, never an echoed comment.
+
+    A model may echo its input near the top of its log, and an EcoSIM namelist comment can name
+    the very abort it guards against (`... abort (C_BALANCE_ENDRUN) ...`). A first-match scan
+    returned that comment as the reason, so a log line starting with a Fortran comment marker is
+    skipped and the match nearest the end, where a run stops, is kept.
+    """
     for pat in ("slurm_*.err", "slurm_*.out"):
         for f in sorted(case_dir.glob(pat)):
             try:
-                for line in f.read_text(errors="ignore").splitlines():
-                    if _FAIL_PAT.search(line):
-                        return line.strip()[:160]
+                hits = [l.strip() for l in f.read_text(errors="ignore").splitlines()
+                        if _FAIL_PAT.search(l) and not l.lstrip().startswith("!")]
             except OSError:
                 continue
+            if hits:
+                return hits[-1][:160]
     return ""
 
 

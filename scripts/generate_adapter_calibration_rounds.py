@@ -18,7 +18,7 @@ the env) + the param-list CSV + targets.yaml + git in the model checkout. It emi
 Usage (source the site config first -- since v2.306 it auto-loads a2mc_noncime_config.sh, and the
 ordering still matters for the same reason: the site config sets the REAL
 A2MC_N_PARAMS/A2MC_N_TRAJECTORIES that override the noncime generic defaults):
-    source use_cases/<site>/config/<site>_config.sh
+    source use_cases/<Model>_<Case>/config/<case>_config.sh
     python scripts/generate_adapter_calibration_rounds.py --round 1            # print to stdout
     python scripts/generate_adapter_calibration_rounds.py --round 1 --write    # merge into the yaml
 
@@ -34,6 +34,10 @@ import sys
 from pathlib import Path
 
 import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from tools.retired_names import refuse_retired  # noqa: E402
+from models.registry import concept_from_env  # noqa: E402
 
 
 def _env(name: str, required: bool = True, default: str | None = None) -> str:
@@ -111,19 +115,22 @@ def _model_blocks(model: str, root: Path) -> tuple:
             "parallelism": "SLURM job array (--array); each case a serial srun -n 1 (OMP=1, mpi=0)",
         }
         source = {
-            "version": os.environ.get("A2MC_ECOSIM_VERSION", branch or commit),
+            "version": concept_from_env(model, "COMMIT") or branch or commit,
             "checkout": checkout,
             "branch": branch,
             "commit": commit,
             "fork": fork,
-            "binary": _env("A2MC_ECOSIM_BINARY", required=False, default="TODO"),
+            "binary": concept_from_env(model, "BINARY") or "TODO",
             "param_format": "per-PFT NetCDF pft input",
         }
         return protocol, "ecosim_source", source
     # generic non-FATES fallback
     protocol = {"run_type": os.environ.get("A2MC_RUN_TYPE", "single_continuous"),
                 "sim_years": f"{y0}-{y1}"}
-    source = {"version": branch or commit, "checkout": checkout, "branch": branch,
+    # The model commit the case declares (A2MC_MODEL_COMMIT, bound from A2MC_<MODEL>_COMMIT), else
+    # the checkout's branch or commit: the same field for every model (plan 20261112e, row 4).
+    source = {"version": concept_from_env(model, "COMMIT") or branch or commit,
+              "checkout": checkout, "branch": branch,
               "commit": commit, "fork": fork}
     return protocol, f"{model}_source", source
 
@@ -160,6 +167,7 @@ def _status_from_state(round_num: int) -> str:
 
 
 def build_round(round_num: int) -> dict:
+    refuse_retired()
     root = _repo_root()
     model = _env("A2MC_MODEL")
     csv = _env("A2MC_PARAM_LIST_FILE")
@@ -176,15 +184,13 @@ def build_round(round_num: int) -> dict:
     # are now emitted only for their own scheme (PI catch, 2026-08-18).
     #
     # Sobol's size is N(2P+2) with second-order indices, N(P+2) without -- DERIVED here from
-    # A2MC_N_SAMPLES (canonical -- the same N the samplers use for sobol AND lhs; the older
-    # A2MC_SOBOL_N_SAMPLES is a deprecated alias, still accepted on read for any config not yet
-    # migrated, but no config in this repo sets it) rather than a hand-set A2MC_TOTAL_ENSEMBLE, so the
-    # registry cannot disagree with what the sampler will actually produce.
+    # A2MC_N_SAMPLES (the only name for the sample count; retired spellings are refused by
+    # tools/retired_names.py) rather than a hand-set A2MC_TOTAL_ENSEMBLE, so the registry cannot disagree with
+    # what the sampler will actually produce.
     if scheme == "morris":
         ensembles = traj * (n_params + 1)
     elif scheme == "sobol":
-        n_s = int(os.environ.get("A2MC_N_SAMPLES", 0)
-                   or os.environ.get("A2MC_SOBOL_N_SAMPLES", 0) or 0)
+        n_s = int(os.environ.get("A2MC_N_SAMPLES", 0) or 0)
         second = os.environ.get("A2MC_SOBOL_SECOND_ORDER", "1") not in ("0", "false", "False")
         ensembles = n_s * ((2 * n_params + 2) if second else (n_params + 2))
     elif scheme == "sobol_seq":
@@ -244,7 +250,7 @@ def build_round(round_num: int) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--round", type=int, default=int(os.environ.get("A2MC_CALIBRATION_ROUND", "1")))
-    ap.add_argument("--write", action="store_true", help="merge into use_cases/<site>/config/calibration_rounds.yaml")
+    ap.add_argument("--write", action="store_true", help="merge into use_cases/<Model>_<Case>/config/calibration_rounds.yaml")
     args = ap.parse_args()
     block = build_round(args.round)
     if not args.write:

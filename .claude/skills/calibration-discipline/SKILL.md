@@ -8,6 +8,38 @@ modes:
   nutrient_pathway: any
   scope: [calibration]
   summary: "Per-cycle/per-round discipline checklist (definition-of-done) that keeps a long offline campaign stable. Model-agnostic; pairs with calibration-goal."
+gates:                     # the checkers that judge this skill's steps; the field runs nothing
+  - tool: tools/check_workflow_state_offline.py   # check 9: the case's workflow state file is valid; errors block, warnings print
+    when: commit
+    blocks: true
+  - tool: tools/check_workflow_state_offline.py   # remind-calibration-discipline.py runs it at edit time
+    when: edit
+    blocks: false
+  - tool: tools/check_case_script_tier.py   # check 15: a script reused across phases lives in the case's template tier
+    when: commit
+    blocks: false
+  - tool: tools/check_cycle_reports.py   # check 18: every closed experiment cycle has a cycle report
+    when: commit
+    blocks: false
+  - tool: tools/case_script_index.py   # check 32: the case's script-template indexes list every template
+    when: commit
+    blocks: true
+    args: --staged
+  - tool: tools/check_script_provenance.py   # check 33: a new phase script names the template it came from
+    when: commit
+    blocks: true
+    args: --staged
+  - tool: tools/check_figure_captions.py   # check 36: a new phase figure has its own caption
+    when: commit
+    blocks: true
+    args: --staged
+  - tool: tools/check_stem_pairing.py   # check 38: item 1's paired folder has its log in the commit; warns when the folder changes without it
+    when: commit
+    blocks: true
+    args: --staged
+  - tool: tools/check_stem_pairing.py   # remind-calibration-discipline.py: a held folder first written with no log
+    when: edit
+    blocks: false
 ---
 
 <!-- ─────────────────────────── At a glance ─────────────────────────── -->
@@ -23,8 +55,19 @@ THE LOOP LIMITS LIVE IN THE MACHINE CONFIG, which every site config now auto-sou
 Quote those variables, never a literal. A site or round config does NOT set them; it CHAINS to the one that does.
 
 per experiment cycle (Phase 3→4→5→6):
+  □ START each step with its definition of done: python3 tools/step_preflight.py --kind <kind> --case <Case>
+     (skills, templates, bound memories, the checks that will run, and this case's past self-review
+     findings for that kind of step); the edit hook names it for the first file of a new stem
   □ each phase logged with its phaseN skill + calibration-log → log/{stem}.md + phase_results/{stem}/
+  □ ...and when phase_results/{stem}/ changes (a figure, a rerun, a job table), its log is reread and
+     updated in the SAME commit; a status change is searched across the case so every sentence moves
+     ↳ the edit hook asks for the log on the folder's first write; pre-commit 38 refuses a commit that
+       leaves a phase_results/{stem}/ without its log (tools/check_stem_pairing.py --staged), and
+       warns (never blocks) on a folder changed without its log. The checks catch gaps; the skill is the procedure
   □ every figure self-documenting IN phase_results/{stem}/ (figure + caption.md + its .py + data)
+     ↳ INCLUDING figures a batch job, a --figures-only redraw or an --out run wrote: no plotting step
+       of yours touched them. Save with save_figure (tools/figure_provenance.py); pre-commit 36 refuses an
+       added figure without its own caption or a script git holds, and a caption still in draft
   □ that .py was COPIED FROM the case template in use_cases/{Model}_{Case}/scripts/ and ADAPTED here;
      chosen by READING scripts/README.md's generated index, and it names its source on a
      `Template:` line (`none (first use)` if nothing fits; pre-commit 33). A script's SECOND use is
@@ -37,6 +80,9 @@ per experiment cycle (Phase 3→4→5→6):
      answer? keep asking while Phase 5 runs. (measured: 46 logs at iter01, 4 at iter02, cap is
      $A2MC_MAX_SKIP_TESTING)
   □ Phase 6 figure covers EVERY SCORED TARGET, observation drawn as MEASURED (gaps left as gaps)
+  □ before ANY adapter case is made (test, probe, rerun, ensemble) → A2MC_OUTPUT_DIR set: the agent
+     asks the user for the path and writes A2MC_OUTPUT_ROOT into the site config; model output goes
+     there, the run's scripts and watcher/monitoring records in its phase log's phase_results/{stem}/
   □ after ANY Phase-5 testing-simulation launch → arm monitoring on YOUR launches, react with proposals
      (scheduler/HPC run → arm-hpc-monitoring; local/foreground run → watch the process + its log)
   □ workflow_state_offline_r{RR}.json updated + validated after EVERY phase (check_..._offline.py exit 0)
@@ -59,9 +105,16 @@ per experiment cycle (Phase 3→4→5→6):
       → NEW PATHWAYS with falsifiers). Enforced: check C9
   □ cycle end → a synthesis report (write-report): empty-alt figs, no em dash, one canonical script/fig
      + the TESTED parameters' full mechanism graph (graph edges and source-confirmed gaps), gaps staged in
-     the report folder's graph_gap_candidates.yaml for HUMAN review at cycle end (write-report item 5)
+     the report folder's graph_gap_candidates.yaml, reviewed + promoted by the agent at cycle end (write-report item 5)
      ENFORCED by check_cycle_reports.py (pre-commit 18, WARN) -- a closed cycle with no report is named
+  □ cycle end, a case with a board → its chore C1: close what is done, add what only a person can close
+     (case_state.py check, then ran C1)
   □ no KB write / model-source edit before a verified test + human gate
+  □ a SCHEDULED SELF-REVIEW → every firing runs `self-evals` and writes its own free-form self-review
+     log (checks run, findings each with a CLASS, fixes, and the SCORE from tools/self_eval_score.py,
+     target 90); a class seen in an earlier self-review log is a REPEAT → a reflection grouping the
+     repeats by root cause, and the mechanism it owes; when the series ENDS (cron deleted, or the
+     thread it watches closed) → the self-evaluation report (`self-evals` Step 6)
 
 per round (loop limit reached OR converged):
   □ IN ORDER: summarize-calibration-round -> compare-calibration-rounds -> write-report (ROUND report).
@@ -82,6 +135,10 @@ per round (loop limit reached OR converged):
     config/calibration_rounds.yaml `model_change_ledger`
   □ RECORD (do not auto-promote) what use_cases/{Model}_{Case}/scripts/ holds and what each was used for
   □ round_summary + the Phase-6 gate recorded in state; PAUSE for the PI at the gate
+  □ after the gate, the MODEL SETUP REPORT follows the setup into the next round (round-housekeeping
+    step 6b): updated in place, a "Setup by round" row added, its fingerprint recorded again.
+    The setup is frozen within a round; the ensemble-design hook holds the next Phase 0 until
+    tools/check_setup_report.py passes
 ```
 
 
@@ -150,8 +207,29 @@ appears to disagree with the config, the config wins: it is what the code reads.
    skill; record it with `calibration-log` (PhaseLogger, `A2MC_AGENT_MODE=offline`) so it lands as
    `logs/{stem}.md` with the paired `phase_results/{stem}/`. `stem =
    YYYYMMDDx_phase{N}_{name}_r{RR}[_c{EE}[_iter{II}]]_{descriptor}`. Do not hand-roll the format.
-2. **Make every `phase_results/{stem}/` folder self-documenting.** Per figure: the figure PNG, a caption
-   or `NOTES.md`, the exact producing `.py`, and its data. The figure `.py` is **canonical here** — edit
+   **When the folder changes, its log changes with it, in the same commit:** a new figure, a rerun or a
+   job table in `phase_results/{stem}/` means rereading `logs/{stem}.md` and updating whatever the folder
+   no longer supports (`calibration-log`). Pre-commit check 38 warns on a folder changed without its log;
+   that warning is a backstop for a lapse, not the reason to do it.
+   **Start each step from its definition of done, not from its first file:** `python3 tools/step_preflight.py
+   --kind <figure|job|log|report|check|self-review> --case use_cases/{Model}_{Case} --stem <stem>` lists
+   the governing skill steps, the case templates to start from, the memories bound to its files, the
+   checks that will run at commit, and what this case's self-reviews already caught in steps of that
+   kind. For a PHASE stem it also lists the skills that phase's log commit will require, each marked
+   STALE when last loaded before the session's newest compaction, the case's and the model's
+   templates, and for Phase 3 the earlier-work search below. The checks catch a mistake after it is
+   made; this is where a known one is avoided.
+2. **Make every `phase_results/{stem}/` folder self-documenting.** Per figure: the figure PNG, its own
+   caption (`<name>.caption.md`, or a `NOTES.md` that names it), the exact producing `.py`, and its data.
+   **Figures you did not draw by hand count too**: a batch job's outputs, a `--figures-only` redraw, a
+   script given `--out` into this stem. List them when you launch the run, and view and caption each
+   before committing. Submit such a job with `tools/submit_run.py --stem <stem>`: when it is settled,
+   `record_run_status.py settle` prints a `FIGURES` line naming what it wrote and which still lack a
+   caption, and the end of the turn is blocked once for any figure written this session with none. Save phase figures with `save_figure` from `tools/figure_provenance.py`, which stamps the
+   script and arguments into the PNG and drafts the caption from them, so even a job's figures arrive
+   with their provenance. Pre-commit check 36 (`tools/check_figure_captions.py`) refuses an added figure
+   without its own caption in git, or naming no script git holds, and a caption still in draft; check (11)'s folder-level warning is no substitute, since it reaches
+   a stem only through a staged phase log and accepts any `.md` in the folder. The figure `.py` is **canonical here** — edit
    and regenerate it *in place*; never develop it in a scratch/CFS dir and copy the PNG back (that is how
    the script and the figure silently diverge). Memory: `feedback_plot_scripts_canonical_in_phase_results`.
    **A new script generating new artifacts that belong to no existing stem lives with the
@@ -210,6 +288,16 @@ appears to disagree with the config, the config wins: it is what the code reads.
 
    **The case already solves this for the targets it SCORES and not for anything else.** `validation/targets.yaml` gives every scored target its own `reduce:` (`annual`, `sum_pft_peak`, `growing_season_daytime_mean_abs` with its `tape:`). Diagnostic reads have no equivalent, which is the gap: **pick the reduction per variable, from that variable's own semantics, and say in the log which reduction each one got.** Where a scored target's variable is involved, use the target's own `reduce` rather than a second opinion.
 
+3d. **Ask the user where the model output goes, before any case is made.** Every adapter case
+   (EcoSIM, PFLOTRAN, ATS, DVM-DOS-TEM) is made, and writes its model output, at `A2MC_OUTPUT_DIR/<case>`
+   (`models/base.py`, `case_output_dir`). Before a Phase-5 test, a probe, a rerun or a round's ensemble
+   is created, check that `A2MC_OUTPUT_DIR` is set for it. If it is not, ask the user for the path and
+   write it into the case's site config as `A2MC_OUTPUT_ROOT`, from which `A2MC_OUTPUT_DIR` is derived,
+   before making the case. The run's own records, its run scripts and its watcher and monitoring
+   records, go in the `phase_results/{stem}/` folder of the phase log that records it; model output
+   never goes there. The backends refuse to make a case with `A2MC_OUTPUT_DIR` unset; that refusal
+   catches a skipped step, it does not replace it. This question asks for information, once per
+   location; it is not one of the human gates below, which are decisions about the calibration.
 4. **Arm monitors the moment you launch a testing simulation.** Right after a Phase-5 launch, arm
    monitoring on the run's live log(s) with the event + error filters — and **only on runs THIS session
    launched** (`feedback_monitor_only_own_session_launches`; never adopt another effort's jobs). The
@@ -217,7 +305,7 @@ appears to disagree with the config, the config wins: it is what the code reads.
    (it detects the submitter/extractor via `ps`, tails the logs, watches `squeue`); a **local / foreground**
    run (a model without a scheduler) → watch the process and its stdout/log directly (there is no `squeue`,
    so gate on the process exiting + error lines in the log). **For a standalone-binary model on a
-   scheduler (EcoSIM, PFLOTRAN, ATS) the status source is
+   scheduler (EcoSIM, PFLOTRAN, ATS, DVM-DOS-TEM) the status source is
    `tools/model_ensemble_status.py --model <name> --run-root <dir> [--watch 60]`**, which reconciles the
    Slurm state with the model's OWN success check, so "Slurm COMPLETED but no usable output tape" is
    reported FAILED rather than success. Either way, **silence on a crash looks identical to silence on
@@ -312,7 +400,12 @@ appears to disagree with the config, the config wins: it is what the code reads.
    - **Mechanics.** The redesign is Phase 6 → Phase 0 with `calibration_round++`; list the sequence.
 10. **Record the gate and PAUSE.** Write `round_summary` + the Phase-6 decision context into the state,
     leave `phase6_decision` for the human at a genuine fork (converge / redesign / stop→model-dev), and
-    surface the decision. This is one of the four human gates — do not decide it unilaterally. *Once the PI
+    surface the decision. When the case has a board, also open it there (`python3 tools/case_state.py decide --case <case>
+    open --owner PI --subject "Round R{N}: converge, redesign or stop for model development"`), and when the
+    PI answers, record their words in a free-form session log (`python3 tools/case_state.py excerpt --case <case>
+    --item D<n> --quote "<their words>" --transcript <session file> --append-to <the log>`, which prints the pointer)
+    and close it (`python3 tools/case_state.py decide --case <case> close D<n> --outcome ... --confirmed-by PI
+    --where <the pointer> --quote "<their words>"`) beside `phase6_decision`. This is one of the four human gates — do not decide it unilaterally. *Once the PI
     records `redesign_6to0`*, opening round N+1 (per-round config wrapper → R{N} param list → add the round
     to `calibration_rounds.yaml` → fresh `workflow_state_offline_r{RR}.json` → sample on the corrected base)
     is the **`phase0-design`** skill's "Opening a NEW round" section — do not stand up a round before the gate.
@@ -325,6 +418,14 @@ the round's remaining bound debt, the non-empty-KB assertion, and recording the 
 fires only if someone remembers — which is what let one case reach **thirty experiment cycles with an
 empty site knowledge base**. **A converged round runs it too, with a FULLER checklist** (PI, 2026-08-25):
 convergence is the campaign boundary and hands work to nobody.
+
+**It also carries the model setup report into the next round** (its step 6b). The setup (grid,
+boundaries, forcing, initial state, spin-up, the model build) is frozen within a round, so every run of
+a round is comparable with every other. A setup alternative tried mid-round is a Phase 5 experiment, and
+it changes the setup only here, through the round report's next-round plan and the next round's
+`changes_from_previous` in `config/calibration_rounds.yaml`. The report gains the next round's row in
+its "Setup by round" section and its fingerprint is recorded again; until both hold, the next round's
+ensemble design is refused.
 
 Items 11 and 12 below remain as the checklist statement of what that skill sequences (both are
 human-gated Tier-3 writes, so they happen **at / after** the gate, not before — item 8):
@@ -425,6 +526,12 @@ It ranks logs by how many of your terms they carry, prints each one's **title** 
 **RETRACTED / CORRECTED / SUPERSEDED / WITHDRAWN** banner, and says so loudly when any hit carries
 one. Both of the failures above are caught by it in a single call.
 
+**With `--site` it also searches the model's evolution:** the `use_cases/{Model}_{Case}/memory/model_evolution/` records of
+every case on the site's model, and the model template's generated `MODEL_BUILDS.md`. A fix verified
+in a sibling case is recorded there and nowhere in this case's own logs; run it before a Phase 3
+diagnosis names a cause in the model's structure. The page itself is read when a case is created or a
+round opens, and `round-housekeeping` publishes each finished round to it.
+
 **When to run it:** before `add_decision` on anything you believe is new; before writing "no log
 records X"; before a Phase-3 diagnosis names a root cause; and before a round summary claims a
 finding. It costs seconds, and this is the third occasion in one session where the alternative was
@@ -483,9 +590,47 @@ CronCreate(cron="23 */3 * * *", recurring=true, prompt=<the self-review prompt>)
 take ~15 minutes and whose round is hundreds of short cases wants a review every few hours, not every
 hour, because an hourly one mostly reports the same in-flight state and trains the reader to ignore it.
 A multi-day chained run wants it rarer still. Three-hourly is a reasonable default for a short-case
-adapter round; adjust once the round's real throughput is known. Pick an off-:00/:30 minute. The prompt must (a) say **INVOKE the skill**, not "check against it",
-(b) carry the five checks, and (c) end with **DRIVE THE LOOP THROUGH** — a review that stops at
-reporting leaves the loop parked, which is the drift this whole skill exists to prevent.
+adapter round; adjust once the round's real throughput is known. Pick an off-:00/:30 minute. The prompt must (a) say **INVOKE `calibration-discipline` and `self-evals`**, not "check against them",
+(b) leave the checks to `self-evals`, whose checklist replaced the five a prompt used to carry, (c) require the **self-review log** below, and (d) end with **DRIVE THE
+LOOP THROUGH** — a review that stops at reporting leaves the loop parked, which is the drift this
+whole skill exists to prevent.
+
+**Run a check as a command wherever one exists, and know what the command covers.** Whether every figure
+in the work's stems has its caption is `python3 tools/check_figure_captions.py <those figures>`, not a
+reading of the folders. A gate that does not see the files in question is not evidence about them:
+`check_offline_log_evidence.py` examines a stem only through a phase log.
+
+**EVERY FIRING WRITES A SELF-REVIEW LOG — mandatory once a self-review is scheduled (PI, 2026-10-23).**
+A review with no record cannot be told from one that never ran, and one review cannot see that it is
+catching what the last one caught. So each firing ends by writing a free-form calibration log in
+`use_cases/{Model}_{Case}/memory/logs/` (`calibration-log`), named `YYYYMMDDx_Self_Review_<What_It_Found>.md`, even
+when it finds nothing. It carries:
+
+- **each check, as the command run and its result**, not "checked";
+- **each finding, in a table row or a list item**: what was wrong, its **class** in backticks (one tag
+  from `CLASSES` in `tools/step_preflight.py`, the vocabulary's single source; `python3 tools/step_preflight.py
+  --list` prints it, and a new kind of mistake is added there), when it was written (the `dated by`
+  column, `self-evals` Step 3), the fix, and its commit. A class named in a prose sentence is not
+  counted as a finding;
+- **the score,** computed by `tools/self_eval_score.py` from those tags, never written by hand. The
+  checklist, the weights and the target of 90 are the `self-evals` skill's;
+- **the loop step the review then drove.**
+
+**When the series ends, it ends in a report.** When the review's cron is deleted, or the thread it
+watches closes, write the self-evaluation report before moving on (`self-evals` Step 6,
+`tools/self_eval_report.py`): the series' logs synthesized, the scores set against the work, the PI's
+messages and the context compactions, and each lapse placed by when it was written. ENFORCED at the
+end of every turn: the Stop hook's check 5 (`tools/check_self_eval_report.py`) blocks the turn while a
+self-review cron deleted in the session has no `Self_Evaluation` report in its case dated since.
+
+**Before writing it, read this campaign's earlier self-review logs.** A class that appears in one of
+them is a **repeat**, and a repeat owes a **reflection**: the repeated mistakes grouped by root cause,
+why the existing skills, memories and checks did not prevent them, and the mechanism that would (a
+check, a hook, a template that makes the right way the default, a skill or memory edit) — built, or
+put to the PI when it needs approval. In a framework-development clone the reflection goes in
+`memory/dev_logs_<branch>/reflection/`; otherwise it is a free-form log in `use_cases/{Model}_{Case}/memory/logs/`
+titled as a reflection. Measured: ten firings over one site's emulator build caught the same
+uncaptioned-figure mistake on two separate occasions, and nothing compared one review with the next.
 
 **Two limits, both worth stating rather than discovering.** A cron job is **session-only** and dies
 with the session, so re-arming is part of session start, not a one-time setup; and it fires only
@@ -494,32 +639,32 @@ cron that survives an hour of quiet is strictly better than a checklist nobody r
 
 **Nothing in the loop is the PI's decision except the Phase-6 converge/redesign/stop fork.** `rethink_6to3` is auto-taken — meaning it needs no PI approval, **NOT that it needs no work**. Auto-taken is about the gate, not the effort: the routing is automatic and the rethink protocol behind it (item 6b) is mandatory. **FIX IT NOW vs QUEUE IT — and the examples matter, because getting them backwards parks the loop.**
 
-**FIX IMMEDIATELY, inside the phase that found it, never queued and never surfaced as a blocker:** a parameter BOUND that the round's own data shows is wrong, a source DEFECT, a bug in A2MC's tooling, a broken run script, a mis-set walltime or queue. These are the phase's work. A round that discovers its own bound is degenerate and then stops to ask has converted a finding into a delay. **When monitoring reports failed cases, DIAGNOSE AND FIX — model bug, infrastructure failure, or a mistake in your own run scripts — before continuing** (`phase0-design` Step 4a).
+**FIX IMMEDIATELY, inside the phase that found it, never queued and never surfaced as a blocker:** a parameter BOUND that the round's own data shows is wrong, a source DEFECT, a bug in A2MC's tooling, a broken run script, a mis-set walltime or queue. These are the phase's work. A round that discovers its own bound is degenerate and then stops to ask has converted a finding into a delay. **When monitoring reports failed cases, DIAGNOSE AND FIX — model bug, infrastructure failure, or a mistake in your own run scripts — before continuing** (`phase0-design` Step 4a). **A SETUP error found mid-round** (a wrong boundary, forcing, initial state or spin-up, as the model setup report describes them) is fixed now too, but never patched into the round in place: runs on two setups cannot be compared. Record it, rerun the baseline under the corrected setup, and restart the round or close it, with the report's "Setup by round" section saying which.
 
 **QUEUE** only what is genuinely out of the round's scope: a NEW MECHANISM to design, or a SIGNIFICANT CHANGE TO MODEL STRUCTURE. Those are `model-evolution` work with their own discipline and their own gate.
 
-**WHERE an open item is queued depends on what it CHANGES, not on where it was found** (PI, 2026-10-16). Work that changes the framework, or a model for every case that runs it (a model-source fix, a knowledge-base rebuild, a backend change), goes in the project's own work list, outside any one case, naming the case that surfaced it. Anything that affects THIS case only (the next phase's action, a failure class accepted for the round, a queue or job note, a figure or scoring choice for this case) goes in the case's `workflow_state_offline_r{RR}.json` as an open thread (`st.add_thread`), where the session-start snapshot shows it. The test: would another case running the same model need it done? A case-only item written into the project-wide list is noise there and invisible to the case's own resume path.
+**WHERE an open item is queued depends on what it CHANGES, not on where it was found** (PI, 2026-10-16). Work that changes the framework, or a model for every case that runs it (a model-source fix, a knowledge-base rebuild, a backend change), goes in the project's own work list, outside any one case, naming the case that surfaced it. Anything that affects THIS case only goes to the case. An item only a person can close (a review, a decision, a question for the model's developers) or one that outlives the round goes on the case board when it arises (`python3 tools/case_state.py add --case <case> --owner <who> ...`, or `decide --case <case> open`), and closes according to its owner: a person's item with their words recorded (`excerpt`, then `--confirmed-by`), the agent's with `--evidence`. The agent's in-round work (the next phase's action, a failure class accepted for the round, a queue or job note, a figure or scoring choice for this case) goes in the case's `workflow_state_offline_r{RR}.json` as an open thread (`st.add_thread`). The session-start snapshot shows both. At each cycle's end, run the board's chore C1, reconciling the board with the work (`python3 tools/case_state.py check --case <case>`, then `python3 tools/case_state.py ran --case <case> C1`). The test: would another case running the same model need it done? A case-only item written into the project-wide list is noise there and invisible to the case's own resume path.
 
 **And a queued item is still not a loop gate.** Ending a turn by surfacing one as though it blocks is the same premature stop as item 6, wearing politeness instead of a verdict.
 
 **Measured, 2026-09-05 (PI correction).** This paragraph previously read *"A model-evolution item queued in TODO.md (a parameter bound, a source defect) is NOT a loop gate"* — whose parenthetical implied a bound or a defect is the kind of thing you QUEUE. R1's gate found `OMGR`'s upper bound degenerate on units grounds, with 26 of 26 failures above 0.68 and a monotone dose-response; the agent then parked the loop across several turns asking the PI to choose, having read this very line as licensing the pause. The bound was its own call to make on the evidence it already had.
 
-## Two of these items are observed, not just written down
+## Three of these items are observed, not just written down
 
-Item 4 (arm monitors) and item 5 (update + validate state) have hooks, because both are conditional
-instructions whose condition becomes true mid-session — the moment it does went unobserved.
+Item 1 (each phase's log beside its folder), item 4 (arm monitors) and item 5 (update and validate the state) have hooks, because each is a conditional instruction whose condition becomes true mid-session, and the moment it does went unobserved.
 
 - **`remind-arm-monitoring.py`** fires when a Bash command actually submits jobs.
-- **`remind-calibration-discipline.py`** fires on two things. It validates a state file the moment
-  one is written, and — the half that matters — it watches **phase work** (a `phase{N}` log, a
-  `phase_results/` artifact) and reports when the newest artifact is dated *after* the state's
-  `updated_at`. **A hook keyed only on state writes is blind to an agent that forgets to write one.**
+- **`remind-calibration-discipline.py`** fires on three things. It validates a state file the moment one is written. It watches **phase work** (a `phase{N}` log, a `phase_results/` artifact) and reports when the newest artifact is dated *after* the state's `updated_at`, the part that matters for item 5, because **a hook keyed only on state writes is blind to an agent that forgets to write one**. And the first write into a `phase_results/{stem}/` folder whose log does not exist yet says to open that log now (item 1); pre-commit check 38 (`tools/check_stem_pairing.py --staged`) refuses the commit if it is still missing, and warns when a commit changes the folder but not its log.
 
 It compares timestamps, not phase numbers: a legitimate Phase-6 → Phase-0 redesign moves the phase
 backwards, so "the log says phase 6, the state says design" is a correct state, not a stale one.
 
 Both stay silent unless something is actually wrong. Calibration is the main working loop, so a
 per-transition checklist reminder would be noise, and noise gets muted.
+
+**None of this replaces doing the item.** A hook or a check fires on a lapse that has already
+happened, and only on the lapses it was written to see; the procedure is the item itself, followed
+from the skill (PI, 2026-11-06). A quiet hook is not evidence that an item was done.
 
 ## Cross-references
 

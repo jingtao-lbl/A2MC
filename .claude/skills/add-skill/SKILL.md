@@ -9,6 +9,17 @@ modes:
   nutrient_pathway: any
   scope: [meta]
   summary: "Scaffold + register a new skill; meta machinery, model-agnostic."
+gates:                     # the checkers that judge this skill's steps; the field runs nothing
+  - tool: tools/check_skill_registry.py   # check 1: registry parity, frontmatter, cited paths, gates
+    when: commit
+    blocks: true
+  - tool: tools/validate_agent_surface.py   # check 4: the shipped skills carry no private path or name
+    when: commit
+    blocks: true
+  - tool: tools/check_harness_change_logged.py   # check 28: a changed harness component carries a dev log in the same commit
+    when: commit
+    blocks: true
+    args: --staged
 ---
 
 # add-skill — scaffold/retire + (de-)register an A2MC skill
@@ -58,8 +69,19 @@ all of it and verifies it mechanically. Conventions live in `.claude/skills/READ
      CONDITIONAL instead** — `onboard-session`'s framework-log step runs only if `memory/dev_logs*/` exists,
      so both clones run the same skill and it is correct in each. Splitting the text would ship the public
      reader a skill with a hole in it and leave two versions to keep in sync.
+   - **`gates:` (optional; validated by `check_skill_registry.py`, class GATES):** for each step a
+     checker judges, declare that checker: `tool`, `when` (`commit` | `build` | `submit` |
+     `source-read` | `turn-end` | `edit`), `blocks`, and an optional `args` (schema in
+     `.claude/skills/README.md`). Declare only a moment at which something really runs the tool; the
+     check refuses one that nothing runs then. A checker newly wired for the skill's step is declared
+     in the same commit, or the registry check reports it as undeclared.
    - Body: short purpose → decision tree → numbered recipes (ready-to-run bash, use `$PY` for
      Python-3.10 RAG ops) → guardrails/footguns → cross-references.
+   - **The body holds rules, and no case's measurements.** A skill is generic by design, including
+     one written from a model's first case: state what to do and at most one clause of why, and
+     leave the case's numbers (run times, counts, percentages, a bound that was used) in the case's
+     logs, cited by path. The measured episode behind a rule belongs in the changelog, which does
+     not ship (the `refine-skill` guardrail "Generic and concise").
    - End with a **`## Changelog`** seeded with a dated "Initial version — distilled from
      <source>." line. **It must be the LAST section — never put a section after it.** The public
      sync strips a skill's changelog (development history: dated entries naming dev logs, versions

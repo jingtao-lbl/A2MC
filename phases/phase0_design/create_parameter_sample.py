@@ -98,7 +98,7 @@ is used).
 
 === Typical first-time-user invocation
     source a2mc_config.sh
-    source use_cases/<site>/config/<round>_config.sh
+    source use_cases/<Model>_<Case>/config/<round>_config.sh
     python phases/phase0_design/create_parameter_sample.py
 """
 
@@ -532,7 +532,7 @@ def main() -> int:
             print(f"  - {m}", file=sys.stderr)
         print("\nSource your site config first:", file=sys.stderr)
         print("  source a2mc_config.sh", file=sys.stderr)
-        print("  source use_cases/<site>/config/<round>_config.sh", file=sys.stderr)
+        print("  source use_cases/<Model>_<Case>/config/<round>_config.sh", file=sys.stderr)
         return 2
 
     trajectories = args.trajectories

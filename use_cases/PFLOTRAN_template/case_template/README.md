@@ -2,6 +2,8 @@
 
 **What lands in each case directory.** For PFLOTRAN that is the input deck (`pflotran.in`), the thermodynamic database, and the mesh/restart/rainfall files each perturbed case needs beside it.
 
+**A new case starts here.** `pflotran.in` is the example input deck (the miniLEO case, contributed by Jianwen Du), the same file as the knowledge base's `docs/pflotran-knowledge-base/example_deck_157a26f7/pflotran.in`. Copy it into your base case directory and change it for your system. `BASE_CASE_MANIFEST.md` lists the files that deck names and shows how to list your own deck's, and `../parameters/pflotran_example_param_list.csv` is a parameter list whose every row is a card of this deck.
+
 ## Skills to use when working in this folder
 
 | doing what | skill |
@@ -15,6 +17,8 @@
 
 | run file | what it is (its own first comment or heading line) |
 |---|---|
+| `BASE_CASE_MANIFEST.md` | Base case manifest — the files a PFLOTRAN base case directory must hold |
+| `pflotran.in` | Description: miniLEO rainfall-intensity scenario on the 0.025 m grid. |
 | `submit_ensemble_array.sh` | PFLOTRAN ensemble — SLURM JOB-ARRAY submitter  (TEMPLATE, and NOT the default) |
 | `submit_ensemble_packed.sh` | PFLOTRAN ensemble — NODE-PACKED runner (many cases per allocation)   [TEMPLATE] |
 
@@ -23,7 +27,7 @@
 ## Traps worth not rediscovering
 
 - **The deck IS the parameter file.** A PFLOTRAN parameter is an input-deck card addressed by its **block path**, so writing a parameter means rewriting a card in place, not editing a separate file.
-- **The database is a SECOND tuned surface** (`A2MC_PFLOTRAN_DATABASE`). A case that stages the deck and forgets the database is not the case you designed.
+- **The database is fixed input, not calibrated** (`A2MC_PFLOTRAN_DATABASE`): `write_parameter_file(surface="database")` raises `NotImplementedError`. It must still be staged beside the deck: a case that forgets it is not the case you designed.
 - The V0 reference is a `*-mas.dat` file (`A2MC_PFLOTRAN_REFERENCE_MAS`); keep it beside the deck it belongs to.
 
 ## Phase 5 archives its submit scripts

@@ -37,7 +37,7 @@ called 15 of 16 inputs significant on a test where 3 mattered.)
 
 Usage::
 
-    source use_cases/<Case>/config/<case>_config.sh
+    source use_cases/<Model>_<Case>/config/<case>_config.sh
     python scripts/given_data_sensitivity.py --y-matrix <Y csv> --out <dir>
 
 Generic: everything model-specific arrives through the param list, the X matrix and the Y matrix.

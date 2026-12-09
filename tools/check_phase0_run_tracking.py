@@ -19,7 +19,7 @@ Phase 1 is the moment the record must be complete -- and only for Phase-0 stems 
 
 Exit 0 clean, 1 a violation (blocking in pre-commit check 31).
 
-Usage:  python3 tools/check_phase0_run_tracking.py [--case-dir use_cases/<Case>] [--staged]
+Usage:  python3 tools/check_phase0_run_tracking.py [--case-dir use_cases/<Model>_<Case>] [--staged]
 """
 from __future__ import annotations
 

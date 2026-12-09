@@ -67,6 +67,9 @@ MODELEV_RULE_EFFECTIVE = "20260924"
 _STEM = re.compile(r"^(?P<date>\d{8})(?P<letter>[a-z]{1,3})_model_evolution_r(?P<round>\d{2})_"
                    r"(?P<desc>.+)\.md$")
 _LEADING_DATE = re.compile(r"^(\d{8})")
+# Files in a model_evolution/ folder that are not records: the folder's README, and the per-model
+# build page `tools/model_build_lineage.py` generates in each template (MODEL_BUILDS.md).
+_NOT_RECORDS = {"README.md", "MODEL_BUILDS.md"}
 
 _REQUIRED_HEADER = ["Date", "Author", "Round"]
 _CAPABILITY = "Skills and memory invoked"
@@ -110,7 +113,7 @@ def wrong_stream(path: Path):
         return ("a DEV LOG (memory/dev_logs*/) — use `tools/check_log_conformance.py`, whose "
                 "contract is different (Version/Branch header, Summary/Files Changed/Verification)")
     if "use_cases" in parts and "logs" in parts:
-        return ("a CALIBRATION log (use_cases/<Case>/memory/logs/) — use "
+        return ("a CALIBRATION log (use_cases/<Model>_<Case>/memory/logs/) — use "
                 "`tools/check_calibration_log_conformance.py`")
     if "ana_logs" in parts or "model_logs" in parts:
         return ("a RETIRED frozen stream (memory/ana_logs/ or memory/model_logs/) — no new record "
@@ -236,7 +239,7 @@ def _staged_records() -> list:
                          cwd=REPO, stdout=subprocess.PIPE, universal_newlines=True).stdout.split()
     return [REPO / rel for rel in out
             if rel.endswith(".md") and "/memory/model_evolution/" in rel
-            and not rel.endswith("README.md")]
+            and rel.rsplit("/", 1)[-1] not in _NOT_RECORDS]
 
 
 def main() -> int:
@@ -249,7 +252,7 @@ def main() -> int:
 
     files = [p for p in args.paths if not p.is_dir()]
     for d in [p for p in args.paths if p.is_dir()]:
-        files += [p for p in sorted(d.glob("*.md")) if p.name != "README.md"]
+        files += [p for p in sorted(d.glob("*.md")) if p.name not in _NOT_RECORDS]
     if args.staged:
         files += _staged_records()
     files = list(dict.fromkeys(files))

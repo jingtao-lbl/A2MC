@@ -7,7 +7,7 @@ This phase handles the full lifecycle of ensemble simulations: parameter samplin
 ## Three stages of Phase 0 (v2.100+)
 
 ```
-parameter list + bounds (use_cases/{site}/parameters/*.txt)
+parameter list + bounds (use_cases/<Model>_<Case>/parameters/*.txt)
        |
        |  Stage 1: SAMPLE
        |  phases/phase0_design/create_parameter_sample.py
@@ -52,7 +52,7 @@ source use_cases/ELM-FATES_Kougarok/config/kougarok_config.sh
 # Morris OAT (default; for sensitivity analysis)
 python phases/phase0_design/create_parameter_sample.py \
     --method morris --trajectories 30 \
-    --param-list-file <use_cases/{site}/parameters/...txt> \
+    --param-list-file <use_cases/<Model>_<Case>/parameters/...txt> \
     --output-matrix <ensemble_dir>/matrix.txt
 
 # Sobol quasi-random
@@ -250,12 +250,12 @@ less restart_incomplete_*.sh
 
 ### Expanding parameter space for a new round
 
-1. Update parameter list in `use_cases/{site}/parameters/`
+1. Update parameter list in `use_cases/<Model>_<Case>/parameters/`
 2. Update `A2MC_N_PARAMS` in site config
 3. Regenerate matrix: `python phases/phase0_design/create_parameter_sample.py --method morris --trajectories 30 ...`
 4. Materialize parameter files: `python phases/phase0_design/generate_parameter_files.py`
 5. Submit: `python phases/phase0_design/submit_phase0.py --start 1 --end {new_size} --submit`
-6. Document in `use_cases/{site}/config/calibration_rounds.yaml`
+6. Document in `use_cases/<Model>_<Case>/config/calibration_rounds.yaml`
 
 ### Migrating a parameter list across api epochs (e.g., api-31 -> api-43)
 
@@ -263,9 +263,9 @@ Older parameter lists may reference names that were renamed or removed in newer 
 
 ```bash
 python scripts/audit_param_list_against_api.py \
-    --param-list use_cases/{site}/parameters/<list>.txt \
+    --param-list use_cases/<Model>_<Case>/parameters/<list>.txt \
     --api-json <E3SM>/components/elm/src/external_models/fates/parameter_files/fates_params_default.json \
-    --output use_cases/{site}/parameters/api_migration_audit.md
+    --output use_cases/<Model>_<Case>/parameters/api_migration_audit.md
 ```
 
 Exit 0 = clean, exit 1 = migration needed. The report lists missing params with `difflib`-based rename suggestions (up to 5 per missing name).

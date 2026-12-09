@@ -671,9 +671,9 @@ def main():
     parser.add_argument("--session-id", required=True,
                         help="Session ID (YYYYMMDD_HHMMSS)")
     parser.add_argument("--site-dir", default=None,
-                        help="Path to use_cases/{site}/ (default: from A2MC_USE_CASE_DIR)")
+                        help="Path to use_cases/<Model>_<Case>/ (default: from A2MC_USE_CASE_DIR)")
     parser.add_argument("--output-dir", default=None,
-                        help="Output directory (default: use_cases/{site}/reports/{session_id}/)")
+                        help="Output directory (default: use_cases/<Model>_<Case>/reports/{session_id}/)")
     parser.add_argument("--author", default=None,
                         help="Author name for narration intro (default: from A2MC_AUTHOR or 'the A2MC team')")
     parser.add_argument("--start-from", choices=STAGES, default="collect",

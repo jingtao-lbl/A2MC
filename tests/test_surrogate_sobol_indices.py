@@ -188,15 +188,20 @@ def test_a_promoted_surrogate_is_accepted(tmp_path):
     A gate that only ever refuses would be as useless as one that only ever passes.
     """
     from scripts.surrogate_sobol_indices import load_accuracy_gate
-    from tools.promote_surrogate import PROMOTION_FILE, _acceptance
+    from tools.promote_surrogate import PROMOTION_FILE, _acceptance, artifact_digests
 
+    # An approval binds to the model's own files as well as its report, so the directory has to
+    # hold a saved surrogate for a promotion of it to mean anything.
+    rng = np.random.default_rng(0)
+    Xtr = rng.uniform(-np.pi, np.pi, size=(60, 3))
+    S1Surrogate(_spec(), learner="ridge").fit(Xtr, ishigami(Xtr).reshape(-1, 1)).save(tmp_path)
     p = tmp_path / "acceptance.json"
     p.write_text(json.dumps({"passed": True, "summary": "all criteria met"}))
     _, digest = _acceptance(tmp_path)
     (tmp_path / PROMOTION_FILE).write_text(json.dumps(
         {"promoted": True, "promoted_at": "2026-08-27T00:00:00", "reviewed_by": "tester",
          "basis": "checked the response is monotonic in the rate constants",
-         "acceptance_sha": digest}))
+         "acceptance_sha": digest, "artifact_sha": artifact_digests(tmp_path)}))
     g = load_accuracy_gate(str(p), allow_missing=False)
     assert g["gated"] is True and g["passed"] is True and g["promoted"] is True
 

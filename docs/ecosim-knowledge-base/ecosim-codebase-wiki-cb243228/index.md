@@ -1,5 +1,5 @@
 ---
-**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `0340d71b` (see the wiki `index.md`, Patches applied)
+**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `32f5f8c9` (see the wiki `index.md`, Patches applied)
 **Scope:** `f90src/` + `drivers/` (full repo)
 **Last verified:** 2026-10-15
 ---
@@ -65,9 +65,11 @@ The three `reference/` maps are generated, not written: regenerate them with `py
 <!-- kb-patches:begin -->
 ## Patches applied
 
-This knowledge base describes base commit `cb243228` with the fixes below patched in place by `tools/kb_patch.py`; citations in every page are at `0340d71b`. Citations a patch flagged were reviewed by hand before it was committed.
+This knowledge base describes base commit `cb243228` with the fixes below patched in place by `tools/kb_patch.py`; citations in every page are at `32f5f8c9`. Citations a patch flagged were reviewed by hand before it was committed.
 
 | # | commit | on top of | summary | source files | citations re-anchored | flagged for review |
 |---|---|---|---|---|---|---|
 | 1 | `0340d71b` | `cb243228` | 0340d71b: the plant balance sums its bottom-layer root stocks over a fixed range, MAX(MaxNumRootLays, NK); balance-only, the R2c base binary | `f90src/Plant_bgc/PlantBalMod.F90` | 104 | 7 |
+| 2 | `9136415c` | `0340d71b` | layer-NK root and litter accounting behind the default-off switch root_accounting_to_nk | `drivers/ecosim/EcoSIMAPI.F90`, `f90src/Modelconfig/EcoSIMCtrlMod.F90`, `f90src/Plant_bgc/ExtractsMod.F90`, `f90src/Plant_bgc/GrosubsMod.F90`, `f90src/Plant_bgc/LitterFallMod.F90`, `f90src/Plant_bgc/PlantBalMod.F90`, `f90src/Plant_bgc/PlantDisturbByTillageMod.F90`, `f90src/Plant_bgc/PlantDisturbsMod.F90` | 659 | 49 |
+| 3 | `32f5f8c9` | `9136415c` | the canopy water-potential floor: default-off switch bound_canopy_psi floors the canopy water potential update at PSIHY (UptakesMod.F90), adopted by EcoSIM_Lusignan R2 from experiment cycle 6 | `drivers/ecosim/EcoSIMAPI.F90`, `f90src/Modelconfig/EcoSIMCtrlMod.F90`, `f90src/Plant_bgc/UptakesMod.F90` | 522 | 14 |
 <!-- kb-patches:end -->

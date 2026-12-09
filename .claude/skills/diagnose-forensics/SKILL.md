@@ -37,6 +37,8 @@ If any triage check fires it is a tooling or data bug, not a discovery. **Fix it
 
 **Check the knowledge base before asserting a mechanism, then confirm in the source.** The three tiers are five surfaces on disk and they are not interchangeable: the codebase wiki `docs/<model>-knowledge-base/` (Tier 1), the RAG vector index `rag/chroma_db/<profile>/` and the knowledge graph `rag/graphs/<profile>.json` (Tier 2), the MODEL-level adaptive memory `memory/<model>/gained_knowledge/` and the SITE-level adaptive memory `use_cases/{Model}_{Case}/memory/gained_knowledge/` (Tier 3). Then open the `file:line` the KB gives you in the checkout at `$A2MC_MODEL_PATH` and read the code that USES the value. **Never name a mechanism from a parameter name** — a `description`, a `long_name` or a `units` string can be wrong ([[feedback_param_description_can_lie_verify_in_source]]).
 
+**Cite the routine, not only the line, when a type flag selects the branch.** A parameter a model reads in more than one routine (C3 or C4 photosynthesis, a growth habit, a phenology type) has one line per branch, and the first grep hit is a coin flip. For EcoSIM, list every routine and the case's type flags with `python tools/check_param_branch_sites.py <PARAM> --model-path <checkout> --pft-file <the case's parameter file>` (a non-zero exit means more than one routine reads it), resolve which one this case's flags select, and cite that routine. The source-read reminder names the command the first time EcoSIM source is read in a session (step 4 of [[feedback_param_description_can_lie_verify_in_source]]).
+
 **The tooling splits by model family. Do not inherit the wrong one.**
 
 | Question | ELM / ELM-FATES (CIME) | a non-CIME adapter model |
@@ -45,7 +47,7 @@ If any triage check fires it is a tooling or data bug, not a discovery. **Fix it
 | Any parameter pinned at a bound? | `phases/phase3_diagnosis/check_edge_parameters.py` | compare the case's row against the param list's `lower_bound` / `upper_bound` |
 | Which targets, and how far off? | `phases/phase3_diagnosis/compare_targets.py` | `tools/model_evaluate_case.py`, scoring through each target's OWN `reduce` and window |
 | Did it collapse or crash? | `phases/phase3_diagnosis/detect_collapse.py` | `tools/model_ensemble_status.py` for the census; then read the trajectory, since a collapse and a small stand differ only in the time series |
-| Are the case's inputs what they claim to be? | checksum the referenced inputs against the base | `tools/model_check_input_compat.py`, `scripts/validate_adapter_ensemble.py` |
+| Are the case's inputs what they claim to be? | checksum the referenced inputs against the base | `tools/model_check_input_compat.py`, `scripts/validate_ecosim_ensemble.py` |
 | Mechanism: carbon, mortality, nutrients | `analyze_carbon_balance.py`, `analyze_mortality.py`, `analyze_nutrient_balance.py`, `analyze_nutrient_pools.py`, `diagnose_pft_limitations.py` — **all FATES-shaped and vegetation-specific** | no equivalent exists; write the analysis into `phase_results/{stem}/` as a canonical script and say what it measures |
 | Plot it | `phases/phase3_diagnosis/plot_diagnostics.py` | the case's figure template in `use_cases/{Model}_{Case}/scripts/`, via `plotting` |
 

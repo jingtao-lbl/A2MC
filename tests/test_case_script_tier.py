@@ -180,3 +180,66 @@ def test_the_suffix_does_NOT_excuse_a_MISSING_template(repo):
     put(repo, f"{PR}/20260901b_phase6_refinement_r03_c01_x/compare_TEMPLATE_COPY.py")
     f, _ = load(repo).scan()
     assert [x["name"] for x in f] == ["compare_TEMPLATE_COPY.py"]
+
+
+# ---- the same rule one tier up: a case template that a second case holds ----
+
+BODY = "\n".join("line %d of a template that does something" % i for i in range(40)) + "\n"
+
+
+def add_all(repo):
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+
+
+def test_it_FIRES_on_one_template_name_in_two_cases_of_one_model(repo):
+    put(repo, "use_cases/EcoSIM_One/scripts/screen.py", BODY)
+    put(repo, "use_cases/EcoSIM_Two/scripts/screen.py", BODY + "# adapted\n")
+    put(repo, "use_cases/EcoSIM_template/scripts/README.md", "index\n")
+    add_all(repo)
+    cross, notes = load(repo).scan_cases()
+    assert [(f["name"], f["level"]) for f in cross] == [("screen.py", "use_cases/EcoSIM_template/scripts/")]
+    assert notes == []
+
+
+def test_it_FIRES_on_two_names_whose_lines_are_alike(repo):
+    put(repo, "use_cases/EcoSIM_One/scripts/screen_params.py", BODY)
+    put(repo, "use_cases/EcoSIM_Two/scripts/rank_levers.py", BODY.replace("line 3 of", "line three of"))
+    add_all(repo)
+    cross, _ = load(repo).scan_cases()
+    assert len(cross) == 1 and len(cross[0]["members"]) == 2
+
+
+def test_cases_of_two_models_point_at_tools(repo):
+    put(repo, "use_cases/EcoSIM_One/scripts/payload.py", BODY)
+    put(repo, "use_cases/PFLOTRAN_Three/scripts/payload.py", BODY)
+    add_all(repo)
+    cross, _ = load(repo).scan_cases()
+    assert [f["level"] for f in cross] == ["tools/"]
+
+
+def test_a_script_the_model_template_holds_is_a_note_not_a_finding(repo):
+    put(repo, "use_cases/EcoSIM_One/scripts/screen.py", BODY)
+    put(repo, "use_cases/EcoSIM_Two/scripts/screen.py", BODY)
+    put(repo, "use_cases/EcoSIM_template/scripts/screen.py", BODY)
+    add_all(repo)
+    cross, notes = load(repo).scan_cases()
+    assert cross == [] and len(notes) == 2
+    assert all("superseded by use_cases/EcoSIM_template/scripts/screen.py" in n for n in notes)
+
+
+def test_CONTROL_unlike_scripts_and_one_case_alone_draw_nothing(repo):
+    put(repo, "use_cases/EcoSIM_One/scripts/screen.py", BODY)
+    put(repo, "use_cases/EcoSIM_One/scripts/plot.py", BODY)                     # alike, but the SAME case
+    put(repo, "use_cases/EcoSIM_Two/scripts/other.py", "\n".join("something else %d" % i for i in range(40)))
+    put(repo, "use_cases/EcoSIM_template/scripts/unrelated.py", BODY)           # a template is not a case
+    add_all(repo)
+    assert load(repo).scan_cases() == ([], [])
+
+
+def test_the_site_filter_keeps_only_groups_that_touch_the_named_case(repo):
+    put(repo, "use_cases/EcoSIM_One/scripts/screen.py", BODY)
+    put(repo, "use_cases/EcoSIM_Two/scripts/screen.py", BODY)
+    add_all(repo)
+    m = load(repo)
+    assert len(m.scan_cases({"EcoSIM_Two"})[0]) == 1
+    assert m.scan_cases({"EcoSIM_Elsewhere"}) == ([], [])

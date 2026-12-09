@@ -1,5 +1,5 @@
 ---
-**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `0340d71b` (see the wiki `index.md`, Patches applied)
+**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `32f5f8c9` (see the wiki `index.md`, Patches applied)
 **Scope:** `f90src/Modelforc/{YearMod,DayMod,Hour1Mod,WthrMod,DepositionMod}.F90`, climate and GHG readers in `f90src/IOutils/{ClimReadMod,readsmod}.F90`, time loop in `drivers/ecosim/{EcoSIMAPI,ecosim}.F90`
 **Last verified:** 2026-10-15
 ---
@@ -10,18 +10,18 @@ This page follows meteorological and atmospheric forcing from file to the hourly
 
 ## 1. Where forcing enters the time loop
 
-`AdvanceModelOneYear` (`drivers/ecosim/EcoSIMAPI.F90:343-571`) runs one simulated year. Order of the forcing-related calls:
+`AdvanceModelOneYear` (`drivers/ecosim/EcoSIMAPI.F90:345-573`) runs one simulated year. Order of the forcing-related calls:
 
 | Step | Call | Citation | Cadence |
 |---|---|---|---|
-| 1 | `ReadPlantInfo` (plant traits and management) | `drivers/ecosim/EcoSIMAPI.F90:424` | yearly, if `plant_model` |
-| 2 | `ReadClimSoilForcing` (climate, soil management, GHGs) | `drivers/ecosim/EcoSIMAPI.F90:429` | yearly |
-| 3 | `DAY(I,...)` | `drivers/ecosim/EcoSIMAPI.F90:479` | daily |
-| 4 | `SetAnnualAccumlators(I,...)` (acts only when `I.EQ.1`) | `drivers/ecosim/EcoSIMAPI.F90:483` | daily call |
-| 5 | `PrepHourlyWeather(I,J,...)` | `drivers/ecosim/EcoSIMAPI.F90:518` | hourly, first |
-| 6 | `Run_EcoSIM_one_step` → `HOUR1` first | `drivers/ecosim/EcoSIMAPI.F90:522`, `:49` | hourly, after the weather |
+| 1 | `ReadPlantInfo` (plant traits and management) | `drivers/ecosim/EcoSIMAPI.F90:426` | yearly, if `plant_model` |
+| 2 | `ReadClimSoilForcing` (climate, soil management, GHGs) | `drivers/ecosim/EcoSIMAPI.F90:431` | yearly |
+| 3 | `DAY(I,...)` | `drivers/ecosim/EcoSIMAPI.F90:481` | daily |
+| 4 | `SetAnnualAccumlators(I,...)` (acts only when `I.EQ.1`) | `drivers/ecosim/EcoSIMAPI.F90:485` | daily call |
+| 5 | `PrepHourlyWeather(I,J,...)` | `drivers/ecosim/EcoSIMAPI.F90:520` | hourly, first |
+| 6 | `Run_EcoSIM_one_step` → `HOUR1` first | `drivers/ecosim/EcoSIMAPI.F90:524`, `:49` | hourly, after the weather |
 
-So the hour's weather and radiation partition are set before `hour1` runs canopy radiation (`f90src/Modelforc/Hour1Mod.F90:201`). The model clock follows the real calendar: a year has 365 or 366 days (`DazCurrYear`, used as the day loop bound at `drivers/ecosim/EcoSIMAPI.F90:466`), and the forcing readers pad day 366 with day 365 in non-leap forcing years (`f90src/IOutils/ClimReadMod.F90:777-785`, `:859-870`).
+So the hour's weather and radiation partition are set before `hour1` runs canopy radiation (`f90src/Modelforc/Hour1Mod.F90:201`). The model clock follows the real calendar: a year has 365 or 366 days (`DazCurrYear`, used as the day loop bound at `drivers/ecosim/EcoSIMAPI.F90:468`), and the forcing readers pad day 366 with day 365 in non-leap forcing years (`f90src/IOutils/ClimReadMod.F90:777-785`, `:859-870`).
 
 The forcing year (`frectyp%yearclm`) and the model year (`frectyp%yearcur`) differ when `forc_periods` cycles a range of forcing years (`drivers/ecosim/ecosim.F90:150-152`; see `input_readers.md` §1.5). Climate and `soil_mgmt_in` are keyed on the forcing year; `GetAtmGts` is keyed on the model year (`f90src/IOutils/readsmod.F90:246`).
 
@@ -98,7 +98,7 @@ When `clm_factor_in` is not `'NO'`, `ReadClimateCorrections` (`f90src/IOutils/re
 
 ## 5. Annual step: `SetAnnualAccumlators`
 
-`SetAnnualAccumlators(I,...)` (`f90src/Modelforc/YearMod.F90:38`) is called every day after `day` but acts only when `I.EQ.1`, in either hemisphere (`:53`; the two branches of the test are identical, a placeholder for a growing-degree-day year start). On 1 January it zeroes the year-to-date counters behind the cumulative history fields, among them `QEvap_CumYr_col` (`:68`), `Eco_HR_CumYr_col` (`:83`), `Eco_GPP_CumYr_col` (`:84`), `Eco_NPP_CumYr_col` (`:85`) and `Eco_AutoR_CumYr_col` (`:86`), and rolls the per-PFT cumulative fluxes. Restart runs call it again at hour 1 after reading the checkpoint (`drivers/ecosim/EcoSIMAPI.F90:497-501`).
+`SetAnnualAccumlators(I,...)` (`f90src/Modelforc/YearMod.F90:38`) is called every day after `day` but acts only when `I.EQ.1`, in either hemisphere (`:53`; the two branches of the test are identical, a placeholder for a growing-degree-day year start). On 1 January it zeroes the year-to-date counters behind the cumulative history fields, among them `QEvap_CumYr_col` (`:68`), `Eco_HR_CumYr_col` (`:83`), `Eco_GPP_CumYr_col` (`:84`), `Eco_NPP_CumYr_col` (`:85`) and `Eco_AutoR_CumYr_col` (`:86`), and rolls the per-PFT cumulative fluxes. Restart runs call it again at hour 1 after reading the checkpoint (`drivers/ecosim/EcoSIMAPI.F90:499-503`).
 
 ## 6. Hourly weather: `PrepHourlyWeather`
 
@@ -125,7 +125,7 @@ When `clm_factor_in` is not `'NO'`, `ReadClimateCorrections` (`f90src/IOutils/re
 
 ### 6.4 Warming experiments
 
-`warming_exp` (namelist) is parsed by `config_soil_warming` (`f90src/Disturbances/EcosysWarmingMod.F90:198-288`) when its length exceeds 10 characters (`drivers/ecosim/EcoSIMAPI.F90:315`). Each hour, `check_warming_dates` (`f90src/Disturbances/EcosysWarmingMod.F90:130-168`) decides whether `apply_OTC_warming` (`:504-536`) and `apply_IR_warming` (`:576-604`) run, before radiation is partitioned (`f90src/Modelforc/WthrMod.F90:103-107`). A reference soil-temperature series is loaded once for any warmed year by `read_soil_warming_Tref` (`f90src/IOutils/ClimReadMod.F90:1064-1117`; called from `drivers/ecosim/EcoSIMAPI.F90:455`).
+`warming_exp` (namelist) is parsed by `config_soil_warming` (`f90src/Disturbances/EcosysWarmingMod.F90:198-288`) when its length exceeds 10 characters (`drivers/ecosim/EcoSIMAPI.F90:317`). Each hour, `check_warming_dates` (`f90src/Disturbances/EcosysWarmingMod.F90:130-168`) decides whether `apply_OTC_warming` (`:504-536`) and `apply_IR_warming` (`:576-604`) run, before radiation is partitioned (`f90src/Modelforc/WthrMod.F90:103-107`). A reference soil-temperature series is loaded once for any warmed year by `read_soil_warming_Tref` (`f90src/IOutils/ClimReadMod.F90:1064-1117`; called from `drivers/ecosim/EcoSIMAPI.F90:457`).
 
 ### 6.5 `SummaryClimateForc`
 
@@ -140,10 +140,10 @@ When `clm_factor_in` is not `'NO'`, `ReadClimateCorrections` (`f90src/IOutils/re
 | Switch | Where set | Effect at cb243228 |
 |---|---|---|
 | `IWTHR` | `get_forc_step_type` (`f90src/IOutils/ClimReadMod.F90:1036`) | 1 daily, 2 hourly, -999 ATS coupling |
-| `fixClime` | `/ecosim/`; declared `f90src/Modelconfig/EcoSIMCtrlMod.F90:114` | constant climate from `/FixClimForc/` (`f90src/IOutils/readsmod.F90:169-171`); sun held at noon (`f90src/Modelforc/WthrMod.F90:308-311`) |
-| `atm_co2_fix`, `atm_ch4_fix`, `atm_n2o_fix` | `/ecosim/`, default -100 (`drivers/ecosim/EcoSIMAPI.F90:258-260`) | positive value pins the annual value (`f90src/IOutils/ClimReadMod.F90:963-983`) |
+| `fixClime` | `/ecosim/`; declared `f90src/Modelconfig/EcoSIMCtrlMod.F90:129` | constant climate from `/FixClimForc/` (`f90src/IOutils/readsmod.F90:169-171`); sun held at noon (`f90src/Modelforc/WthrMod.F90:308-311`) |
+| `atm_co2_fix`, `atm_ch4_fix`, `atm_n2o_fix` | `/ecosim/`, default -100 (`drivers/ecosim/EcoSIMAPI.F90:260-262`) | positive value pins the annual value (`f90src/IOutils/ClimReadMod.F90:963-983`) |
 | `clm_factor_in`, `ICLM` | `/ecosim/`; `ReadClimateCorrections` | read and accumulated, NOT applied (`CorrectClimate` call commented, `f90src/Modelforc/WthrMod.F90:114`) |
-| `warming_exp` | `/ecosim/` (`drivers/ecosim/EcoSIMAPI.F90:315`) | OTC and IR warming windows (`f90src/Modelforc/WthrMod.F90:103-107`) |
+| `warming_exp` | `/ecosim/` (`drivers/ecosim/EcoSIMAPI.F90:317`) | OTC and IR warming windows (`f90src/Modelforc/WthrMod.F90:103-107`) |
 | `Lirri_auto` | `irrigf(1:4)=='auto'` (`f90src/IOutils/ReadManagementMod.F90:515`) | automatic irrigation (`f90src/Modelforc/DayMod.F90:269-293`) |
 | `XRADH` present | hourly climate file | replaces the emissivity-based longwave (`f90src/Modelforc/WthrMod.F90:369-375`) |
 | `DRYDEPOC` present | climate file | daily bioaerosol C deposition (`f90src/Modelforc/DepositionMod.F90:43-59`) |

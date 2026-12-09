@@ -41,7 +41,7 @@ def collect_offline_artifacts(site_dir: str, calibration_round: int = None) -> D
     offline round synthesis): ../phase_results/{stem}/.
 
     Args:
-        site_dir: use_cases/{site}/ directory
+        site_dir: use_cases/<Model>_<Case>/ directory
         calibration_round: if set, only include logs whose stem carries _r{RR}
     Returns:
         {logs: {phase: [ {filename, content} ]}, figures: {...}, figure_rel_paths: {...}}
@@ -87,7 +87,7 @@ def collect_session_artifacts(site_dir: str, session_id: str,
     """Collect all logs and figure paths for a session.
 
     Args:
-        site_dir: Path to use_cases/{site}/ directory
+        site_dir: Path to use_cases/<Model>_<Case>/ directory
         session_id: Session timestamp (YYYYMMDD_HHMMSS)
         include_offline: also fold in flat offline topic-stem logs (docs/31), grouped by
                          the same phase buckets so build_report_prompt picks them up.
@@ -352,7 +352,7 @@ def write_session_report(site_dir: str, session_id: str,
     Falls back to session_report_{session_id}.md if counters not provided.
 
     Args:
-        site_dir: Path to use_cases/{site}/
+        site_dir: Path to use_cases/<Model>_<Case>/
         session_id: Session timestamp
         report_content: Generated Markdown report
         calibration_round: Calibration round number (e.g., 3)

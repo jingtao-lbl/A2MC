@@ -8,6 +8,10 @@ modes:
   nutrient_pathway: any
   scope: [rag]
   summary: "Audit/fix which curated relations reach the graph; per-model, model-agnostic workflow."
+gates:                     # the checkers that judge this skill's steps; the field runs nothing
+  - tool: tools/check_graph_coverage.py   # check 19: every curated relation field reaches an edge
+    when: commit
+    blocks: true
 ---
 
 # Wire the Knowledge Graph — which relations actually reach it
@@ -31,7 +35,7 @@ A seed field that **no builder pass reads** is inert. It passes `tools/validate_
 | FATES / ELM | `rag/graph_builder.py:build_fates_graph` (via `scripts/build_rag_index.py`) | `(include_pft_specific, ...)` | declares `rag/data/curated_relationships_<profile>.yaml`, **reads `rag/data/curated_relationships.yaml`** — see the warning below |
 | EcoSIM | `scripts/build_ecosim_rag.py:build_graph` | `(params, output_cdl, seed)` | `models/ecosim/curated_seed.yaml` |
 | PFLOTRAN | `scripts/build_pflotran_rag.py:build_graph` | `(seed, deck, mas)` | `models/pflotran/curated_seed.yaml` |
-| ATS | none on this branch | — | — |
+| ATS | `scripts/build_ats_rag.py:build_graph` | `(param_file, output_file, seed)` | `models/ats/curated_seed.yaml` |
 
 **One builder per model is deliberate and is not to be merged** (PI, `dev_logs_adapterkitats/20260801h`). Every knowledge-base BUILD step's tool for every model, in one table: [[reference_per_model_kb_build_tools]]. Only the DATA STRUCTURE is shared: every builder constructs `rag/knowledge_graph.py::FATESKnowledgeGraph` with the same four relations (`contains`, `controls`, `affects`, `depends_on`).
 
@@ -39,6 +43,7 @@ A seed field that **no builder pass reads** is inert. It passes `tools/validate_
 
 - **EcoSIM** keys parameters by bare Fortran name, so parser keys and seed keys are the same string.
 - **PFLOTRAN**'s parser keys by deck block path (`CHEMISTRY/MINERAL_KINETICS/Glass_FB/RATE_CONSTANT`) while its seed keys by the card leaf (`RATE_CONSTANT`), deliberately, because the knowledge is true of every instance of the card. The node is the LEAF; the deck addresses live on it as `addresses`.
+- **ATS**'s parser keys by ParameterList address (`state/model parameters/WRM parameters/till/van Genuchten n [-]`), the same parameter recurring once per region, while its seed keys the PARAMETER by name (the leaf without its bracketed unit, which the node carries in `units`, or for an evaluator's constant `value` the evaluator's field: `models/ats/parameter_parser.parameter_name`) and lists the addresses under `instances`. As for PFLOTRAN, the node is the parameter, with its `addresses`, `regions` and `defaults` on it. Every parameter the deck sets is a node, not only the calibratable ones, each with a `role` (calibratable, model constant, structural, numerical, initial or boundary condition, run control) and tied to the mechanism it acts in, solver settings to their process kernel: the graph is the mechanism picture an agent reads before the source.
 - **FATES** additionally carries `PFT`, `Dimension` and `Module` node types and the `has_dimension` / `belongs_to` / `competes_with` / `implemented_in` relations that neither adapter has.
 
 > **FATES's declared seed was NOT its effective seed until 2026-09-08, and the shape of that bug is worth keeping.** `scripts/build_rag_index.py` resolved the per-profile YAML, printed it, and handed it only to chunk tagging, calling `build_fates_graph()` without `curated_yaml_path`; that parameter defaults to `None` and `rag/graph_builder.py:634` resolved it to `DEFAULT_CURATED_RELATIONSHIPS_PATH`. Every profile's graph was therefore overlaid from the shared canonical file while its chunks came from the per-milestone one, so the two halves of one profile disagreed about the model. Fixed on PI direction and api-43-1 rebuilt (`20260908k`). **The lesson generalises: a path a builder RESOLVES and PRINTS is not evidence it USED it.** `--seed` exists to answer that question for any profile — audit against the file you suspect and see which one the numbers fit.
@@ -85,18 +90,19 @@ grep -n 'get("<field>"\|get('"'"'<field>'"'"'' scripts/build_<model>_rag.py
 
 A field that appears in the seed and nowhere in the builder is the defect. **Then check the SIBLING builders for the same field**, because the pass usually exists somewhere: PFLOTRAN has walked its outputs block since the day it was written, and that is what made EcoSIM's absence legible rather than a judgement call.
 
-The wiring as of 2026-09-08, for orientation only — **re-derive it, do not trust this table to be current**:
+The wiring as of 2026-09-08 (ATS added 2026-11-06), for orientation only — **re-derive it, do not trust this table to be current**:
 
-| seed relation | FATES | EcoSIM | PFLOTRAN |
-|---|---|---|---|
-| `categories.*.mechanisms` -> contains | no category block | yes | yes |
-| `categories.*.key_outputs` -> affects | no | **yes (2026-09-08)** | yes |
-| `mechanisms.*.parameters` -> controls | yes | yes | seed-side only |
-| `mechanisms.*.affects` -> affects | yes | yes | via categories |
-| `parameters.*.controls` / `.affects` / `.related_to` | yes | yes | yes |
-| output block -> parameter drivers | `controlled_by`, `key_parameters` | `direct_drivers`, `indirect_drivers` **(2026-09-08)** | `affected_by` |
+| seed relation | FATES | EcoSIM | PFLOTRAN | ATS |
+|---|---|---|---|---|
+| `categories.*.mechanisms` -> contains | no category block | yes | yes | yes |
+| `categories.*.key_outputs` -> affects | no | **yes (2026-09-08)** | yes | yes |
+| `mechanisms.*.parameters` -> controls | yes | yes | seed-side only | yes |
+| `mechanisms.*.affects` -> affects | yes | yes | via categories | yes |
+| `parameters.*.controls` / `.affects` / `.related_to` | yes | yes | yes | yes |
+| output block -> parameter drivers | `controlled_by`, `key_parameters` | `direct_drivers`, `indirect_drivers` **(2026-09-08)** | `affected_by` | `direct_drivers`, `indirect_drivers` |
+| a parameter's edge to one column of a cumulative and rate pair -> the same edge to its twin | no such pair | no such pair | **yes (2026-11-18)**, `add_twin_column_edges`, marked `derived_from` | no such pair |
 
-**The three vocabularies are not a standard anyone is failing to meet.** Each builder reads its own seed, so each seed is free to name its own fields; there is nothing to align and no alias to add. What must match is builder-to-its-own-seed, and that is what the audit checks.
+**The vocabularies are not a standard anyone is failing to meet.** Each builder reads its own seed, so each seed is free to name its own fields; there is nothing to align and no alias to add. What must match is builder-to-its-own-seed, and that is what the audit checks.
 
 ## Step 2 — write the pass, with the four decisions that are easy to get wrong
 
@@ -107,16 +113,17 @@ Mirror the sibling that already has it. Each of these was made, or nearly made, 
 3. **Never overwrite an existing edge.** `networkx.add_edge` REPLACES attributes on a repeat, so a later pass that re-asserts a relation the parameter side already wired will relabel it. Guard with `if kg.graph.has_edge(...): continue`. Wiring EcoSIM's outputs block without this would have relabelled 38 already-correct edges.
 4. **Record a distinction as an ATTRIBUTE, not as a weight.** `rag/knowledge_graph.py` stores `weight` and returns it in edge listings; nothing in `hybrid_retriever.py` reads it. Encoding direct-versus-indirect as 1.0 against 0.5 would look like a ranking signal while being inert. EcoSIM uses `driver_kind="direct"|"indirect"`.
 
-## Step 3 — rebuild, and prove the rebuild is ADDITIVE
+## Step 3 — build, and prove the build is ADDITIVE
 
-Save the graph first, rebuild graph-only where the builder supports it, then diff node by node and edge by edge. A count line is not a diff: it cannot show a pre-existing edge whose attributes were replaced.
+Save the graph first, rebuild, then diff node by node and edge by edge. A count line is not a diff: it cannot show a pre-existing edge whose attributes were replaced. An adapter update (`rebuild-rag` Step 1b) fails on a lost node or edge by itself and records the edges it added, but only REPORTS a changed attribute, so the attribute diff below still matters.
 
-**The rebuild flag differs per builder, and getting it wrong is SILENT:**
+**The invocation differs per builder, and getting it wrong is SILENT:**
 
 | model | invocation | trap |
 |---|---|---|
-| EcoSIM | `scripts/build_ecosim_rag.py --graph-only` | — |
-| PFLOTRAN | no `--graph-only`; see `rebuild-rag` | — |
+| EcoSIM | `scripts/build_ecosim_rag.py` (an update) | `--graph-only` leaves the curated chunks' text stale in the index |
+| PFLOTRAN | `scripts/build_pflotran_rag.py` (an update) | the deck addresses come from the knowledge base's example deck, not a case |
+| ATS | `scripts/build_ats_rag.py` (an update) | the parameter nodes come from the seed's `instances` matched against the knowledge base's example deck; a calibratable deck address no seed parameter lists still gets a node, under its parameter's name |
 | FATES | **`scripts/build_rag_index.py --rebuild --graph-only --profile <name>`** | **`--graph-only` ALONE does not rebuild.** `build_rag_index.py:576` is `if args.rebuild or not Path(g_path).exists()`, so with an existing graph it LOADS and re-saves it. The run reports "Graph saved", the counts match, and nothing changed. Measured 2026-09-08. |
 
 **A FATES rebuild additionally needs a sourced site config** (`A2MC_MODEL_PATH`, `A2MC_PFTS`, `A2MC_BASE_PARAM_FILE`) and the ELM output CDL, and those decide the PFT nodes and hundreds of `parameter -> pft` edges. An in-process reproduction that omitted the ELM CDL produced **1279 nodes / 2323 edges against the committed 3178 / 2772**. The exact invocation behind the committed FATES graphs is recorded nowhere, so treat a FATES rebuild as unproven until its diff says otherwise, and never accept "the count guard passed" in place of the diff.
@@ -125,7 +132,7 @@ Save the graph first, rebuild graph-only where the builder supports it, then dif
 
 ```bash
 cp rag/graphs/<profile>.json ./tmp/graph_before.json
-$PY scripts/build_<model>_rag.py --graph-only
+$PY scripts/build_<model>_rag.py              # an adapter update; FATES: see the table
 $PY - <<'PY'
 import json, collections
 def load(p):
@@ -145,7 +152,7 @@ PY
 
 **What a correct additive rebuild looks like:** edges added, **zero removed, zero node changes, zero pre-existing edge attribute changes**, and every added edge in the shape the new pass emits. **Reconcile the count against what you expect**, and expect the exact number: EcoSIM's outputs pass predicted 73 and delivered 72, and the missing one was `CNWL`, a seed name resolving to nothing — the skip guard demonstrating itself rather than a bug.
 
-**Committing.** `chroma.sqlite3` carries `--skip-worktree` in every clone so `git add` stages nothing from it; a graph-only rebuild does not touch it anyway. Stage `rag/graphs/<profile>.json`, `rag/metadata/<profile>.json` and `rag/milestones.json` (the builder rewrites `expected_counts` for the half it rebuilt) — by explicit path, since a shared clone may hold other sessions' changes.
+**Committing.** `chroma.sqlite3` carries `--skip-worktree` in every clone so `git add` stages nothing from it; an adapter update can change it, so follow `rebuild-rag` Step 4. Stage `rag/graphs/<profile>.json`, `rag/metadata/<profile>.json` and `rag/milestones.json` (the builder rewrites `expected_counts` for the half it rebuilt) — by explicit path, since a shared clone may hold other sessions' changes.
 
 ## Step 4 — pin it with a seed-to-graph completeness test
 
@@ -165,8 +172,8 @@ That single assertion covers two different regressions — a pass removed or nev
 
 - **Do not edit `rag/graph_builder.py` to fix an adapter defect.** It serves FATES only; no adapter builder imports it. This was the first diagnosis of the 2026-09-08 audit and it was wrong.
 - **Read the builder that runs.** Measuring the graph tells you what came out, never which code produced it. Two answers in that audit were built from correct measurements and an invented causal chain.
-- **A graph-only rebuild leaves the VECTOR STORE behind**, and nothing reports it: three such rebuilds left EcoSIM's store with 18 of 21 mechanism chunks stale and one missing, while `chunk_count` never moved. If the seed's PROSE changed and not only its relations, a full rebuild is owed — `rebuild-rag` owns that.
-- **Adding an edge is a claim about the model's SOURCE.** Confirm it in the code before wiring it, and cite `file:line` in the seed entry; the model's citation checker, where it has one, then proves the citation resolves (`tools/check_ecosim_seed_citations.py`, `tools/check_pflotran_seed_citations.py`). A relation that is true of a run is case knowledge and belongs in `use_cases/{Model}_{Case}/memory/gained_knowledge/`.
+- **A graph-only rebuild leaves the VECTOR STORE behind**, and nothing reports it: three such rebuilds left EcoSIM's store with 18 of 21 mechanism chunks stale and one missing, while `chunk_count` never moved. An adapter update (`rebuild-rag` Step 1b) brings the index along in proportion, so a seed edit never needs a full re-embed.
+- **Adding an edge is a claim about the model's SOURCE.** Confirm it in the code before wiring it, and cite `file:line` in the seed entry; the model's citation checker, where it has one, then proves the citation resolves (`tools/check_ecosim_seed_citations.py`, `tools/check_pflotran_seed_citations.py`, `tools/check_ats_seed_citations.py`). A relation that is true of a run is case knowledge and belongs in `use_cases/{Model}_{Case}/memory/gained_knowledge/`.
 
 ## Cross-references
 

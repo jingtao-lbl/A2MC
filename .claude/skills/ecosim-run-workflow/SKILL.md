@@ -9,6 +9,11 @@ modes:
   nutrient_pathway: any
   scope: [ecosim, hpc]
   summary: "Run/test EcoSIM: multi-surface cases, pre-submission validation, target-driven scoring."
+gates:                     # the checkers that judge this skill's steps; the field runs nothing
+  - tool: tools/check_ecosim_tested_params_in_kb.py   # check 44: a staged parameter list's parameters are in the knowledge base
+    when: commit
+    blocks: false
+    args: --only S1,G1,G2,G3,K1,W1
 ---
 
 # ecosim-run-workflow — run and test EcoSIM
@@ -201,10 +206,12 @@ independent, so a dead case is simply a missing point.
 `A2MC_SAMPLING_SCHEME` in the round config records which one a round used. Read it before choosing
 an estimator; do not infer the design from the word "Sobol" in the ensemble name.
 
+**The shared list tools serve EcoSIM too.** With the site config sourced, `python scripts/model_generate_bounds.py --model ecosim` drafts a list from the base parameter files, each row with its `baseline` (the base file's value) and provisional bounds around it, and `python tools/check_param_list_against_base.py` checks an agreed list against the base files its rows are written into: every row resolves on its surface, a `baseline` column equals the base file, and the base value lies inside the bounds.
+
 ## Step 4 — VALIDATE before submitting. Non-negotiable.
 
 ```bash
-python scripts/validate_adapter_ensemble.py --expect-baseline
+python scripts/validate_ecosim_ensemble.py --expect-baseline
 ```
 
 It checks structure, that each case's NC value equals `float32(matrix[i][j])` on **whichever surface
@@ -215,6 +222,8 @@ roughly 45 minutes for a 60k-case ensemble.
 A validator that reads only the primary surface passes while the microbial parameters are silently
 unwritten. That is the failure mode this step exists for.
 
+`scripts/validate_model_ensemble.py --expect-baseline` is the check shared by every model: it reads each sampled value back through the backend. For EcoSIM it is the weaker of the two and does not stand in for `scripts/validate_ecosim_ensemble.py` above, which also checks the untouched slots, the namelist and the submit dispatch.
+
 ## Step 5 — submit and monitor
 
 **Archive the submit scripts into `phase_results/{stem}/submit_scripts/` as soon as they are final, and before submitting** — copy, not move. **A PreToolUse gate now holds a submission until this is done** (`.claude/hooks/require-run-skill-before-submit.py`): a `tools/submit_run.py` or full-ensemble `sbatch` for a case is refused unless the model's run skill (`ecosim-run-workflow`, `pflotran-run-workflow`, `ats-run-workflow`, `offline-testing-workflow`) was invoked and the case's `case_template/README.md` was read since the session's newest compaction, and the submitted script and every namelist or deck in the run directory already have byte-identical copies in the stem's `submit_scripts/` (or `run_tracking/submit_scripts/`). `A2MC_RUN_GATE_OVERRIDE="<why>"` on the command lets a case with no run skill or template through. The run root is untracked scratch; the submit script is the only record of which BINARY the run was bound to and of its run-time hash assertion, and this workflow's own footgun list is why that matters. One per case plus a representative `runfile.nml`. **Phase 0 is deliberately EXEMPT.** Its job scripts are generated from the machine + round config by the materializer, and an ensemble is thousands of cases (one R3 round is 59,393), so archiving them would be both enormous and redundant: the config plus the generator already reproduces them exactly. Phase 5 is different because its handful of variants are hand-designed and hand-repointed, so nothing else records what actually ran.
@@ -222,15 +231,15 @@ unwritten. That is the failure mode this step exists for.
 ### How an ensemble is actually submitted
 
 One SLURM **job array** over the case dirs, via the case's own
-`use_cases/<Case>/case_template/submit_ensemble_array.sh`. One array task = one case = one serial
+`use_cases/<Model>_<Case>/case_template/submit_ensemble_array.sh`. One array task = one case = one serial
 EcoSIM run (`srun -n 1`, `OMP=1`, `--cpus-per-task=2`); parallelism is ACROSS cases, never within
 one. Raising `--cpus-per-task` cannot speed up a 1-grid-cell run and multiplies the charge.
 
 ```bash
-source use_cases/<Case>/config/<site>_config_r<N>.sh
+source use_cases/<Model>_<Case>/config/<site>_config_r<N>.sh
 mkdir -p "$A2MC_OUTPUT_DIR/logs"        # SLURM fails a task outright if it cannot open its log
 A2MC_UNTRACKED_JOB="full Phase-0 ensemble; its record is the phase-0 stem's run_tracking/" \
-    sbatch use_cases/<Case>/case_template/submit_ensemble_array.sh
+    sbatch use_cases/<Model>_<Case>/case_template/submit_ensemble_array.sh
 ```
 
 **A test run, pilot, gate, probe, rerun or model-change V0 arm is submitted through
@@ -242,13 +251,19 @@ ensemble above is the exception: its full record is the `run_tracking/` subfolde
 Phase-0 stem (`phase0-design` Step 3), so it gets no
 ledger row and carries the `A2MC_UNTRACKED_JOB` declaration shown.
 
+`tools/submit_run.py` also refuses a run that is not on the round's CURRENT binary, because a
+case copied from a base inherits that base's executable: the archive the submit script binds, the
+runtime switches its namelist sets, and any verified change still without an adoption decision are
+checked against the case's `config/calibration_rounds.yaml` (`tools/round_binary.py`;
+`phase5-testing` step 0b). A deliberate exception passes with `--binary-override "<why>"`.
+
 **`shared` enforces `MaxSubmitJobsPU = 5000`, and SLURM counts array TASKS individually.** Measured
 ceiling: **4,995 pass `sbatch --test-only`**; 14,849 is rejected outright with
 `QOSMaxSubmitJobPerUserLimit`. `MaxArraySize` is 65,000 and is NOT the binding constraint. Check
 rather than discover:
 
 ```bash
-sbatch --test-only --array=0-<LAST> use_cases/<Case>/case_template/submit_ensemble_array.sh
+sbatch --test-only --array=0-<LAST> use_cases/<Model>_<Case>/case_template/submit_ensemble_array.sh
 ```
 
 Over the cap, split into chunks **aligned on the design's own block stride** (the Saltelli stride
@@ -265,6 +280,13 @@ remains available, but **per-case `shared` arrays are the default** (PI, 2026-08
 farm only after hours of measurement, not one sampling window. If you do: request `--qos=regular`,
 **never `regular_1`** — `regular_0`/`regular_1` appear in `sacctmgr show qos` and are rejected by
 `sbatch` with "Job request does not match any supported policy".
+
+**A farmed or packed ensemble is counted per case by the census, not by the scheduler.** A farm
+starts the binary itself, so a case has no job id and `tools/model_ensemble_status.py` reports a
+case that died part-way as RUNNING. `use_cases/EcoSIM_template/scripts/ecosim_case_census.py
+--census-log <stem>/census.log` (or the case's own copy under `scripts/`) classes each case by the
+final restart on disk, the test `scripts/ecosim_worklist.py` uses, and appends one line to the
+census log; run it from the watcher's `-x` hook and arm the `Monitor` on that log.
 
 Arm monitoring the moment anything is submitted, on YOUR launches only
 ([[feedback_monitor_only_own_session_launches]]):
@@ -284,6 +306,8 @@ array tasks finish in bursts and exact-value filters miss most of them.
 
 The concurrency throttle (`%N` in the array directive) is a choice, not a property of the design —
 the same ensemble can take a month or a week.
+
+**A two-case smoke run.** `python scripts/run_smoke_ensemble.py --model ecosim --run-root <dir> --param-list <list> [--dry-run]` stages a case at every lower bound and one at every upper bound of a list, from the site config's base file, and submits the two; it shortens nothing, so shorten the run in the case's namelist first. `scripts/run_ecosim_smoke_ensemble.py [--dry-run] [--years 2]` is the original it was generalized from: two years on fixed inputs of one reproduction case, written in the script, so it tests the EcoSIM backend against the scheduler and is not a case's smoke run. An agent stages with `--dry-run` and submits each case with `tools/submit_run.py`.
 
 ## Step 6 — extract and score against the TARGET's own reduce
 
@@ -328,6 +352,15 @@ Two calendar rules that silently corrupt results:
   caused by instability, so the surviving tail is biased toward the blow-up: two truncated cases once
   returned a flux of ~270 against a normal range of 0.1-8, and failed a whole probe's gate.
 
+**Both the calendar and the parameter list are checked before Phase 0.** `tools/check_setup_ready.py`
+runs `use_cases/EcoSIM_template/scripts/check_ecosim_validation_years.py`, which compares the scoring calendar
+(`$A2MC_VALIDATION_START_YEAR`, each target's `start_year` and `window_years`) with the run's
+`start_date` and `forc_periods`: an error, or a calendar it cannot read, FAILs the gate, and a warning
+does not. It also runs `tools/check_ecosim_tested_params_in_kb.py`, which FAILs on any tested
+parameter the knowledge base cannot connect to an output. Pre-commit check 44 runs that second check,
+advisory, on a staged parameter list, and the submission hook refuses a full ensemble until the gate
+has passed in the session (`phase0-design` Step 3).
+
 Score through the target's own `reduce` and `tape`, never a reimplementation. A target may declare a
 sub-daily tape and a daytime window (`growing_season_daytime_mean_abs` on `h1`); computing it any
 other way produces a number that disagrees with the score for reasons no reader can see.
@@ -335,6 +368,8 @@ other way produces a number that disagrees with the score for reasons no reader 
 **Targets vs prescribed inputs.** Anything the run's initial state is BUILT FROM belongs in
 `prescribed_initialization:`, not `targets:` — scoring an input rewards the input. `G14` in
 `validate_model_targets.py` raises if a name appears in both.
+
+**For one case's score from the command line:** `tools/ecosim_evaluate_case.py`, a thin entry over the shared scorer. **For each case's daily series, which a trajectory surrogate needs:** `scripts/extract_ecosim_trajectories.py --ensemble-root <dir> --y-matrix <file> --years Y0 Y1 --out <npz> [--self-check]`; give it the case's own `--case-pattern`, `--targets`, `--target-vars` and `--start-date`, since its defaults are one case's. It differences the within-year cumulatives and `--self-check` requires the daily values to sum back to each year-end value.
 
 ## Step 7 — the Phase-6 figure this model owns
 
@@ -353,6 +388,8 @@ fell between the two skills and an adapter model's cycles produced no such figur
 - the **trajectory** across all run years, not the windowed number alone.
 
 **How to build it here.** There is no single driver; there are two reusable pieces plus one rule.
+
+**For ONE case, the template is ready:** `use_cases/EcoSIM_template/scripts/plot_sim_vs_obs_timeseries.py --case-dir <case> --targets "$A2MC_VALIDATION_TARGETS" --outdir <phase_results/{stem}/>` draws every target of the case's targets file, whatever its name, tape or reduction: the tape series on the left, and on the right the target's own reduction for each year and for its scored window, with the observation and its band. Every value comes from the scorer (`reduce_target`), and the table it writes gives the scored value beside the mean of the yearly values. Use it in Phase 3 for the diagnosed case, copied into the phase folder. It draws one case and the observation as its window value: the Phase-6 figure, which overlays the arms with the control on top and the measurements year by year, is built from the two pieces below.
 
 ```python
 # 1. the observation series -- reuse, never re-derive. It already handles control-plot selection,

@@ -46,13 +46,13 @@
 #   5. pass --output/--error at submit to place the node logs in the run root
 #
 # USAGE
-#     source use_cases/<Case>/config/<site>_config[_r<N>].sh
+#     source use_cases/<Model>_<Case>/config/<site>_config[_r<N>].sh
 #     python scripts/ecosim_worklist.py --run-root "$A2MC_OUTPUT_DIR" \
 #            --out "$A2MC_OUTPUT_DIR/worklist_todo.txt" --limit 256        # a gate first
 #     mkdir -p "$A2MC_OUTPUT_DIR/logs"
 #     A2MC_UNTRACKED_JOB="full Phase-0 ensemble; its record is the phase-0 stem folder" \
 #       sbatch --array=0 --output="$A2MC_OUTPUT_DIR/logs/packed_%A_%a.out" \
-#              --error="$A2MC_OUTPUT_DIR/logs/packed_%A_%a.err" use_cases/<Case>/case_template/submit_ensemble_packed.sh
+#              --error="$A2MC_OUTPUT_DIR/logs/packed_%A_%a.err" use_cases/<Model>_<Case>/case_template/submit_ensemble_packed.sh
 #     # then, once the gate's throughput is known, more nodes on the SAME worklist:
 #     #   ... sbatch --array=0-15%16 ...
 #
@@ -100,8 +100,8 @@ REQUIRED_SYMBOL="${A2MC_PACKED_REQUIRED_SYMBOL:-}"
 export OMP_NUM_THREADS=1          # EcoSIM is serial; the build default is mpi=0
 
 RUNROOT="${A2MC_OUTPUT_DIR:?source the site config first}"
-EXE="${A2MC_ECOSIM_BINARY:?source the site config first}"
-EXE_SHA256="${A2MC_ECOSIM_BINARY_SHA256:?source the site config first}"
+EXE="${A2MC_MODEL_BINARY:?source the site config first}"
+EXE_SHA256="${A2MC_MODEL_BINARY_SHA256:?source the site config first}"
 WORKLIST="${A2MC_PACKED_WORKLIST:-$RUNROOT/worklist_todo.txt}"
 CLAIMS="$RUNROOT/.claims"
 
@@ -210,6 +210,10 @@ worker() {
   while IFS=$'\t' read -r -u 3 case_name fy; do
     [ -z "$case_name" ] && continue
     [ -z "$fy" ] && { echo "[node $TASK slot $slot] SKIP $case_name: worklist carries no year" >&2; continue; }
+    # SKIP A CLAIMED LINE WITH A LOOKUP, NOT A FAILED mkdir. `[ -e ]` is a builtin: no fork, and no
+    # lock on the claims directory. A mkdir on an existing entry takes that directory's lock, so
+    # hundreds of workers scanning past claimed lines at once queue on it and claiming stalls.
+    [ -e "$CLAIMS/$case_name" ] && continue
     now=$(date +%s)
     if [ $(( END_EPOCH - now )) -lt "$RESERVE_S" ]; then
       echo "[node $TASK slot $slot] STOP claiming: under ${RESERVE_S}s of wall clock left"

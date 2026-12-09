@@ -7,8 +7,12 @@ WHY THIS EXISTS
 ---------------
 
 Every step that BUILDS, VALIDATES or PATCHES the knowledge base -- validate the wiki, extract the
-output registry, build the index and graph, check the golden queries, check the seed's citations,
-patch a profile -- has a DIFFERENT tool per model (FATES/ELM, EcoSIM, PFLOTRAN, ATS). Running the
+output registry, generate wiki pages, build the curated seed and check it against the wiki, build
+the index and graph, check the golden queries, the index coverage, the seed's citations and the
+tested parameters, patch a profile -- has a DIFFERENT tool per model (FATES/ELM, EcoSIM, PFLOTRAN,
+ATS, DVM-DOS-TEM, ecosys), one column each in the memory's table. The adapter builders run the
+coverage, golden-query and seed-citation checks on themselves (`tools/kb_build_guards.py`), so a run of one of those by
+hand is usually a check of a profile without building it. Running the
 FATES tool against an adapter profile does not fail usefully: it reports on the wrong collection, or
 reads as "not applicable" and the step is skipped. A 2026-10-15 review found the knowledge-base
 skills naming FATES tools only; the per-model table lives in the memory
@@ -53,16 +57,18 @@ MEMORY = "reference_per_model_kb_build_tools"
 #: The per-model tools that BUILD, VALIDATE or PATCH the knowledge base. A new one belongs here and in
 #: the memory's table. Querying the knowledge base is `tools/kb_network.py`, reminded elsewhere.
 _TOOLS = (r"build_rag_index|build_\w+_rag|extract_\w+_outputs|curated_seed_builder"
-          r"|codebase_wiki_validator|validate_wiki_vs_source|validate_ats_wiki|yaml_wiki_validator"
-          r"|validate_curated_yaml|check_rag_queries|check_ecosim_rag_queries|check_rag_coverage"
-          r"|check_\w+_seed_citations|check_ecosim_tested_params_in_kb|ecosim_param_source_map"
+          r"|codebase_wiki_validator|validate_wiki_vs_source|validate_\w+_wiki|repin_\w+_wiki"
+          r"|yaml_wiki_validator"
+          r"|validate_curated_yaml|check_rag_queries|check_model_rag_queries|check_rag_coverage"
+          r"|check_\w+_seed_citations|check_\w+_tested_params_in_kb|ecosim_param_source_map"
           r"|kb_patch|rag_diff")
 
 #: The tool must be EXECUTED by an interpreter, in the same simple command: `python ... tool.py`.
 RUNS = re.compile(r"(?:python[0-9.]*|\$\{?PY\}?)\b[^|;&\n]*?\b(" + _TOOLS + r")\.py\b")
 
 RULE = ("  REMEMBER %s: every knowledge-base BUILD step has a DIFFERENT tool per model (FATES/ELM, "
-        "EcoSIM, PFLOTRAN, ATS) -- check this is the right model's tool before it runs; the profile a "
+        "EcoSIM, PFLOTRAN, ATS, DVM-DOS-TEM, ecosys) -- check this is the right model's tool before it "
+        "runs; the profile a "
         "command uses is resolved by tools/kb_profile.py, never picked from a list. Querying the KB is "
         "`query-knowledge-base`." % MEMORY)
 

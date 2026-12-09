@@ -23,6 +23,14 @@ the case in 2026-08-24, and this tool is not for chasing them.
         That would put the failure this tool exists to catch inside the tool itself.
     G2  the record carries the entry's `commit` (ERROR). This is the drift check.
     G3  every record under the case is named by at least one entry (WARN, the reverse direction).
+    G10 an entry's `adoption` decision is well formed (ERROR): `status` adopted (with `round` and
+        `from_cycle`), deferred (with `reason`) or pending (with `asked`, the date the PI was asked,
+        and `question`, as asked).
+    G11 no verified, science-affecting change (`affects_science` true, `v0_at_equality` PASS) that the
+        case's newest round binary does not contain is left WITHOUT an adoption decision (ERROR), and
+        a pending one is reported (WARN). Containment is git ancestry in the model checkout named by
+        `A2MC_MODEL_PATH`; with it unset G11 is not evaluated and says so. `tools/round_binary.py` is
+        the one implementation, and `tools/submit_run.py` enforces the same rule at submission.
 
 A `model_log` is resolved CASE-relative first, then repo-relative, so both spellings in use today
 work and the retired archive at the repo root remains expressible.
@@ -40,6 +48,7 @@ Author: Jing Tao with Claude on Perlmutter
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -48,6 +57,9 @@ from pathlib import Path
 import yaml
 
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO))
+from tools import round_binary  # noqa: E402
+from tools.check_model_evolution_conformance import _NOT_RECORDS  # noqa: E402  (one list of non-records)
 
 RETIRED = "memory/model_logs"
 CASE_STREAM = "memory/model_evolution"
@@ -124,10 +136,45 @@ def check_case(case: Path, repo: Path = REPO) -> list:
                                f"change `{cid}`: ledger says commit `{commit}`, which does not "
                                f"appear in {hit.name} — the copy has drifted from its source"))
 
+    for c in changes:
+        ad = c.get("adoption")
+        if ad is None:
+            continue
+        cid = c.get("id", "?")
+        need = {"adopted": ("round", "from_cycle"), "deferred": ("reason",), "pending": ("asked", "question")}
+        if not isinstance(ad, dict) or ad.get("status") not in need:
+            out.append(Finding(case.name, "G10", "error",
+                               f"change `{cid}`: `adoption` must be a mapping with status adopted, deferred "
+                               f"or pending, not {ad!r}"))
+            continue
+        missing = [k for k in need[ad["status"]] if ad.get(k) in (None, "")]
+        if missing:
+            out.append(Finding(case.name, "G10", "error",
+                               f"change `{cid}`: adoption status {ad['status']} needs {', '.join(missing)}"))
+
+    rounds = (doc.get("model_change_ledger") or {}).get("round_binaries") or {}
+    if rounds:
+        newest = max(int(k) for k in rounds)
+        if not os.environ.get("A2MC_MODEL_PATH"):
+            out.append(Finding(case.name, "G11", "note",
+                               "A2MC_MODEL_PATH unset: the undecided-change rule needs the model checkout's "
+                               "git ancestry and was not evaluated (tools/submit_run.py enforces it at submission)"))
+        else:
+            undecided, pending = round_binary.undecided_changes(case, newest)
+            for c in undecided:
+                out.append(Finding(case.name, "G11", "error",
+                                   f"change `{c.get('id')}` ({c.get('commit')}) is verified, affects the science, "
+                                   f"is not in round {newest}'s binary and has no `adoption` decision"))
+            for c in pending:
+                ad = c.get("adoption") or {}
+                out.append(Finding(case.name, "G11", "warn",
+                                   f"change `{c.get('id')}` ({c.get('commit')}) awaits the PI's decision, asked "
+                                   f"{ad.get('asked')}"))
+
     stream = case / CASE_STREAM
     if stream.is_dir():
         for rec in sorted(stream.glob("*.md")):
-            if rec.name == "README.md" or rec.resolve() in named:
+            if rec.name in _NOT_RECORDS or rec.resolve() in named:
                 continue
             if _pre_contract(rec.name):
                 exempt += 1

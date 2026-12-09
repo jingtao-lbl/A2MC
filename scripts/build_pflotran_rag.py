@@ -15,6 +15,10 @@ PFLOTRAN differs from EcoSIM in the two inputs the GRAPH layer is built from:
   * **No parameter NetCDF.** PFLOTRAN's parameter surface is a free-form text
     card deck, per-case, so there is no model-default file to parse for a
     parameter inventory (addressing scheme: dev logs 20260730d / 20260731e).
+    The knowledge base commits one example deck, registered as the milestone's
+    `param_file`, and the graph reads it only for each parameter node's deck
+    `addresses`; it is read before any case's `$A2MC_PFLOTRAN_DECK`, so every
+    clone builds the same graph.
   * **No output CDL.** Outputs are a fixed-width mass-balance text file plus
     Tecplot snapshots, not NetCDF (wiki `output_io/`).
   * **No curated seed yet.** `models/pflotran/curated_seed.yaml` does not exist;
@@ -31,8 +35,24 @@ much later as a GraphRAG traversal that silently returns nothing. The
 `build-rag-from-scratch` skill's Step V calls this exact shape a "silent
 half-build". Better to have no graph file than a misleading one.
 
+Where it writes, and the guards it runs on itself (tools/kb_build_guards.py): the seed-citation
+checker runs before anything is built (a broken citation stops the build, exit 5). The build then
+writes into `tmp/kb_staging/<profile>/`, a copy of the committed index, graph and metadata. The
+coverage, golden-query and nothing-lost checkers run against that stage (a failure stops the build,
+exit 4, or 6 when it would lose committed knowledge), and only when all three pass are the files in
+`rag/` replaced and the expected counts rewritten. A failed build leaves the committed knowledge base
+byte-identical. The golden-query checker's
+count regression compares this build's documents, nodes and edges with the previous build's, so
+the build records all three.
+
+The index is updated in proportion to the change (tools/kb_index_sync.py): every chunk is computed
+from the inputs, and only the new or changed ones are embedded and the vanished ones deleted. A full
+re-embed (`--rebuild`) is for a change that touches every chunk (a new embedding model, new chunking
+rules, a corrupted index); on a profile with patches it needs `--reason`, which is recorded in the
+as-built metadata.
+
 Usage:
-    ~/a2mc_env/bin/python scripts/build_pflotran_rag.py --rebuild
+    ~/a2mc_env/bin/python scripts/build_pflotran_rag.py
 
 Author: Jing Tao with Claude
 """
@@ -55,6 +75,9 @@ from rag.loader import load_markdown_files, chunk_documents          # noqa: E40
 from rag.vector_store import FATESVectorStore                        # noqa: E402
 
 from tools.kb_profile import NoMatch, kb_commit, resolve_or_default  # noqa: E402
+from tools.kb_build_guards import (PARTS, after_build, before_build, promote,  # noqa: E402
+                                   record_history, release_vector_store, stage)
+from tools.kb_index_sync import sync_index  # noqa: E402
 
 # Never written here: `main()` takes `--profile`, else the milestone tools/kb_profile.py resolves for
 # the commit in use (the PFLOTRAN checkout at $A2MC_MODEL_PATH, which a PFLOTRAN case config sets).
@@ -154,6 +177,22 @@ def _output_inventory(mas: Path, registry: Path = None):
     return {}
 
 
+def resolve_deck(ms: dict):
+    """The input deck the graph reads its parameter addresses from.
+
+    The deck the knowledge base commits (the milestone's `param_file`) comes first, so the graph
+    does not depend on which case config is sourced; a case's own `$A2MC_PFLOTRAN_DECK` is used only
+    by a profile that commits none. None when neither exists.
+    """
+    if ms.get("param_file"):
+        deck = _rel(ms["param_file"])
+        if deck.is_file():
+            return deck
+        print(f"  WARNING: the milestone's deck {ms['param_file']} is missing from this clone")
+    env_deck = Path(os.environ.get("A2MC_PFLOTRAN_DECK", ""))
+    return env_deck if env_deck.is_file() else None
+
+
 def build_graph(seed: dict, deck: Path, mas: Path) -> "FATESKnowledgeGraph":
     """PFLOTRAN's graph, and it differs from EcoSIM's in ONE structural way.
 
@@ -250,14 +289,72 @@ def build_graph(seed: dict, deck: Path, mas: Path) -> "FATESKnowledgeGraph":
         for pname in (o.get("affected_by") or []):
             if pid(pname) in kg.graph:
                 kg.add_relationship(pid(pname), oid(oname), kg.AFFECTS)
+
+    add_twin_column_edges(kg)
     return kg
+
+
+#: A cumulative unit and the unit of its rate twin. PFLOTRAN writes every quantity that crosses
+#: a coupler twice under one name, once accumulated and once per output time unit:
+#: [src: output_observation.F90:2617-2622] for water mass, [src: output_observation.F90:2704-2729]
+#: for each primary species. The mass-balance tape's time unit is hours here, hence `/h`.
+_TWIN_UNITS = {"kg": "kg/h", "mol": "mol/h"}
+
+
+def column_twins(output_names) -> dict:
+    """{column: its twin} for every cumulative and rate pair among the output column names.
+
+    `east Ca++ [mol]` and `east Ca++ [mol/h]` are one flux read two ways, so each is the other's
+    twin. A column whose twin is not among the names has no entry.
+    """
+    import re
+    names = set(output_names)
+    twins = {}
+    for name in names:
+        m = re.match(r"^(.*) \[([^\]]+)\]$", name)
+        if not m or m.group(2) not in _TWIN_UNITS:
+            continue
+        rate = f"{m.group(1)} [{_TWIN_UNITS[m.group(2)]}]"
+        if rate in names:
+            twins[name], twins[rate] = rate, name
+    return twins
+
+
+def add_twin_column_edges(kg) -> int:
+    """Give a parameter that affects one column of a cumulative and rate pair an edge to the other.
+
+    The seed states a parameter's effect on one of the two columns, by whichever the curator
+    named; a case scores whichever its observations match. Without this, a traversal from a
+    scored rate column finds no parameter although the seed relates the parameter to the same
+    flux. An edge added here carries `derived_from`, naming the column the seed stated, and an
+    edge the seed already states is never replaced. Returns the number of edges added.
+    """
+    out_prefix = f"{kg.OUTPUT.lower()}:"
+    par_prefix = f"{kg.PARAMETER.lower()}:"
+    twins = column_twins(n[len(out_prefix):] for n in kg.graph if n.startswith(out_prefix))
+    stated = [(s, t) for s, t, d in kg.graph.edges(data=True)
+              if d.get("relation_type") == kg.AFFECTS and s.startswith(par_prefix)
+              and t.startswith(out_prefix) and t[len(out_prefix):] in twins]
+    added = 0
+    for s, t in stated:
+        twin = out_prefix + twins[t[len(out_prefix):]]
+        if kg.graph.has_edge(s, twin):
+            continue
+        kg.add_relationship(s, twin, kg.AFFECTS, derived_from=t[len(out_prefix):])
+        added += 1
+    return added
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Build the PFLOTRAN RAG index for a registered profile.")
     ap.add_argument("--profile", help="the milestone to build (default: the one tools/kb_profile.py "
                                       "resolves for the commit in use)")
-    ap.add_argument("--rebuild", action="store_true", help="Rebuild the vector store from scratch")
+    ap.add_argument("--rebuild", action="store_true",
+                    help="delete the index and re-embed every chunk (the default updates only what "
+                         "changed); a profile with patches also needs --reason")
+    ap.add_argument("--reason", help="one line on why this build is run, recorded in the as-built "
+                                     "metadata's build history; required with --rebuild on a profile "
+                                     "with patches, where it must say why every chunk must change")
     ap.add_argument("--no-write-counts", action="store_true",
                     help="Do not write expected_counts back to milestones.json")
     args = ap.parse_args()
@@ -272,17 +369,19 @@ def main() -> int:
         print(f"  profile {PROFILE} resolved ({res.via}{': ' + res.note if res.note else ''})")
 
     ms = load_milestone()
+    # A full re-embed of an evolved knowledge base is the exception, never the routine (PI): the
+    # default updates the index in proportion to the change.
+    if args.rebuild and (ms.get("patches") or []) and len((args.reason or "").strip()) < 10:
+        sys.exit(f"ERROR: {PROFILE} carries {len(ms['patches'])} patch(es), so --rebuild (a full "
+                         f"re-embed) needs --reason \"<why every chunk must change>\" (10 characters "
+                         f"or more), which is recorded in the as-built metadata. Without --rebuild the "
+                         f"build updates only the chunks that changed.")
     kb_dir = _rel(ms["knowledge_base_dir"])
     wiki_dir = kb_dir / ms["model_wiki_subdir"]
     if not wiki_dir.is_dir():
         sys.exit(f"ERROR: wiki dir not found: {wiki_dir}")
 
     curated_path = ms.get("curated_yaml_path")
-    persist_dir = REPO / "rag/chroma_db" / PROFILE
-    meta_out = REPO / "rag/metadata" / f"{PROFILE}.json"
-    meta_out.parent.mkdir(parents=True, exist_ok=True)
-
-    os.environ["A2MC_RAG_DIR"] = str(REPO / "rag")
     os.environ["A2MC_RAG_ACTIVE"] = PROFILE
 
     print("=" * 68)
@@ -290,6 +389,14 @@ def main() -> int:
     print(f"  wiki:    {wiki_dir}")
     print(f"  curated: {curated_path or '(none — GRAPH LAYER WILL BE SKIPPED)'}")
     print("=" * 68)
+    if curated_path:
+        before_build("tools/check_pflotran_seed_citations.py", PROFILE)   # a broken citation stops it here
+
+    # Everything below writes into the stage; rag/ is replaced only after every guard passes.
+    stage_dir = stage(PROFILE)
+    persist_dir = stage_dir / "chroma_db" / PROFILE
+    meta_out = stage_dir / "metadata" / f"{PROFILE}.json"
+    os.environ["A2MC_RAG_DIR"] = str(stage_dir)
 
     # ---- vector layer (wiki only) ----
     wiki_docs = load_markdown_files(str(wiki_dir))
@@ -304,22 +411,25 @@ def main() -> int:
     print(f"\nwiki pages: {len(wiki_docs)}   chunks: {len(chunks)}")
 
     if args.rebuild and persist_dir.exists():
-        shutil.rmtree(persist_dir)
+        shutil.rmtree(persist_dir)            # the staged copy; rag/ is replaced only on a pass
     vs = FATESVectorStore(persist_dir=str(persist_dir), collection_name=COLLECTION)
-    vs.add_documents(chunks)
+    index_update = {"mode": "full re-embed" if args.rebuild else "proportional",
+                    **sync_index(vs.collection, chunks)}
+    if args.rebuild:
+        index_update["reason"] = (args.reason or "").strip() or None
     chunk_count = vs.collection.count()
     print(f"vector store documents: {chunk_count}  -> {persist_dir}")
+    del vs
+    release_vector_store()            # close the staged database before it is checked and copied
 
     # ---- graph layer: build it, or refuse rather than write an empty one ----
     graph_built = False
     n_nodes = n_edges = None
+    deck = None
     if curated_path:
         seed = yaml.safe_load(_rel(curated_path).read_text())
-        deck = Path(os.environ.get("A2MC_PFLOTRAN_DECK", "")) or None
+        deck = resolve_deck(ms)
         mas = Path(os.environ.get("A2MC_PFLOTRAN_REFERENCE_MAS", "")) or None
-        if deck is None or not deck.is_file():
-            ds_deck = _rel(ms.get("param_file") or "")
-            deck = ds_deck if ds_deck.is_file() else None
         if mas is None or not mas.is_file():
             ds_mas = _rel(ms.get("output_cdl") or "")
             mas = ds_mas if ds_mas.is_file() else None
@@ -327,8 +437,7 @@ def main() -> int:
         print(f"  outputs: {mas if (mas and mas.is_file()) else '(tape absent — falling back to the committed registry)'}")
 
         kg = build_graph(seed, deck, mas)
-        graph_out = REPO / "rag/graphs" / f"{PROFILE}.json"
-        graph_out.parent.mkdir(parents=True, exist_ok=True)
+        graph_out = stage_dir / "graphs" / f"{PROFILE}.json"
         kg.save(str(graph_out))
         n_nodes = kg.graph.number_of_nodes()
         n_edges = kg.graph.number_of_edges()
@@ -356,10 +465,12 @@ def main() -> int:
         "kb_commit": kb_commit(ms),
         "patches": [p["commit"] for p in (ms.get("patches") or [])],
         "wiki_subdir": ms["model_wiki_subdir"],
-        "param_file": None,
+        "param_file": (None if deck is None else str(deck.relative_to(REPO)) if deck.is_relative_to(REPO)
+                       else f"(a case deck outside the repository: {deck.name})"),
         "output_cdl": None,
         "curated_yaml": curated_path,
         "layers_built": ["vector"] + (["graph"] if graph_built else []),
+        "index_update": index_update,
         "vector_only_reason": (None if graph_built else
                                "no curated seed (onboard-model step 7, PI-in-the-loop); "
                                "PFLOTRAN also has no param NetCDF / output CDL"),
@@ -369,12 +480,23 @@ def main() -> int:
     meta_out.write_text(json.dumps(meta, indent=2) + "\n")
     print(f"\nmetadata -> {meta_out}")
 
+    # The staged index and graph are written; check them before they replace the committed ones and
+    # before the expected counts move with them.
+    after_build(PROFILE, ("tools/check_rag_coverage.py", "tools/check_model_rag_queries.py",
+                          "tools/check_kb_preserved.py"), stage_dir)
+    record_history(PROFILE, stage_dir, args.reason)
+    promote(PROFILE, stage_dir, PARTS if graph_built else ("chroma_db", "metadata"))
+
     if not args.no_write_counts:
         mp = REPO / "rag/milestones.json"
         allm = json.loads(mp.read_text())
-        allm["milestones"][PROFILE]["expected_counts"]["documents"] = chunk_count
+        counts = allm["milestones"][PROFILE]["expected_counts"]
+        counts["documents"] = chunk_count
+        if graph_built:                       # a vector-only build leaves the graph counts alone
+            counts["nodes"], counts["edges"] = n_nodes, n_edges
         mp.write_text(json.dumps(allm, indent=2) + "\n")
-        print(f"armed count-regression guard: documents={chunk_count}")
+        print(f"armed count-regression guard: documents={chunk_count}"
+              + (f" nodes={n_nodes} edges={n_edges}" if graph_built else ""))
 
     return 0
 

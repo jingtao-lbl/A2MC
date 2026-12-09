@@ -46,7 +46,7 @@ Phase 3-6:   r{RR}_c{EE}_iter{II}_{session_id}_Title.md
 - `session_id` = `YYYYMMDD_HHMMSS` timestamp matching the run log (`a2mc_run_{session_id}.log`)
 
 ```
-use_cases/{site}/memory/logs/
+use_cases/<Model>_<Case>/memory/logs/
 ├── phase2_screening/
 │   └── r02_20260210_143052_Ensemble_Screening.md
 ├── phase3_diagnosis/
@@ -91,7 +91,7 @@ The orchestrator syncs all counters before each phase log via `set_iteration_con
 
 **Details:** See `memory/logs/20260210c_SkipTesting_UX_and_CumulativeInsights.md`
 
-Logs are automatically written to `use_cases/{site}/memory/logs/{session_id}/phase{N}_{name}/` (falls back to flat `logs/phase{N}_{name}/` without session_id).
+Logs are automatically written to `use_cases/<Model>_<Case>/memory/logs/{session_id}/phase{N}_{name}/` (falls back to flat `logs/phase{N}_{name}/` without session_id).
 
 ---
 
@@ -281,7 +281,7 @@ analysis = reasoning.analyze_screening_results(
 
 **Configuration hierarchy:**
 1. `a2mc_config.sh` - Machine-level defaults (HPC paths, COMPSET, Python env)
-2. `use_cases/{site}/config/{site}_config.sh` - ALL site-specific settings
+2. `use_cases/<Model>_<Case>/config/<case>_config.sh` - ALL site-specific settings
 
 ### Central Configuration (`a2mc_config.sh`)
 
@@ -308,7 +308,7 @@ export A2MC_E3SM_ROOT="/path/to/E3SM"
 export A2MC_OUTPUT_ROOT="/path/to/output"
 ```
 
-### Site Configuration (`use_cases/{site}/config/{site}_config.sh`)
+### Site Configuration (`use_cases/<Model>_<Case>/config/<case>_config.sh`)
 
 **All site-specific settings:**
 ```bash

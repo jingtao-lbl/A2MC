@@ -41,7 +41,7 @@ WHAT WOULD MAKE A PROMOTION FAIL (named first, per `feedback_a_check_that_cannot
   P6  the case's model cannot be determined (its configs declare
       different models, or a non-literal value)                         -> refuse
   P7  $A2MC_MODEL is set and names a different model than the case      -> refuse
-  P8  the case's model has no knowledge store (e.g. ATS)                -> refuse; never create one here
+  P8  the case's model has no knowledge store (a model not yet onboarded) -> refuse; never create one here
 
 Usage:
     python tools/promote_knowledge.py --list                       # what the site store holds
@@ -104,8 +104,16 @@ def _load(store: Path, key="discoveries"):
     payload = json.loads(f.read_text())
     inner = payload.get(key, {})
     if isinstance(inner, list):                       # both shapes exist in the wild
-        inner = {e.get("name", f"entry_{i}"): e for i, e in enumerate(inner)}
-    return payload, inner
+        inner = {e.get("id") or e.get("name") or f"entry_{i}": e for i, e in enumerate(inner)}
+    # The flat shape, the union MemoryManager._get_discovery_entries reads: a store add_discovery wrote holds each
+    # entry at the file's top level, beside the `_` keys and the `discoveries` block. The block wins a shared name.
+    flat = {k: v for k, v in payload.items() if not k.startswith("_") and k != key and isinstance(v, dict)}
+    return payload, {**flat, **(inner or {})}
+
+
+def _in_store(name: str, entries: dict) -> bool:
+    """True when `name` is a key of the store or the `id` or `name` of one of its entries."""
+    return name in entries or any(e.get("id") == name or e.get("name") == name for e in entries.values())
 
 
 def cmd_list(site: Path) -> int:
@@ -123,7 +131,7 @@ def cmd_list(site: Path) -> int:
     print(f"site store: {site.name}  ({len(site_d)} discoveries)")
     print(f"model store: {model}, {_rel(store)}/  ({len(gen_d)} discoveries)\n")
     for name, e in sorted(site_d.items()):
-        mark = "ALREADY IN MODEL" if name in gen_d else ("verified" if e.get("verified") else "UNVERIFIED")
+        mark = "ALREADY IN MODEL" if _in_store(name, gen_d) else ("verified" if e.get("verified") else "UNVERIFIED")
         print(f"  [{mark:>16}]  {name}")
         desc = (e.get("description") or "").strip()
         if desc:
@@ -151,7 +159,7 @@ def cmd_promote(site: Path, name: str, rationale: str, allow_unverified: bool, d
         return 2
 
     gen_payload, gen_d = _load(store)
-    if name in gen_d:                                                                    # P2
+    if _in_store(name, gen_d):                                                           # P2
         print(f"✘ '{name}' is already in the {model} model store ({_rel(store)}/). Refusing to "
               f"overwrite: the model entry may have been curated since, and a silent overwrite "
               f"would discard that.", file=sys.stderr)
@@ -185,6 +193,7 @@ def cmd_promote(site: Path, name: str, rationale: str, allow_unverified: bool, d
 
     inner = gen_payload.get("discoveries")
     if isinstance(inner, list):
+        entry.setdefault("id", name)                  # MemoryManager reads a list entry only by its id
         inner.append(entry)
     else:
         gen_payload.setdefault("discoveries", {})[name] = entry

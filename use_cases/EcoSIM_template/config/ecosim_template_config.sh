@@ -59,21 +59,27 @@ fi
 
 # ---- Model selection (registry dispatch) ----
 export A2MC_MODEL="ecosim"
+# The shared configuration concepts (models/base.py CONCEPT_ROLES), which A2MC code reads.
+# Cleared here, so a value left in this shell by a case of another model cannot survive; each
+# is set again below from this model's own variable, on the line after it.
+unset A2MC_MODEL_BINARY A2MC_MODEL_MODULES A2MC_MODEL_RUNTEMPLATE A2MC_MODEL_PRE_RUN_HOOK A2MC_MODEL_POST_RUN_HOOK A2MC_MODEL_BINARY_SHA256 A2MC_MODEL_COMMIT
 # EcoSIM source tree of the BUILT binary (the RAG/adapter anchor commit 2dea74d9).
-# Normal flow: a2mc_noncime_config.sh sets NO A2MC_MODEL_PATH, so the plain `:-` default below
-# applies. The `_A2MC_MODEL_PATH_IS_DEFAULT` branch is DEFENSIVE — if someone sources the CIME
-# a2mc_config.sh by mistake (it defaults A2MC_MODEL_PATH to the E3SM checkout + sets that flag),
-# override it here so the EcoSIM binary still resolves. Respect a user-set value (flag unset).
-if [ -z "${A2MC_MODEL_PATH:-}" ] || [ "${_A2MC_MODEL_PATH_IS_DEFAULT:-0}" = "1" ]; then
-    export A2MC_MODEL_PATH="<PATH_TO_ECOSIM_CHECKOUT>"      # the tree the built binary came from
-    unset _A2MC_MODEL_PATH_IS_DEFAULT
-fi
+# A plain export, not a guarded or ${A2MC_MODEL_PATH:-...} one: this case's checkout must win over
+# one set earlier, by the machine config while a model is being onboarded, by another case sourced
+# in this shell, or by the CIME a2mc_config.sh sourced by mistake (which also sets the flag unset here).
+export A2MC_MODEL_PATH="<PATH_TO_ECOSIM_CHECKOUT>"      # the tree the built binary came from
+unset _A2MC_MODEL_PATH_IS_DEFAULT
 
 # ---- EcoSIM backend inputs (read by EcoSIMBackend.create_case / submit_ensemble) ----
-# Model version label for the round record (the fe075014 anchor; the checkout may sit on an
+# The model commit, for the round record (the fe075014 anchor; the checkout may sit on an
 # experiment branch off it, which the round record captures separately as branch/commit).
-export A2MC_ECOSIM_VERSION="fe075014"
+export A2MC_ECOSIM_COMMIT="fe075014"
+export A2MC_MODEL_COMMIT="${A2MC_ECOSIM_COMMIT}"
+# The folder holding each model's archived binaries, <root>/<Model>/build_archive, which
+# tools/binary_archive_manifest.py reads; point this case's binary at an archive under it.
+export A2MC_BINARY_ARCHIVE_ROOT="<PATH_TO_BINARY_ARCHIVE_ROOT>"
 export A2MC_ECOSIM_BINARY="${A2MC_MODEL_PATH}/build/Linux-x86_64-double-Release/bin/ecosim.f90.x"
+export A2MC_MODEL_BINARY="${A2MC_ECOSIM_BINARY}"
 # Base namelist staged + repointed per case. SITE-OWNED template with ABSOLUTE input paths
 # (the shipped Offline sample used relative ../../input/input_test/ paths that do NOT resolve
 # from an ensemble case dir — create_case only repoints pft_file_in, not the other 5 inputs).
@@ -100,6 +106,7 @@ export A2MC_ECOSIM_BINARY="${A2MC_MODEL_PATH}/build/Linux-x86_64-double-Release/
 # case's staged paths tip it over is still a bad base — keep new base namelists terse.
 export A2MC_ECOSIM_BASE_NAMELIST="${A2MC_USE_CASE_DIR}/case_template/run.nml"
 export A2MC_ECOSIM_RUNTEMPLATE="$(dirname "$(dirname "$A2MC_USE_CASE_DIR")")/models/ecosim/runtemplates/hpc_standalone.sh.tmpl"
+export A2MC_MODEL_RUNTEMPLATE="${A2MC_ECOSIM_RUNTEMPLATE}"
 # The pft parameter file the ensemble perturbs = Jinyun's `mod` base, which has all 20 per-PFT vars the fe075014 binary reads AND corrects the 4 values: RCS [-10,-5,-3]->[0.1,0.2,0.333], IEBTYP 1->3, ISNTYP 0->1, PhiMEAN 0.01->0.1. Sanity checker: 0 ERROR, only 1 WARN (CNLF, a CALIBRATED ceiling — handled). 
 export A2MC_BASE_PARAM_FILE="${A2MC_BASE_PARAM_FILE:-<PATH_TO_BASE_PFT_PARAM_FILE>.nc}"
 
@@ -151,7 +158,7 @@ export A2MC_VALIDATION_TARGETS="${A2MC_USE_CASE_DIR}/validation/targets.yaml"
 # The pair is consumed as `sim_years: "<start>-<end>"` by the round-record generator; no reducer
 # reads the END year at all.
 #
-# VERIFY, before submitting anything:  python tools/check_ecosim_validation_years.py
+# VERIFY, before submitting anything:  python use_cases/EcoSIM_template/scripts/check_ecosim_validation_years.py
 # BETTER STILL: pin `start_year:` in each target block of validation/targets.yaml, so scoring does
 # not depend on this variable at all.
 export A2MC_VALIDATION_START_YEAR="<RUN_START_YEAR>"

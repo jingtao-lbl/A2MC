@@ -58,7 +58,7 @@ from collections import defaultdict
 # Configuration - loaded from a2mc_config.sh via environment variables
 # Source a2mc_config.sh and site config before running:
 #   source a2mc_config.sh
-#   source use_cases/{site}/config/{site}_config.sh
+#   source use_cases/<Model>_<Case>/config/<case>_config.sh
 try:
     from config import config
     OUTPUT_ROOT = config.ENSEMBLE_OUTPUT
@@ -93,7 +93,7 @@ def make_case_name(case_num, phase):
 if not OUTPUT_ROOT:
     print("ERROR: A2MC_ENSEMBLE_OUTPUT not set. Source a2mc_config.sh and site config first.")
     print("  source a2mc_config.sh")
-    print("  source use_cases/{site}/config/{site}_config.sh")
+    print("  source use_cases/<Model>_<Case>/config/<case>_config.sh")
 
 # Case script pattern (used to recreate failed cases) - loaded from config
 CASE_SCRIPT_PATTERN = os.environ.get('A2MC_CASE_SCRIPT_PATTERN', '{CASE_PREFIX}_En{N}.sh')

@@ -1,0 +1,57 @@
+# =============================================================================
+# Validation Targets — ATS TEMPLATE
+# =============================================================================
+# Copy to use_cases/ATS_<YourCase>/validation/targets.yaml and edit.
+#
+# ATS has NO PFT axis and no `PFT<id>_<vartype>` bare-key convention -- that resolution rule
+# is FATES-only. A target names an observation the way the deck's `observations` block
+# declares it: its `variable` (an ATS field, lower-case, with a domain prefix such as
+# `surface-`) and its `region`. The backend keys each extracted column `variable@region`.
+#
+# This file is the SINGLE SOURCE for (a) the calibration targets, (b) how each observation
+# reduces from the extracted series, and (c) the cost metric. Only CALIBRATION data belongs
+# here; validation data is not scored.
+#
+# Every <PLACEHOLDER> and "[...]" is your case's. `observed: 1.0` below is NOT a placeholder:
+# it is the reduce's sentinel (the reduce returns 1.0 + cost), so leave it as it is.
+# =============================================================================
+
+site: MySite
+model: ats
+observation_source: "[Source/Citation of the observed series]"
+observation_period: "[the scored window: its first and last dates]"
+reference_run: "[an ATS output directory whose observation files reproduce a published score]"
+
+grouping_axis: region        # ATS's grouping axis is the mesh region
+
+cost_config:
+  error_method: relative_error
+  aggregation_method: rmsre
+  tolerance: 0.25
+  tolerance_type: relative
+
+# --- Targets -----------------------------------------------------------------
+# `reduce` is dispatched through models/ats/backend.py's `reduce_derived`; read it for the
+# registered keywords before writing one. `discharge_series` refuses to score, rather than
+# guess, when any of the fields below is missing, when the series is not daily, or when the
+# run does not cover every day of the window.
+targets:
+
+  outlet_discharge:
+    variable: surface-water_flux               # the deck's observation `variable`
+    region: "<REGION>"                         # its `region`, e.g. external_sides
+    reduce: discharge_series
+    metric: kge                                # cost = 1 - KGE; NSE and the rescaled KGE are reported
+    observed: 1.0                              # SENTINEL: the reduce returns 1.0 + cost
+    observed_series_file: "[use_cases/ATS_<Case>/validation/data/<daily series>.csv]"  # repo-relative or absolute; columns: date, value
+    obs_unit: "<mm | cm | m>"                  # the depth unit of the observed series, per day
+    model_start_date: "<YYYY-MM-DD>"           # the calendar date of model time 0
+    time_integrated: true                      # a row k covers (k-1, k] days, as ATS integrates an observation
+    area_m2: <CATCHMENT_AREA_M2>               # the area the flux is divided by
+    window: ["<YYYY-MM-DD>", "<YYYY-MM-DD>"]   # the scored days, inclusive
+    units: "1 + (1 - KGE)"
+    priority: high
+    description: >-
+      Daily outlet discharge: the time-integrated molar water flux over the region, converted
+      to a depth per day with the molar mass of water and the catchment area, compared with the
+      observed daily series over the window, and scored by the Kling-Gupta efficiency.

@@ -291,3 +291,110 @@ def test_an_unbackticked_skill_name_does_not_count(tmp_path):
     body = BODY.replace("`calibration-goal`", "calibration-goal")
     code, out = run(write(tmp_path, body=body))
     assert "calibration-goal" in out and "error" in out.lower(), out
+
+
+# ------------------------------ R10: the round's product, a ranked top-N set and its figure
+# (memory/dev_logs_adapterkit/20261128x_A_Round_Report_Must_Carry_Its_Top_Ten_And_Draw_Them.md)
+
+TOP_ROWS = "".join(f"| {i} | run{i} | 6 | 0.{i:02d} |\n" for i in range(1, 11))
+TOP_SET = ("\n## Improvement and gained knowledge\n\n**Table 3. The round's top ten.**\n\n"
+           "| rank | run | targets in band | declared cost |\n|---|---|---|---|\n" + TOP_ROWS +
+           "\n![](top10.png)\n\n**Figure 11. The top ten of the round's ranked runs against every target.** "
+           "Script: `top10.py`.\n\n")
+SKILLS_HEAD = "## Skills and memory invoked"
+
+
+def with_top_set(top_set=TOP_SET):
+    return BODY.replace(SKILLS_HEAD, top_set + SKILLS_HEAD)
+
+
+def test_R10_a_round_report_with_its_top_set_is_clean(tmp_path):
+    """The positive control for every R10 test below: in scope, and nothing missing."""
+    code, out = run(write(tmp_path, body=with_top_set(), date="20261128"))
+    assert code == 0, out
+
+
+def test_R10_a_round_report_without_a_rank_table_is_an_ERROR(tmp_path):
+    """Mutation caught: no table whose first column is `rank`."""
+    body = with_top_set(TOP_SET.replace("| rank |", "| order |"))
+    code, out = run(write(tmp_path, body=body, date="20261128"))
+    assert code == 2 and "top-n table" in out.lower(), out
+
+
+def test_R10_a_ranked_table_of_three_is_not_the_top_set(tmp_path):
+    """THE MEASURED FAILURE. A round report's Table 3 listed only the three runs that met every target
+    and passed every rule here; the ranking must reach TOP_N_MIN."""
+    three = "".join(f"| {i} | run{i} | 7 | 0.0{i} |\n" for i in range(1, 4))
+    code, out = run(write(tmp_path, body=with_top_set(TOP_SET.replace(TOP_ROWS, three)), date="20261128"))
+    assert code == 2 and "longest found: 3" in out.lower(), out
+
+
+def test_R10_ranks_out_of_order_stop_the_count(tmp_path):
+    """Mutation caught: a table headed `rank` whose rows skip a rank; ten rows are not ten ranks."""
+    skipped = TOP_ROWS.replace("| 4 | run4 |", "| 5 | run4 |")
+    code, out = run(write(tmp_path, body=with_top_set(TOP_SET.replace(TOP_ROWS, skipped)), date="20261128"))
+    assert code == 2 and "longest found: 3" in out.lower(), out
+
+
+def test_R10_a_round_report_without_a_figure_of_the_set_is_an_ERROR(tmp_path):
+    """Mutation caught: the figure is embedded but its caption does not name the top set."""
+    body = with_top_set(TOP_SET.replace("The top ten of the round's ranked runs", "The round's runs"))
+    code, out = run(write(tmp_path, body=body, date="20261128"))
+    assert code == 2 and "figure drawing the top set" in out.lower(), out
+
+
+def test_R10_the_top_set_named_in_prose_is_not_a_figure(tmp_path):
+    """Mutation caught: no embedded figure at all, while the words 'top ten' appear in prose."""
+    body = with_top_set(TOP_SET.replace("![](top10.png)\n\n", "The top ten are discussed here.\n\n"))
+    code, out = run(write(tmp_path, body=body, date="20261128"))
+    assert code == 2 and "figure drawing the top set" in out.lower(), out
+
+
+def test_R10_is_date_scoped(tmp_path):
+    """A round report dated before TOP_SET_FROM is not judged by R10, so older reports stay green."""
+    code, out = run(write(tmp_path, date="20261127"))
+    assert "top-n" not in out.lower() and "top set" not in out.lower(), out
+
+
+def test_R10_an_in_scope_report_IS_checked(tmp_path):
+    """The other half of the date-scope pair: the same report dated on TOP_SET_FROM is judged."""
+    code, out = run(write(tmp_path, date="20261128"))
+    assert code == 2 and "top-n table" in out.lower() and "figure drawing the top set" in out.lower(), out
+
+
+# ------------------------------ a figure's caption beside a report is not a report
+
+def test_a_caption_beside_a_report_is_not_checked_but_the_report_is(tmp_path):
+    """Fails if a `<figure>.caption.md` is selected as a report (it carries no header by design)
+    or if excluding captions also drops the report beside it."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("crc", CHECKER)
+    crc = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(crc)
+    report = write(tmp_path, name="Some_report.md")
+    for name in ("fig_a.caption.md", "fig_b_caption.md"):
+        (report.parent / name).write_text("# fig\n\n**Finding.** x\n")
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "add", "-A"], cwd=tmp_path, check=True)
+    assert [p.name for p in crc.staged(tmp_path)] == ["Some_report.md"]
+    code, out = run(report.parent / "fig_a.caption.md")
+    assert code == 2 and "no report files given" in out
+
+
+def test_a_staged_report_in_a_folder_without_its_letter_is_selected_so_R1_can_refuse_it(tmp_path):
+    """--staged used to select with the lettered pattern, so the report R1 refuses was never checked."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("_crc", CHECKER)
+    crc = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(crc)
+    files = ["use_cases/X/reports/20260825_R9_ROUND_SUMMARY/R9_round_summary.md",       # no letter
+             "use_cases/X/reports/20260825a_R9_ROUND_SUMMARY/R9_round_summary.md",
+             "use_cases/X/reports/20260825a_R9_ROUND_SUMMARY/fig1.caption.md",
+             "use_cases/X/reports/20260825a_R9_ROUND_SUMMARY/inputs/README.md"]
+    for f in files:
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / f).write_text("x\n")
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "add", "-A"], cwd=tmp_path, check=True)
+    got = sorted(p.relative_to(tmp_path).as_posix() for p in crc.staged(tmp_path))
+    assert got == sorted(files[:2]), got

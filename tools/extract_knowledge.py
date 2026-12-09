@@ -10,7 +10,7 @@ This module reads Markdown log files and uses Claude API to identify:
 - Cautions and recommendations
 
 Works with:
-- A2MC phase logs (use_cases/{site}/memory/logs/)
+- A2MC phase logs (use_cases/<Model>_<Case>/memory/logs/)
 - Pre-A2MC research logs (for bootstrapping knowledge)
 
 Templates:
@@ -23,7 +23,7 @@ Templates:
     - Pool tracking: P/N/C investigations
 
 The extracted knowledge is automatically added to site-specific memory:
-    use_cases/{site}/memory/gained_knowledge/
+    use_cases/<Model>_<Case>/memory/gained_knowledge/
     - discoveries.json
     - parameters.json
     - experiments.json

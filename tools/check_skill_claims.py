@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Verify a log's "Skills and memory invoked" claim against what was ACTUALLY invoked.
 
+visibility: public
+
 THE FAILURE THIS EXISTS FOR. On 2026-08-22 the R3 Phase 1/2/3/4 calibration logs each listed
 their `phaseN` skill under "**Skills:**" without the skill having been invoked. The phases were
 worked from recollection of the conventions and the claim was written as though the skill had
@@ -83,8 +85,150 @@ def known_skills() -> set[str]:
     return {d.name for d in SKILLS_DIR.iterdir() if (d / "SKILL.md").is_file()}
 
 
-def invoked_skills(log_names=()) -> tuple[dict, int]:
-    """-> ({skill: latest YYYYMMDD it was invoked}, n transcripts read).
+def _transcripts() -> list[Path]:
+    """Every transcript of this project, newest first."""
+    return sorted((f for d in transcript_dirs() for f in d.glob("*.jsonl")),
+                  key=lambda p: p.stat().st_mtime, reverse=True)
+
+
+def _session_transcript(files):
+    """The transcript of the session running this check, named by the harness's session id.
+
+    Claude Code exports `CLAUDE_CODE_SESSION_ID` into its shell, a `git commit` run there hands it
+    to the pre-commit hook, and the session's transcript is `<id>.jsonl`. None when the variable is
+    unset (a human terminal, another harness) or names no transcript here. Taken from `main`'s
+    c24a2d080 (memory/dev_logs_adapterkit/20261103e_*).
+    """
+    sid = os.environ.get("CLAUDE_CODE_SESSION_ID", "").strip()
+    return next((f for f in files if f.stem == sid), None) if sid else None
+
+
+#: The tool calls that write a file. A log's author is the session that last made one on its path.
+WRITE_TOOLS = ("Write", "Edit", "MultiEdit")
+
+
+def _last_write(blob: str, name: str) -> str:
+    """Timestamp of this transcript's LAST Write or Edit whose `file_path` is the log `name`, or "".
+
+    The path finds candidate lines cheaply; the record is then PARSED, because a Bash command or a
+    tool result can end in the same path, and only a structured write block is authorship. Same
+    reason the compaction boundary in `_scan` is matched by its subtype rather than by a phrase.
+    """
+    needle = "/" + name + '"'
+    last = ""
+    i = blob.find(needle)
+    while i != -1:
+        a = blob.rfind("\n", 0, i) + 1
+        b = blob.find("\n", i)
+        b = len(blob) if b == -1 else b
+        line = blob[a:b]
+        if any(f'"{t}"' in line for t in WRITE_TOOLS):
+            try:
+                rec = json.loads(line)
+            except Exception:
+                rec = None
+            msg = rec.get("message") if isinstance(rec, dict) else None
+            content = msg.get("content") if isinstance(msg, dict) else None
+            for blk in content if isinstance(content, list) else []:
+                if (isinstance(blk, dict) and blk.get("type") == "tool_use"
+                        and blk.get("name") in WRITE_TOOLS
+                        and str((blk.get("input") or {}).get("file_path", "")).endswith("/" + name)):
+                    last = max(last, str(rec.get("timestamp") or "0"))
+        i = blob.find(needle, b)
+    return last
+
+
+def authoring_transcripts(log_names, files=None) -> dict:
+    """-> {log name: (transcript of the session that WROTE it, how chosen)}; (None, "none") if unnamed.
+
+    PER LOG, not one transcript for the whole commit. A commit can carry logs written in this
+    session beside a log another session has been READING, and scoring the summed mentions of every
+    staged name let the reader win: it named one log hundreds of times, the author named all of
+    them fewer times in total, and the author's correct claims were judged against the reader's
+    compactions and refused as STALE (memory/dev_logs_adapterkit/20261103d_*).
+
+    AUTHORSHIP IS A WRITE OF THE LOG'S PATH, and it outranks any number of mentions: a session told
+    to implement a plan reads the plan log far more often than the session that wrote it. When more
+    than one session wrote to the path, the LATEST write wins, because that session produced the
+    staged text -- for an edit to an existing log, that is the editor, whose added lines are the
+    only claims judged. For a log no recorded write touched (a heredoc, a harness whose tools have
+    other names), the CURRENT session wins if it names the log at all, since it is the one
+    committing; then the most mentions, which is the earlier behaviour for that case.
+
+    Each value is `(transcript or None, how it was chosen)`.
+    """
+    files = _transcripts() if files is None else files
+    session = _session_transcript(files)
+    best = {}
+    for f in files:
+        try:
+            blob = f.read_text(errors="ignore")
+        except OSError:
+            continue
+        for n in log_names:
+            # SCORE, do not merely match: one `ls` of a log directory echoes another session's
+            # filenames into this transcript, so "mentions it at all" is satisfied by both.
+            c = blob.count(n)
+            if c:
+                key = (_last_write(blob, n), f == session, c)
+                if n not in best or key > best[n][0]:
+                    best[n] = (key, f)
+    out = {}
+    for n in log_names:
+        if n not in best:
+            out[n] = (None, "none")
+            continue
+        (wrote, is_session, _), f = best[n]
+        out[n] = (f, "last write" if wrote else "session id" if is_session else "most mentions")
+    return out
+
+
+def _scan(f: Path) -> tuple[dict, dict, int]:
+    """-> ({skill: latest YYYYMMDD invoked}, {skill: line of last invocation}, newest compaction line)."""
+    found, pos, boundary = {}, {}, -1
+    try:
+        with open(f, errors="ignore") as fh:
+            for lineno, line in enumerate(fh):
+                # A COMPACTION is a structured event, not a phrase: the transcript writes
+                # {"subtype": "compact_boundary", "compactMetadata": {...}}. Matching prose
+                # instead picks up the agent's own text about compaction, which is why an
+                # earlier attempt at this located the boundary at the wrong line.
+                if '"compact_boundary"' in line:
+                    try:
+                        if json.loads(line).get("subtype") == "compact_boundary":
+                            boundary = lineno
+                    except Exception:
+                        pass
+                    continue
+                # Cheap prefilter: parsing 50 MB of JSON per file is not free.
+                if '"Skill"' not in line:
+                    continue
+                try:
+                    rec = json.loads(line)
+                except Exception:
+                    continue
+                content = (rec.get("message") or {}).get("content") or []
+                if not isinstance(content, list):
+                    continue
+                for blk in content:
+                    if (isinstance(blk, dict) and blk.get("type") == "tool_use"
+                            and blk.get("name") == "Skill"):
+                        s = (blk.get("input") or {}).get("skill")
+                        if not s:
+                            continue
+                        s = s.strip().lstrip("/")
+                        day = (rec.get("timestamp") or "")[:10].replace("-", "")
+                        if day and (s not in found or day > found[s]):
+                            found[s] = day
+                        pos[s] = lineno       # LAST invocation position wins
+    except OSError:
+        pass
+    return found, pos, boundary
+
+
+def invoked_skills(log_names=()) -> tuple[dict, dict, int, int]:
+    """-> ({skill: latest YYYYMMDD invoked}, {skill: line of last invocation},
+           line of the newest compaction or -1, n transcripts read).
 
     SCOPE IS THE SESSION, not the calendar day, and both alternatives were tried and rejected:
 
@@ -109,72 +253,48 @@ def invoked_skills(log_names=()) -> tuple[dict, int]:
     claims".
 
     So the transcript is selected by AUTHORSHIP: the session that wrote a log necessarily mentions
-    its filename. Measured on the same incident -- of 18 transcripts in the project dir, exactly one
-    contained the staged log's basename (13 times) and every other contained it zero times. Falls
-    back to newest-by-mtime when no log name is supplied or none matches, which preserves the old
-    behaviour for an explicit-path check of a log written by an earlier session.
+    its filename, and holds the write that created it. Measured on the same incident -- of 18
+    transcripts in the project dir, exactly one contained the staged log's basename (13 times) and
+    every other contained it zero times. Authorship is decided PER LOG (`authoring_transcripts`);
+    given several names, this returns the session that wrote the most of them, and `main` judges
+    each log against its own author through `invoked_skills_by_log`. With no log name, or none
+    that any transcript names, it reads the CURRENT session's transcript by the harness's session
+    id (`_session_transcript`), and only without one the newest by mtime -- which is what a caller
+    asking "has this skill been invoked this session" needs.
     """
-    files = sorted((f for d in transcript_dirs() for f in d.glob("*.jsonl")),
-                   key=lambda p: p.stat().st_mtime, reverse=True)
+    files = _transcripts()
+    if not files:
+        return {}, {}, -1, 0
+    chosen = None
     if log_names:
-        # SCORE, do not merely match. A first attempt took any transcript CONTAINING the name and
-        # got it wrong: one `ls memory/dev_logs_adapterkit/20260923*` echoes another session's
-        # filenames into this session's transcript, so "mentions it at all" is satisfied by both.
-        # Measured on that incident: the authoring session named its own log 55 times while the
-        # other session carried 6 incidental mentions from directory listings. Argmax over the
-        # count separates them cleanly; a bare membership test does not.
-        scored = []
-        for f in files:
-            try:
-                blob = f.read_text(errors="ignore")
-            except OSError:
-                continue
-            c = sum(blob.count(n) for n in log_names)
-            if c:
-                scored.append((c, f))
-        if scored:
-            files = [max(scored, key=lambda cf: cf[0])[1]]
-    found, pos, boundary, n = {}, {}, -1, 0
-    for f in files[:1]:            # the current session only
-            n += 1
-            try:
-                with open(f, errors="ignore") as fh:
-                    for lineno, line in enumerate(fh):
-                        # A COMPACTION is a structured event, not a phrase: the transcript writes
-                        # {"subtype": "compact_boundary", "compactMetadata": {...}}. Matching prose
-                        # instead picks up the agent's own text about compaction, which is why an
-                        # earlier attempt at this located the boundary at the wrong line.
-                        if '"compact_boundary"' in line:
-                            try:
-                                if json.loads(line).get("subtype") == "compact_boundary":
-                                    boundary = lineno
-                            except Exception:
-                                pass
-                            continue
-                        # Cheap prefilter: parsing 50 MB of JSON per file is not free.
-                        if '"Skill"' not in line:
-                            continue
-                        try:
-                            rec = json.loads(line)
-                        except Exception:
-                            continue
-                        content = (rec.get("message") or {}).get("content") or []
-                        if not isinstance(content, list):
-                            continue
-                        for blk in content:
-                            if (isinstance(blk, dict) and blk.get("type") == "tool_use"
-                                    and blk.get("name") == "Skill"):
-                                s = (blk.get("input") or {}).get("skill")
-                                if not s:
-                                    continue
-                                s = s.strip().lstrip("/")
-                                day = (rec.get("timestamp") or "")[:10].replace("-", "")
-                                if day and (s not in found or day > found[s]):
-                                    found[s] = day
-                                pos[s] = lineno       # LAST invocation position wins
-            except OSError:
-                continue
-    return found, pos, boundary, n
+        authors = [a for a, _ in authoring_transcripts(log_names, files).values() if a]
+        if authors:
+            chosen = max(dict.fromkeys(authors), key=authors.count)
+    chosen = chosen or _session_transcript(files) or files[0]
+    return (*_scan(chosen), 1)
+
+
+def invoked_skills_by_log(log_names) -> tuple[dict, int]:
+    """-> ({log name: (found, pos, boundary, transcript, how chosen)}, n distinct transcripts read).
+
+    What `main` judges with: each log against the session that wrote it (`authoring_transcripts`),
+    each transcript scanned once however many logs it wrote. A log no transcript names falls back
+    to the current session's transcript, else the newest, as `invoked_skills` does.
+    """
+    files = _transcripts()
+    if not files:
+        return {}, 0
+    authors = authoring_transcripts(log_names, files)
+    session = _session_transcript(files)
+    scans, out = {}, {}
+    for n in log_names:
+        t, how = authors.get(n, (None, "none"))
+        if t is None:
+            t, how = (session, "session id") if session else (files[0], "newest")
+        if t not in scans:
+            scans[t] = _scan(t)
+        out[n] = (*scans[t], t, how)
+    return out, len(scans)
 
 
 #: The MEMORY claim bullet. Memories are surfaced by the harness rather than invoked as a tool,
@@ -235,7 +355,7 @@ def staged_logs() -> list[Path]:
         # `memory/ana_logs/` and `memory/model_logs/` are RETIRED frozen streams and are NOT
         # watched: no new log is written to either, and the only write either still sees is a
         # supersede banner, which adds no claim to verify. The live model-dev stream
-        # `use_cases/<Case>/memory/model_evolution/` is deliberately not added either -- none of
+        # `use_cases/<Model>_<Case>/memory/model_evolution/` is deliberately not added either -- none of
         # its records carries a "Skills and memory invoked" section, so it would be a no-op.
         # See memory/dev_logs_adapterkit/20260924d_Check_Skill_Claims_Stops_Watching_Two_Retired_Streams.md
         if "/memory/logs/" in rel or "memory/dev_logs" in rel:
@@ -296,9 +416,14 @@ def main(argv: list[str]) -> int:
         return 0
 
     universe = known_skills()
-    # Pass the log basenames so the AUTHORING transcript is chosen, not merely the most
-    # recently flushed one -- concurrent sessions in this clone make those different.
-    invoked, inv_pos, boundary, ntr = invoked_skills([f.name for f in files])
+    # Each log is judged against the transcript of the session that WROTE it, not one transcript
+    # for the whole commit -- concurrent sessions in this clone make those different, and a
+    # commit can carry logs from one session that another session has been reading.
+    # A basename with no date stem (`final_configuration.md`, `R2_round_report.md`) is shared
+    # by every case that writes one, so it is qualified with its folder, whose name is dated.
+    lname = {f: f.name if re.match(r"\d{8}", f.name) else f"{f.parent.name}/{f.name}"
+             for f in files}
+    by_log, ntr = invoked_skills_by_log(list(dict.fromkeys(lname.values())))
     # explicit-path mode: the caller asked, so apply the staleness tier to everything.
     added = staged_added_paths() if argv[0] == "--staged" else None
 
@@ -313,7 +438,7 @@ def main(argv: list[str]) -> int:
                 print(f"           {f.name}: claims {sorted(c)}")
         return 1
 
-    errors, checked, exempt = [], 0, 0
+    errors, checked, exempt, used = [], 0, 0, {}
     for f in files:
         m = STEM_DATE.match(f.name)
         if m and m.group(1) < CLAIMS_RULE_EFFECTIVE:
@@ -324,6 +449,8 @@ def main(argv: list[str]) -> int:
         if not c:
             continue
         checked += 1
+        invoked, inv_pos, boundary, transcript, how = by_log[lname[f]]
+        used[transcript.name] = how
         missing, stale, ok, staleskill = [], [], [], []
         try:
             rel = str(f.relative_to(REPO))
@@ -352,16 +479,18 @@ def main(argv: list[str]) -> int:
             if ghosts:
                 stale.extend(f"MEMORY does not exist: {g}" for g in ghosts)
         if missing or stale or staleskill:
-            errors.append((f.name, missing, stale, ok, staleskill))
+            errors.append((f.name, missing, stale, ok, staleskill, transcript, how, invoked))
 
     if errors:
         print(f"\n✘ check_skill_claims: {len(errors)} log(s) claim a skill not invoked for that log")
-        for name, missing, stale, ok, staleskill in errors:
+        for name, missing, stale, ok, staleskill, transcript, how, invoked in errors:
             print(f"  - {name}")
+            print(f"      judged against transcript {transcript.name}, chosen by {how} "
+                  f"({len(invoked)} distinct skill(s) invoked there)")
             if missing:
                 print(f"      claimed but NEVER invoked : {', '.join(missing)}")
             if staleskill:
-                print(f"      STALE, last invoked BEFORE this session's newest compaction:")
+                print(f"      STALE, last invoked BEFORE that session's newest compaction:")
                 print(f"        {', '.join(staleskill)}")
                 print(f"        A compaction discards a skill's TEXT while leaving its invocation")
                 print(f"        in the transcript, so the claim outlived the instructions it names.")
@@ -374,8 +503,6 @@ def main(argv: list[str]) -> int:
         print("\n  Either invoke the skill and redo the step it governs, or remove it from the")
         print("  claim. 'Skills and memory invoked' exists to expose work done without checking")
         print("  the source of truth — a false entry turns a missing check into a passed one.")
-        print(f"  (checked against the CURRENT session's transcript; "
-              f"{len(invoked)} distinct skill(s) invoked in it: {', '.join(sorted(invoked))})")
         return 2
 
     if exempt:
@@ -383,6 +510,8 @@ def main(argv: list[str]) -> int:
               f"they were written in earlier sessions, which the current transcript cannot speak to.")
     print(f"✔ check_skill_claims: {checked} log(s) with skill claims, all verified against "
           f"{ntr} transcript(s)")
+    for name, how in used.items():
+        print(f"  [note] transcript {name} (chosen by {how})")
     return 0
 
 

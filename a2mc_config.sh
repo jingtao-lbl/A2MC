@@ -69,7 +69,7 @@ fi
 mkdir -p "${A2MC_ROOT}/tmp" 2>/dev/null && export TMPDIR="${A2MC_ROOT}/tmp"
 
 # E3SM/FATES source code (canonical api-43-1 checkout: FATES e027a40 / ELM d40b843)
-export A2MC_E3SM_ROOT="~/E3SM_FATES_api43"
+export A2MC_E3SM_ROOT="/global/cfs/cdirs/m2467/jingtao/E3SM_FATES_api43"
 
 # ========================
 # RAG / VERSION ASSOCIATION (Phase 4 — see docs/18)
@@ -98,10 +98,10 @@ export A2MC_RAG_DIR="${A2MC_ROOT}/rag"
 export A2MC_RAG_AUTO_REBUILD="false"
 
 # Output root for simulation results
-export A2MC_OUTPUT_ROOT="~"
+export A2MC_OUTPUT_ROOT="/global/cfs/cdirs/m2467/jingtao"
 
 # Scripts directory (where case scripts are generated)
-export A2MC_SCRIPTS_DIR="~/CaseScripts/Kougarok_FATES"
+export A2MC_SCRIPTS_DIR="/pscratch/sd/j/jingtao/CaseScripts/Kougarok_FATES"
 
 # Input data paths
 export A2MC_DIN_LOC_ROOT="/dvs_ro/cfs/cdirs/e3sm/inputdata"
@@ -207,6 +207,8 @@ export A2MC_MAX_SKIP_TESTING=10
 export A2MC_MAX_EXPERIMENTS=10
 # Confidence threshold to exit skip-testing early (0.0–1.0)
 export A2MC_CONFIDENCE_THRESHOLD=0.95
+# Max attempts in one surrogate build before it ends "not achieved" (docs/49, exit 4)
+export A2MC_MAX_SURROGATE_ATTEMPTS=5
 
 # ========================
 # SAMPLING DEFAULTS

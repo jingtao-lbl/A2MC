@@ -1,0 +1,659 @@
+# Description: miniLEO rainfall-intensity scenario on the 0.025 m grid.
+# Chemistry and mineral kinetics: calibration_FeAlMg_NaZ_O2_021 (2026-07-16).
+#======================SIMULATION=================================
+
+ SIMULATION 
+   SIMULATION_TYPE SUBSURFACE
+   PROCESS_MODELS
+  
+     SUBSURFACE_FLOW flow
+	   MODE GENERAL
+	   OPTIONS
+        ISOTHERMAL
+		IMMISCIBLE
+		NO_TEMP_DEPENDENT_DIFFUSION
+       /
+     END
+	 
+     SUBSURFACE_TRANSPORT transport
+       MODE GIRT
+       OPTIONS
+         SKIP_RESTART
+		 USE_MILLINGTON_QUIRK_TORTUOSITY
+       /
+     /
+   /
+   
+
+    RESTART
+   	 FILENAME pflotran-presteadystate_restart_1-11.h5
+       RESET_TO_TIME_ZERO
+   /
+   
+   CHECKPOINT
+   	 FORMAT HDF5
+   	 TIME_UNITS h
+      /
+   / 
+   
+
+ END
+ 
+ SUBSURFACE
+#=========================== fluid properties =================================
+FLUID_PROPERTY
+  PHASE LIQUID
+  DIFFUSION_COEFFICIENT 1.d-9 #5.4d-10 #assume molecular diffusion = 0
+END
+
+FLUID_PROPERTY
+  PHASE GAS
+  DIFFUSION_COEFFICIENT 1.d-5 # m2/s #0.00000173331  #1.53d-5 #O2 2.1d-5 #1.d-40 #need update 
+END
+
+EOS WATER
+#  DENSITY EXPONENTIAL 997.16d0 101325.d0 1.d-8
+  VISCOSITY CONSTANT 8.904156d-4
+END
+EOS GAS
+  DENSITY IDEAL
+  VISCOSITY CONSTANT 1.861598d-5 #8.904156d-4 #9.0829d-6 #
+  HENRYS_CONSTANT CONSTANT 1.d10
+END
+#=====================discretization=============================
+GRID
+  TYPE UNSTRUCTURED mesh_rotated10_0.025_ugi.h5
+END
+#========================Chemistry==============================
+CHEMISTRY
+
+ PRIMARY_SPECIES
+	H+    
+	Na+
+	Mg++
+	Ca++
+	NO3-
+	SO4--
+	Fe++
+	K+
+	Al+++
+	SiO2(aq)
+	O2(aq)
+	Cl-
+	Ti(OH)4(aq)
+	HPO4--
+	Mn++
+	!Tracer
+	CO2(aq)
+ /
+ 
+ SECONDARY_SPECIES
+	Al(OH)2+
+	Al(SO4)2-
+	Al2(OH)2++++
+	AlH2PO4++
+	AlHPO4+
+	AlO2-
+	AlOH++
+	AlSO4+
+	HCO3-
+	CO3--
+	CaCO3(aq)
+	CaCl+
+	CaCl2(aq)
+	CaH2PO4+
+	CaHCO3+
+	CaHPO4(aq)
+	CaNO3+
+	!MgNO3+
+	CaOH+
+	CaP2O7--
+	CaPO4-
+	CaSO4(aq)
+	Fe+++
+	Fe(OH)2(aq)
+	Fe(OH)2+
+	Fe(OH)3(aq)
+	Fe(OH)3-
+	Fe(OH)4-
+	Fe(OH)4--
+	Fe(SO4)2-
+	FeCO3(aq)
+	FeCO3+
+	FeCl+
+	FeCl++
+	FeCl2(aq)
+	FeCl2+
+	FeCl4-
+	FeCl4--
+	FeH2PO4+
+	FeH2PO4++
+	FeHCO3+
+	FeHPO4(aq)
+	FeHPO4+
+	FeNO3++
+	FeOH+
+	FeOH++
+	FePO4-
+	FeSO4(aq)
+	FeSO4+
+	H2P2O7--
+	H2PO4-
+	H2SO4(aq)
+	H2SiO4--
+	H3P2O7-
+	H3PO4(aq)
+	H4P2O7(aq)
+	HAlO2(aq)
+	HCl(aq)
+	HNO3(aq)
+	HP2O7---
+	HSO4-
+	HSiO3-
+	KCl(aq)
+	KHPO4-
+	KHSO4(aq)
+	KOH(aq)
+	KP2O7---
+	KSO4-
+	MgCO3(aq)
+	MgCl+
+	MgH2PO4+
+	MgHCO3+
+	MgHPO4(aq)
+	MgP2O7--
+	MgPO4-
+	MgSO4(aq)
+	Mn(NO3)2(aq)
+	Mn(OH)2(aq)
+	Mn(OH)3-
+	Mn(OH)4--
+	Mn2(OH)3+
+	Mn2OH+++
+	MnCO3(aq)
+	MnCl+
+	MnCl3-
+	MnH2PO4+
+	MnHCO3+
+	MnHPO4(aq)
+	MnNO3+
+	MnOH+
+	MnPO4-
+	MnSO4(aq)
+	Na2P2O7--
+	NaAlO2(aq)
+	NaCO3-
+	NaCl(aq)
+	NaHCO3(aq)
+	NaHP2O7--
+	NaHPO4-
+	NaHSiO3(aq)
+	NaOH(aq)
+	NaP2O7---
+	NaSO4-
+	OH-
+	PO4---
+
+
+ /
+ 
+ PASSIVE_GAS_SPECIES
+	O2(g)
+	CO2(g)
+ /
+ 
+ ACTIVE_GAS_SPECIES
+    GAS_TRANSPORT_IS_UNVETTED 
+	CO2(g)
+	O2(g)
+ /
+ 
+ MINERALS
+
+!------ primary minerals	
+	Labradorite
+	Diopside_78_FB
+	Olivine
+	Glass_FB
+	!Titanomagnetite_FB	
+!!------ secondary minerals
+!
+!!------Al
+	Proto-Imogolite
+	Montmor-Mg
+!!------Fe	
+    Ferrihydrite	
+!
+!!------Mn
+	Birnessite-LEO
+!	
+!!------Ca
+	Calcite	
+	Hydroxylapatite
+ /
+
+ MINERAL_KINETICS
+	Glass_FB
+	RATE_CONSTANT -12.6349
+	AFFINITY_THRESHOLD 1.d10 ##
+	SURFACE_AREA_FUNCTION POROSITY_VOLUME_FRACTION_RATIO
+	SURFACE_AREA_POROSITY_POWER 0.667 ##
+	SURFACE_AREA_VOL_FRAC_POWER 0.667
+	/
+	Labradorite
+	RATE_CONSTANT -15.8535
+	AFFINITY_THRESHOLD 1.d10
+	SURFACE_AREA_FUNCTION POROSITY_VOLUME_FRACTION_RATIO
+	SURFACE_AREA_POROSITY_POWER 0.667 ##
+	SURFACE_AREA_VOL_FRAC_POWER 0.667
+	/
+	Olivine
+	RATE_CONSTANT -14.6788
+	AFFINITY_THRESHOLD 1.d10
+    SURFACE_AREA_FUNCTION POROSITY_VOLUME_FRACTION_RATIO
+	SURFACE_AREA_POROSITY_POWER 0.667 ##
+	SURFACE_AREA_VOL_FRAC_POWER 0.667
+	/	
+	Diopside_78_FB
+	RATE_CONSTANT -13.2922
+	AFFINITY_THRESHOLD 1.d10
+    SURFACE_AREA_FUNCTION POROSITY_VOLUME_FRACTION_RATIO
+	SURFACE_AREA_POROSITY_POWER 0.667 ##
+	SURFACE_AREA_VOL_FRAC_POWER 0.667
+	/	
+	
+!!-------secondary	
+	Proto-Imogolite
+	RATE_CONSTANT -10.0557
+	SURFACE_AREA_FUNCTION POROSITY_RATIO 
+	SURFACE_AREA_POROSITY_POWER 0.667
+	!AFFINITY_THRESHOLD 1.d0
+	!RATE_LIMITER 2
+	/
+	
+	Ferrihydrite 
+	RATE_CONSTANT -5.8636
+	SURFACE_AREA_FUNCTION POROSITY_RATIO 
+	SURFACE_AREA_POROSITY_POWER 0.667
+	!AFFINITY_THRESHOLD 1.d0
+	!RATE_LIMITER 2
+	/
+
+	Birnessite-LEO
+	RATE_CONSTANT -91.5434
+	SURFACE_AREA_FUNCTION POROSITY_RATIO 
+	SURFACE_AREA_POROSITY_POWER 0.667
+	!AFFINITY_THRESHOLD 1.d10	
+	!RATE_LIMITER 2
+	/
+
+	Calcite
+	RATE_CONSTANT -11.8979
+	SURFACE_AREA_FUNCTION POROSITY_RATIO
+	SURFACE_AREA_POROSITY_POWER 0.667
+	!RATE_LIMITER 2
+	/
+
+	Montmor-Mg
+	RATE_CONSTANT -4.4353
+	SURFACE_AREA_FUNCTION POROSITY_RATIO 
+	SURFACE_AREA_POROSITY_POWER 0.667
+	!RATE_LIMITER 2	
+	/
+
+	Hydroxylapatite
+	RATE_CONSTANT -11.8358
+	SURFACE_AREA_FUNCTION POROSITY_RATIO 
+	SURFACE_AREA_POROSITY_POWER 0.667
+	!RATE_LIMITER 2
+	/	
+ /
+
+
+ DATABASE ./savannah_river.dat #define compositon and Keq
+
+ LOG_FORMULATION
+ !MAX_DLNC 10
+ MAX_RELATIVE_CHANGE_TOLERANCE  1.d-12
+ MAX_RESIDUAL_TOLERANCE  1.d-12
+ !ACTIVITY_COEFFICIENTS NEWTON NEWTON_ITERATION
+ !MOLAL, MOLALITY
+ UPDATE_POROSITY
+ UPDATE_PERMEABILITY
+ 
+ OUTPUT
+	GASES
+	PRIMARY_SPECIES
+	SECONDARY_SPECIES
+	MINERALS
+	MINERAL_SATURATION_INDEX
+	MINERAL_SURFACE_AREA
+	TOTAL
+	FREE_ION
+	PH
+	!ACTIVITY_COEFFICIENTS
+	TOTAL_SORBED
+	KD
+	!SITE_DENSITY
+	TOTAL_SORBED_MOBILE
+	#COLLOIDS
+ /
+ 
+/
+#=========================== solver option ====================================
+ TIME  # total simulation length, the unit can be in h or y 
+   FINAL_TIME 70 day # 70 day
+  # initial time step size, it could be reduced or increased automatically
+  # by the program for accuracy purpose
+   INITIAL_TIMESTEP_SIZE 0.0000001  h
+  # maximum time step that can not be exceeded
+   MAXIMUM_TIMESTEP_SIZE 0.5 h
+ END
+
+NUMERICAL_METHODS FLOW
+ TIMESTEPPER 
+   PRESSURE_CHANGE_GOVERNOR 1.d8
+   !TS_ACCELERATION 8
+   MAX_STEPS 1000000  ! terminates simulation after 10,000 time steps
+   MAX_TS_CUTS 20   ! terminates simulation after 20 consecutive time step cuts
+   TIMESTEP_MAXIMUM_GROWTH_FACTOR 1.5
+ /
+ 
+ NEWTON_SOLVER FLOW
+  MINIMUM_NEWTON_ITERATIONS 1
+  NO_PRINT_CONVERGENCE
+ /
+
+ 
+END 
+
+NUMERICAL_METHODS TRANSPORT
+ TIMESTEPPER 
+   !TS_ACCELERATION 8
+   MAX_STEPS 1000000  ! terminates simulation after 10,000 time steps
+   MAX_TS_CUTS 50   ! terminates simulation after 50 consecutive time step cuts
+   TIMESTEP_MAXIMUM_GROWTH_FACTOR 1.5
+ /
+
+ NEWTON_SOLVER
+   NO_PRINT_CONVERGENCE
+ /
+ /
+#END
+
+#=========================== constraints ======================================
+CONSTRAINT top #same as the rainfall
+ CONCENTRATIONS
+	CO2(aq)  4.054D-4 G   CO2(g) 
+	O2(aq)          0.21  G  O2(g)
+	!O2(aq)          1.d-40  T
+	H+              7.35  P
+	Al+++            1.d-40  T
+	SiO2(aq)         1.d-40  T
+	Fe++             1.d-40    T
+	Na+               3.27521d-7  Z  # charge-balance cation; value is solver initial guess
+	K+                2.2d-8    T
+	Mg++             1.d-40    T #6.2d-8  T
+	Ca++              1.04d-7    T            
+	NO3-              1.02d-6   T
+	SO4--            15.9d-6  T
+	Cl-               86.d-6  T
+	Ti(OH)4(aq)      1.d-40 T
+	HPO4--          2.3d-6   T
+	Mn++            1.d-40  T
+	!Tracer          1.  T
+ / 
+
+/
+CONSTRAINT initial
+ !EQUILIBRATE_AT_EACH_CELL
+ CONCENTRATIONS
+	CO2(aq)  4.054D-4 G   CO2(g) 
+	O2(aq)          0.21  G  O2(g)
+	H+               7.35  P
+	Al+++            1.d-40  T
+	SiO2(aq)         1.d-40  T
+	Fe++             1.d-40    T
+	Na+               3.27521d-7  Z  # charge-balance cation; value is solver initial guess
+	K+                2.2d-8    T
+	Mg++             1.d-40    T #6.2d-8  T
+	Ca++              1.04d-7    T            
+	NO3-              1.02d-6   T
+	SO4--            15.9d-6  T
+	Cl-               86.d-6  T
+	Ti(OH)4(aq)      1.d-40 T
+	HPO4--          2.3d-6   T
+	Mn++            1.d-40  T
+	!Tracer          1.  T
+ / 
+ 
+ MINERALS 
+!------ primary minerals 
+	Labradorite  0.144 5.2d2  !0.92*0.0005 m^2/g
+	Diopside_78_FB  0.033 6.d2  !0.92*0.0005 m^2/g
+	Olivine  0.077 3.07d2 !0.92*0.0005 m^2/g
+	Glass_FB  0.356  32000 cm^2/g !3.2 m^2/g 0.353=0.578*(1-0.39)
+	
+!	!------Al
+	Proto-Imogolite   1.d-10  9.d6 cm^2/g
+!
+!!------Fe	
+    Ferrihydrite   1.d-10  2.d8 cm^2/g
+!
+!!------Mn
+	Birnessite-LEO  1.d-10  48.5d4 cm^2/g
+!	
+!!------Ca
+	Calcite	1.d-10 2.7d4 cm^2/g
+	Hydroxylapatite   1.d-10 6.5d1 cm^2/g
+	Montmor-Mg 1.d-10 4.5d6 cm^2/g
+
+ / 
+/
+#=========================== REGION =====================================
+#非结构化网格不能使用face_id和cell_id定义面
+ REGION all
+   INFINITE
+ /
+  
+ REGION surface
+   FILE mesh_ugi_top.ss
+ /
+  
+ REGION seepage
+   FILE mesh_ugi_east.ss
+ /
+
+
+#=========================== Flow condition =============================== 
+FLOW_CONDITION gas_vent
+  TYPE
+    GAS_PRESSURE DIRICHLET_SEEPAGE
+    GAS_SATURATION DIRICHLET
+    TEMPERATURE DIRICHLET
+  /
+  GAS_PRESSURE 101325.
+  GAS_SATURATION 1.
+  TEMPERATURE 25.
+/
+
+FLOW_CONDITION recharge
+  TYPE
+    LIQUID_FLUX NEUMANN
+    GAS_FLUX NEUMANN
+    ENERGY_FLUX NEUMANN
+  /
+  LIQUID_FLUX FILE rainfall_PERTH_spinup3224h.txt # 0.d0 m/y #
+  GAS_FLUX 0.d0 m/y
+  ENERGY_FLUX 0.d0 MW/m^2
+/
+
+FLOW_CONDITION initial
+  TYPE
+    GAS_PRESSURE DIRICHLET
+    LIQUID_SATURATION DIRICHLET
+    TEMPERATURE DIRICHLET
+  /
+  GAS_PRESSURE 101325.
+  LIQUID_SATURATION 0.1
+  TEMPERATURE 25.
+/
+
+#=========================== Transport condition ===============================
+TRANSPORT_CONDITION initial
+  TYPE DIRICHLET_ZERO_GRADIENT
+  CONSTRAINT_LIST
+    0.0D+0 initial
+  END
+/
+
+TRANSPORT_CONDITION top
+  TYPE DIRICHLET_ZERO_GRADIENT
+  CONSTRAINT_LIST
+    0.0D+0 top
+  END
+END
+#=========================== condition couplers ===============================
+#============== Initial condition ==============
+
+INITIAL_CONDITION
+  FLOW_CONDITION initial
+  TRANSPORT_CONDITION initial
+  REGION all
+/
+
+#skip
+BOUNDARY_CONDITION top_vent
+  FLOW_CONDITION gas_vent
+  TRANSPORT_CONDITION top
+  REGION surface
+/
+#noskip
+
+BOUNDARY_CONDITION east
+  FLOW_CONDITION gas_vent
+  TRANSPORT_CONDITION top
+  REGION seepage
+/
+
+BOUNDARY_CONDITION top_recharge
+  FLOW_CONDITION recharge
+  TRANSPORT_CONDITION top
+  REGION surface
+/
+
+#=========================== material properties ==============================
+
+  MATERIAL_PROPERTY Bolitic
+   ID 1
+   CHARACTERISTIC_CURVES sf1
+   POROSITY 0.39
+   PERMEABILITY 
+	 PERM_ISO   1.188d-11
+   /
+   LONGITUDINAL_DISPERSIVITY 0.0458 # m calculated by emperical equation
+   #update material property
+   PERMEABILITY_CRITICAL_POROSITY 0.09 ## 80%-90% of the porosity,porosity scales permeability as a function of porosity
+   PERMEABILITY_POWER 3.d0 # experimental
+   PERMEABILITY_MIN_SCALE_FACTOR 1.15d-10
+   ROCK_DENSITY 2606.56 # Rock density = Bulk density/(1-porosity)=1590/(1-0.39)=2606.56 kg/m^3
+   THERMAL_CONDUCTIVITY_DRY 1.0d0 #need update
+   THERMAL_CONDUCTIVITY_WET 2.0d0 #need update
+   HEAT_CAPACITY 830. #need update
+ /
+
+#=================== characterfistic curves （for saturated flow）==============
+ CHARACTERISTIC_CURVES sf1
+   SATURATION_FUNCTION VAN_GENUCHTEN
+     M  0.4505494 #0.466277 
+     ALPHA 0.000267#0.000250911 !25cm capillary fringe #calibrated
+     LIQUID_RESIDUAL_SATURATION 0.02#0.1
+   /
+   PERMEABILITY_FUNCTION MUALEM_VG_LIQ
+     M  0.4505494 #0.466277
+     LIQUID_RESIDUAL_SATURATION 0.02#0.1
+     SMOOTH
+   /
+   PERMEABILITY_FUNCTION MUALEM_VG_GAS
+     LIQUID_RESIDUAL_SATURATION 0.02#0.1
+     GAS_RESIDUAL_SATURATION 0.00d0 # need update
+     M  0.4505494 #0.466277 #need update
+   /
+ / 
+
+#========================== Strata couplers ====================================
+ STRATA
+   MATERIAL Bolitic
+   REGION all
+ /
+
+ 
+#========================== output option ======================================
+
+ OUTPUT
+   TIME_UNITS h
+   VELOCITY_AT_CENTER
+   !PERIODIC TIME 0.5  h
+   #PERIODIC TIMESTEP 1
+   !SNAPSHOT_FILE
+     # One output series serves both spatial figures and the domain-average rate figure.
+     TIMES h 24 48 120 806 816 826 836 843.5 846 856 866 876 886 896 906 916 926 936 946 956 966 976 986 996 1006 1016 1026 1036 1046 1056 1066 1076 1086 1096 1106 1116 1126 1136 1146 1156 1166 1176 1186 1196 1206 1216 1226 1229 1233 1236 1246 1256 1257 1266 1275.5 1276 1286 1296 1306 1316 1326 1336 1346 1356 1366 1376 1386 1396 1406 1416 1426 1436 1446 1456 1466 1476 1486 1496 1506 1516 1526 1536 1546 1555.5 1556 1566 1576 1586 1596 1606 1611 1616
+
+	 VARIABLES
+       LIQUID_PRESSURE
+       LIQUID_SATURATION
+	   LIQUID_DENSITY
+	   LIQUID_VISCOSITY
+       LIQUID_MOBILITY
+	   LIQUID_RELATIVE_PERMEABILITY
+       LIQUID_MOLE_FRACTIONS
+       GAS_PRESSURE
+       GAS_SATURATION
+       GAS_DENSITY
+	   GAS_VISCOSITY
+       GAS_MOBILITY
+	   GAS_RELATIVE_PERMEABILITY
+       GAS_MOLE_FRACTIONS
+       CAPILLARY_PRESSURE
+       #VAPOR_PRESSURE
+       #SATURATION_PRESSURE
+       THERMODYNAMIC_STATE
+       TEMPERATURE
+	   PERMEABILITY
+	   POROSITY
+
+	 /
+	 FORMAT TECPLOT BLOCK	 
+!   /
+   
+   
+   OBSERVATION_FILE
+	 PERIODIC TIMESTEP 1
+	 VARIABLES
+	   LIQUID_SATURATION
+	 /
+   /
+   
+   MASS_BALANCE_FILE
+     PERIODIC TIME 0.5 h
+     TOTAL_MASS_REGIONS
+	   all
+	   seepage
+	   surface
+	 /
+     DETAILED
+   /
+ /
+DEBUG
+  #PRINT_SOLUTION
+  #PRINT_RESIDUAL
+  #PRINT_JACOBIAN
+  #PRINT_JACOBIAN_DETAILED
+  #PRINT_JACOBIAN_NORM
+  #PRINT_COUPLERS
+  #PRINT_NUMERICAL_DERIVATIVES
+END 
+ END_SUBSURFACE
+ 
+
+ 

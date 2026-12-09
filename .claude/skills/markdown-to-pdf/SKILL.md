@@ -26,7 +26,7 @@ Convert a Markdown document into a shareable **PDF** or **Word `.docx`**. For A2
 
 | Tool | Role | Find it |
 |---|---|---|
-| **pandoc** (v3+) | Markdown ↔ PDF / DOCX | `command -v pandoc` (macOS dev: `/opt/homebrew/bin`; Perlmutter: `module load` or conda) |
+| **pandoc** (v3+) | Markdown ↔ PDF / DOCX | `command -v pandoc` (macOS dev: `/opt/homebrew/bin`; Perlmutter has no pandoc module: the A2MC Python environment `$A2MC_VENV` ships one in its pypandoc package, which `tools/render_report_pdfs.sh` finds) |
 | **LaTeX engine** (`pdflatex`/`xelatex`) | PDF backend pandoc calls | macOS: BasicTeX at `/Library/TeX/texbin` (`export PATH="/Library/TeX/texbin:$PATH"`); Perlmutter: `module load texlive` |
 | **python-docx** | round-trip-safe `.docx` edits | any Python with it installed (`pip install python-docx`) |
 
@@ -47,6 +47,20 @@ pandoc note.md --pdf-engine=xelatex -o note.pdf  # unicode / special fonts
 
 PDF requires a LaTeX engine. pandoc renders LaTeX math natively. Missing TeX package on a
 machine you control: `tlmgr install <package>` (BasicTeX) or via the cluster's texlive.
+
+**An A2MC case report: use `tools/render_report_pdfs.sh`.** Give it a case's `reports/` folder
+(every dated report in it) or report folders; each PDF lands beside its markdown with the same stem,
+and the exit is 1 if any document failed.
+
+```bash
+source use_cases/<Model>_<Case>/config/<case>_config.sh    # A2MC_VENV, for pandoc via pypandoc
+bash tools/render_report_pdfs.sh use_cases/<Model>_<Case>/reports
+```
+
+It finds pandoc on PATH or in `$A2MC_VENV`'s pypandoc, keeps pandoc's temporary files in the
+repository's `tmp/`, keeps each figure with its `**Figure N.**` caption, and sizes table columns
+by their text so wide tables and long paths stay inside the page. A clean exit does not show a
+clipped table: render a few pages to PNG and look. Commit the PDF again whenever the markdown changes.
 
 ## Step 3 — Markdown → DOCX
 

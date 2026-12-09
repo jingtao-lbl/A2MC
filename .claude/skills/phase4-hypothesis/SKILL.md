@@ -204,6 +204,14 @@ change one, change both.
 - **Say which one you chose and why, in the log.** The rationale is part of the design, because
   Phase 6 reads a refutation as a property of a `(parameter, direction, base)` triple and cannot do
   that if the base was implicit.
+- **And on which BINARY.** A base carries the binary it ran, and the round may have moved on since:
+  `python tools/round_binary.py --case-dir <case> --round <R> --cycle <C>` prints the round's current
+  binary for the cycle (an `adoptions` entry in `config/calibration_rounds.yaml` moves it) and any
+  verified change still undecided. When the base ran an older binary, the design adds a **bridge V0
+  arm**: the base's configuration on the current binary with its runtime switches, which becomes the
+  new V0 and measures what the binary change alone does. An undecided verified change is put to the
+  PI as a direct question before designing around it, since `tools/submit_run.py` refuses runs while
+  it stays undecided (account: `memory/dev_logs_adapterkit/20261020g_*`).
 
 Worked example: one round deliberately based several cycles on a configuration that was NOT its
 composite-best, because that one needed the smallest correction and therefore had the largest
@@ -226,6 +234,9 @@ For **each** hypothesis you carry forward, state:
 | **Expected outcome** | the direction and magnitude per target |
 | **Success criteria** | the **quantified bar** that would confirm it |
 | **What would refute it** | the observation that kills it — if nothing could, it is not a hypothesis |
+| **Population** | for a bar judged on a SET of cases (a share, a count, a rank across cases), the set's size, COUNTED by a command before the bar is written, beside the bar's minimum; below it the hypothesis is UNTESTABLE on that set, and the log says so before any test runs |
+
+Write the count and the command that produced it into the registered bars.
 
 Log the bar via `success_criteria=` on `log_hypothesis` (it emits `## Success Criteria`).
 `expected_outcomes` says what you think will happen; `success_criteria` says what settles it.
@@ -239,7 +250,7 @@ merged entry — Phase 6 evaluates them individually and the reasoning chain tra
 
 If it can't be answered with existing data, the hypothesis becomes a parameter-sweep experiment.
 **Hand off to the model's Phase-5 procedure** — `offline-testing-workflow` for ELM/ELM-FATES,
-**`ecosim-run-workflow`** for EcoSIM, **`pflotran-run-workflow`** for PFLOTRAN, **`ats-run-workflow`** for ATS (all non-CIME; none of them transfer to each other, let alone to FATES) — it owns variant **EXECUTION**: param-file
+**`ecosim-run-workflow`** for EcoSIM, **`pflotran-run-workflow`** for PFLOTRAN, **`ats-run-workflow`** for ATS, **`dvmdostem-run-workflow`** for DVM-DOS-TEM, **`ecosys-run-workflow`** for ecosys (all non-CIME; none of them transfer to each other, let alone to FATES) — it owns variant **EXECUTION**: param-file
 generation and verification, the V0 reproducibility gate, submission, and analysis. **The DESIGN —
 which parameters move, from which base, in which direction, against what bar — is yours** (Steps 0,
 2a and 2b). Phase 5 follows it and may adjust it for PRACTICAL reasons during execution, recording
@@ -333,7 +344,7 @@ memory/phase_results/{stem}/          the canonical SCRIPT for this figure, besi
   and obvious in the picture. Also fixes fonts/units/semantic colours, and the A2MC ensemble
   figure template for biomass-vs-target time series.
 - **Experiment execution (the new-simulation path)** → `phase5-testing`, which routes by model:
-  `offline-testing-workflow` (FATES), `ecosim-run-workflow` (EcoSIM), `pflotran-run-workflow` (PFLOTRAN) or `ats-run-workflow` (ATS).
+  `offline-testing-workflow` (FATES), `ecosim-run-workflow` (EcoSIM), `pflotran-run-workflow` (PFLOTRAN), `ats-run-workflow` (ATS), `dvmdostem-run-workflow` (DVM-DOS-TEM) or `ecosys-run-workflow` (ecosys).
 - **Literature / satellite grounding for a hypothesis** → `offline-testing-workflow` (Steps 1–4),
   `scientific-analysis`.
 - **Next:** `phase5-testing` (new simulations) or `phase3-diagnosis` (skip-test loop).

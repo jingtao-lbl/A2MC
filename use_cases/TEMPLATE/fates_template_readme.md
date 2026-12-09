@@ -90,6 +90,7 @@ Document discoveries and lessons learned during calibration.
 | `config.yaml` | Site configuration |
 | `validation/targets.yaml` | Calibration targets + obs↔sim time matching + cost config (snapshot or time series). See `docs/24_Generic_Obs_Comparison_Plan.md` |
 | `validation_targets.json` | Target values for calibration |
+| `CASE_STATE.json`, `TODO.md` | The case board (open items that outlive a round or that only a person can close) and the to-do list generated from it, written by `tools/case_state.py` when the case is created; change both only through that tool |
 
 ---
 

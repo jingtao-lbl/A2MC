@@ -235,6 +235,8 @@ def check_one(path):
     errors.extend(rc_errors)
     warnings.extend(rc_warnings)
     warnings.extend(_check_site_kb_populated(path, d))
+    warnings.extend(_check_graph_gaps_built(path, d))
+    warnings.extend(_check_person_threads(path, d))
     errors_, warnings_ = _check_phase_logged(path, d)
     warnings += _check_phase_skill_invoked(path, d)
     errors.extend(errors_)
@@ -507,6 +509,142 @@ def _check_round_close(path, d):
     return errors, warnings
 
 
+def _check_graph_gaps_built(path, d, root=None):
+    """WARN when a round's housekeeping is recorded while its model's accepted knowledge-graph
+    gaps, promoted before it, are still not in the graph (`round-housekeeping` step 5b).
+
+    WHAT WOULD MAKE THIS FAIL (named first, per `feedback_a_check_that_cannot_fail`):
+      * `housekeeping` is recorded for this round, AND
+      * `models/<model>/graph_gap_candidates.yaml` (the model the case's own config declares) holds
+        an entry with `review: accepted`, no `in_graph` stamp, and a `promoted_at` (else `found`)
+        on or before `housekeeping.done_at`.
+    Entries promoted after the housekeeping belong to a later round and wait for its close: the
+    graph is rebuilt once per round, not per cycle, so a round's remaining cycles reason from one
+    knowledge base (PI, 2026-11-20). The gap file accumulates across every case of the model, so
+    an entry another case promoted counts too. A model with no gap file, a case whose model cannot
+    be read, and an interpreter without PyYAML (the one non-stdlib import here) are not checked.
+
+    WARNING, never ERROR, like the housekeeping debt in `_check_round_close`: an unbuilt gap blocks
+    nothing mechanically, and blocking every commit on an old round teaches --no-verify.
+    """
+    hk = d.get("housekeeping")
+    if not hk:
+        return []
+    root = Path(root) if root else ROOT
+    done = str(hk.get("done_at") or "")[:10]
+    try:
+        # by file, like workflow_state_offline above, so this stays runnable under python 3.6
+        spec = importlib.util.spec_from_file_location(
+            "_mks_direct", str(Path(__file__).resolve().parent / "model_knowledge_store.py"))
+        mks = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mks)
+        model = mks.declared_case_model(Path(path).resolve().parent.parent)
+    except Exception:
+        return []
+    gaps = root / "models" / model / "graph_gap_candidates.yaml"
+    if not gaps.is_file():
+        return []
+    try:
+        import yaml
+        doc = yaml.safe_load(gaps.read_text()) or {}
+    except Exception:
+        return []
+    waiting = [str(c.get("id", "?")) for c in (doc.get("candidates") or [])
+               if isinstance(c, dict) and c.get("review") == "accepted" and not c.get("in_graph")
+               and str(c.get("promoted_at") or c.get("found") or "")[:10] <= done]
+    if not waiting:
+        return []
+    rel = "models/%s/graph_gap_candidates.yaml" % model
+    shown = ", ".join(waiting[:6]) + (" ..." if len(waiting) > 6 else "")
+    if hk.get("graph_gaps_built") is True:
+        return [f"{_case_of(path)} round {d.get('calibration_round')}: housekeeping records the graph gaps "
+                f"as built, but {len(waiting)} accepted entr{'y' if len(waiting) == 1 else 'ies'} of {rel} "
+                f"promoted by {done} carry no `in_graph` stamp ({shown}). If they are built, stamp them: "
+                f"python tools/graph_gaps.py verify {rel} --mark; if not, build them (step 5b)."]
+    return [f"{_case_of(path)} round {d.get('calibration_round')}: housekeeping recorded on {done} while "
+            f"{len(waiting)} accepted knowledge-graph gap(s) of {rel}, promoted by then, are not in the "
+            f"graph ({shown}). `round-housekeeping` step 5b builds them once per round, before the next "
+            f"Phase 0; python tools/graph_gaps.py verify {rel} lists them."]
+
+
+def _load_case_state():
+    """`tools/case_state.py`, loaded by file path like `workflow_state_offline.py` above (3.6-safe)."""
+    spec = importlib.util.spec_from_file_location(
+        "_cs_direct", str(Path(__file__).resolve().parent / "case_state.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def _check_person_threads(path, d):
+    """WARN when a case that has a case board still carries an open thread addressed to a person.
+
+    WHAT WOULD MAKE THIS FAIL: the case folder holds `CASE_STATE.json`, and an open thread's
+    `next_action` is addressed to a person (`case_state.addressed_to_a_person`: "PI:", "For the PI",
+    "Ask:", or a person on the board). Such an item belongs on the board, where only that person's
+    recorded words can close it; in the round state it reads as the agent's next action. A case
+    with no board is not checked: there the round state is still the only home such an item has.
+    """
+    board = Path(path).resolve().parent.parent / "CASE_STATE.json"
+    if not board.is_file():
+        return []
+    try:
+        cs = _load_case_state()
+        people = cs.people_ids(json.loads(board.read_text()))
+    except Exception:
+        return []
+    hits = [t.get("id", "?") for t in d.get("open_threads") or []
+            if cs.addressed_to_a_person(t.get("next_action", ""), people)]
+    if not hits:
+        return []
+    return [f"{_case_of(path)} round {d.get('calibration_round')}: {len(hits)} open thread(s) addressed to a "
+            f"person ({', '.join(hits[:6])}{' ...' if len(hits) > 6 else ''}) while the case has a board. Put each on "
+            f"the board (python3 tools/case_state.py add --case {_case_of(path)} --owner PI --subject ..., or "
+            f"`decide open` for a decision) and close the thread with a note naming its board id."]
+
+
+def check_boards(staged=None):
+    """(errors, warnings) for every case board, `use_cases/*/CASE_STATE.json`.
+
+    The commit-time check of a case board (case-board plan, step 7), run here because pre-commit
+    check 9 already runs this checker whenever a commit stages anything under `use_cases/<case>/`.
+    A board that fails `case_state.py check` is an ERROR when that case's `CASE_STATE.json` or
+    `TODO.md` is staged (a hand-edited view, an invented status, an unresolved pointer would be
+    committed), and a WARNING otherwise, so one case's board never blocks another case's commit.
+    `staged` is the list of staged paths; None reads it from git.
+    """
+    if staged is None:
+        try:
+            out = subprocess.run(["git", "-C", str(ROOT), "diff", "--cached", "--name-only"],
+                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                 universal_newlines=True, timeout=30).stdout
+            staged = out.split()
+        except Exception:
+            staged = []
+    errors, warnings = [], []
+    boards = sorted(glob.glob(str(ROOT / "use_cases" / "*" / "CASE_STATE.json")))
+    if not boards:
+        return errors, warnings
+    try:
+        cs = _load_case_state()
+    except Exception as e:
+        return errors, [f"the case-board check could not load tools/case_state.py ({type(e).__name__}: {e})"]
+    for b in boards:
+        cdir = Path(b).parent
+        try:
+            problems = cs.check(json.loads(Path(b).read_text()), cdir, ROOT)
+        except Exception as e:
+            problems = [f"does not load ({type(e).__name__}: {e})"]
+        if not problems:
+            continue
+        mine = any(s in (f"use_cases/{cdir.name}/CASE_STATE.json", f"use_cases/{cdir.name}/TODO.md") for s in staged)
+        msg = (f"{cdir.name}: case board fails its check ({len(problems)}): {problems[0]}"
+               + (f" (+{len(problems) - 1} more; python3 tools/case_state.py check --case {cdir.name})"
+                  if len(problems) > 1 else ""))
+        (errors if mine else warnings).append(msg)
+    return errors, warnings
+
+
 def _check_site_kb_populated(path, d):
     """WARN when a case that has CLOSED a round has an empty site knowledge base.
 
@@ -669,12 +807,31 @@ def _check_phase_skill_invoked(path, d):
     try:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         from check_skill_claims import invoked_skills          # bind to the source, do not re-read
-        invoked, ntr = invoked_skills()
     except Exception:
-        return []                                              # no transcript access: stay silent
+        # Not in this copy, or not importable by this interpreter: check_skill_claims needs
+        # Python 3.7+, and this checker also runs under the system python3 (3.6 on Perlmutter)
+        # for the SessionStart hook, where the import is a SyntaxError. Stay silent.
+        return []
+    # No transcript is reported by `ntr == 0`, not by an exception, so an exception here is a
+    # defect and is said out loud. A broad `except: return []` hid a two-value unpack of a
+    # four-value return for two months (memory/dev_logs_adapterkit/20261103e_*).
+    try:
+        invoked, pos, boundary, ntr = invoked_skills()
+    except Exception as e:
+        return [f"the phase-skill check could not run ({type(e).__name__}: {e}); "
+                f"fix tools/check_workflow_state_offline.py::_check_phase_skill_invoked"]
     if ntr == 0:
         return []
     if skill in invoked:
+        # A COMPACTION IS A SCOPE BOUNDARY (PI, 2026-09-06), as check_skill_claims.py enforces at the
+        # commit: it discards a skill's text while its invocation stays in the transcript. Reading
+        # the session-wide set alone and dropping the boundary invoked_skills() returns kept this
+        # silent after a compaction while the commit check would then refuse the claim.
+        if boundary >= 0 and pos.get(skill, -1) < boundary:
+            return [f"current phase is '{cp}' and `{skill}` was last invoked BEFORE this session's "
+                    f"newest compaction, which discarded its text. Reload it before continuing the "
+                    f"phase: the commit check (tools/check_skill_claims.py) refuses a log that claims "
+                    f"a skill from before the boundary."]
         return []
     return [f"current phase is '{cp}' but `{skill}` has NOT been invoked this session. "
             f"That skill carries requirements the phase cannot be done correctly without "
@@ -741,7 +898,9 @@ def main():
             str(ROOT / "use_cases" / "*" / "memory" / "workflow_state_offline_r*.json"))
             if _re.search(r"workflow_state_offline_r\d+\.json$", p))
 
-    if not paths:
+    # The case boards are checked on a full run only (pre-commit check 9 runs this with no --file).
+    board_errs, board_warns = ([], []) if args.file else check_boards()
+    if not paths and not (board_errs or board_warns):
         print("· no workflow_state_offline_r*.json found (no active offline round)")
         return 0
 
@@ -766,6 +925,16 @@ def main():
             print(f"    ERROR   {e}")
         for w in warns:
             print(f"    warn    {w}")
+    if board_errs or board_warns:
+        total_err += len(board_errs)
+        if args.quiet:
+            print(f"  {'✘' if board_errs else '·'} case boards: {len(board_errs)} error(s), {len(board_warns)} warning(s)")
+        else:
+            print(f"{'✘' if board_errs else '✔'} case boards (use_cases/*/CASE_STATE.json)")
+            for e in board_errs:
+                print(f"    ERROR   {e}")
+            for w in board_warns:
+                print(f"    warn    {w}")
 
     if total_err:
         print(f"\n✘ {total_err} invariant error(s) — the offline state would misdrive the loop; fix before driving.")

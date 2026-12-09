@@ -1,0 +1,325 @@
+{
+  "_comment": "DVM-DOS-TEM model-level discoveries: true of the model wherever it runs",
+  "_schema_version": "1.0",
+  "_last_updated": "2026-12-02",
+  "_source": "adapter-kit seed (ai-draft) from facts read in DVM-DOS-TEM source at a0d37bcb while onboarding the model (dev logs 20261118zg, 20261118zh, 20261119d, 20261119f; the codebase wiki dvmdostem-codebase-wiki-a0d37bcb). Model-level only: each holds for any community type and site. Two entries were also seen in a run and say so; the others are readings of the code. NOT curated by the PI or the model's developers.",
+  "_affects_convention": "`affects` names output variables of config/output_spec.csv, or a plain phrase where the fact concerns no single output.",
+  "discoveries": [
+    {
+      "id": "dvmdostem_parameter_block_read_by_position",
+      "name": "A parameter block is read by position, not by label",
+      "description": "Each `parameters/cmt_*.txt` file holds one block per community type. The reader finds the block by its `CMTnn` text, drops comment-only lines and assigns the k-th data line to the k-th variable its reader routine names. The label in a line's comment is never compared with anything; the only check is the count of data lines.",
+      "mechanism": "Parameter_File_Read",
+      "affects": [
+        "every parameter"
+      ],
+      "discovered_by": "adapter-kit onboarding, DVM-DOS-TEM a0d37bcb",
+      "confidence": 0.9,
+      "source": "src/TEMUtilityFunctions.cpp:1169-1196; src/CohortLookup.cpp:29-36, 308-340. Seen in a run: a file rewritten with the same values by the adapter's writer gave bitwise identical output (dev log 20261118zh)",
+      "actionable": true,
+      "action": "Write a parameter by editing the value tokens of its own line in place; never add, drop or reorder a data line. Check a written file line by line against its base before running."
+    },
+    {
+      "id": "dvmdostem_run_status_is_the_verdict",
+      "name": "A pixel's outcome is in run_status.nc, not in the exit code",
+      "description": "`output/run_status.nc` holds one value per pixel: 100 success, 0 masked, -5 timeout, -100 fail. The program returns 0 even when pixels fail.",
+      "mechanism": "Run_Control",
+      "affects": [
+        "run_status"
+      ],
+      "discovered_by": "adapter-kit onboarding, DVM-DOS-TEM a0d37bcb",
+      "confidence": 0.9,
+      "source": "src/TEM.cpp:1018-1021, 491-502, 549-555. Seen in a run: the orientation run's single pixel read 100 (dev log 20261118zg)",
+      "actionable": true,
+      "action": "Judge a case by run_status.nc equal to 100 for every enabled pixel; never by the scheduler's state or the exit code."
+    },
+    {
+      "id": "dvmdostem_output_written_only_when_switched_on",
+      "name": "An output variable is written only when the case's output table switches it on",
+      "description": "A run writes one NetCDF file per variable, `<NAME>_<yearly|monthly|daily>_<stage>.nc`. The case's copy of `config/output_spec.csv` decides which variables, at which time step and by which axes (plant type, compartment, layer). When more than one time step is requested for a variable the finest wins, so a leftover Monthly entry turns a yearly target's file into a monthly one.",
+      "mechanism": "Output_System",
+      "affects": [
+        "every output variable"
+      ],
+      "discovered_by": "adapter-kit onboarding, DVM-DOS-TEM a0d37bcb",
+      "confidence": 0.85,
+      "source": "src/ModelData.cpp:295-762, 391-397; src/Runner.cpp:1088-6845",
+      "actionable": true,
+      "action": "Before an ensemble, check the case's output table against the targets: each scored variable switched on at the target's time step and axes (scripts/validate_dvmdostem_ensemble.py does)."
+    },
+    {
+      "id": "dvmdostem_cpart_tied_to_initvegc",
+      "name": "The allocation fractions cannot be varied without the initial vegetation carbon",
+      "description": "For each plant type, `cpart` for leaf, stem and root must sum to one (or all be zero), and each must agree with the matching `initvegc` share to within 0.1 percent of the plant type's total initial carbon. Either failure stops the run at start-up with 'Problem with initial parameter files!'.",
+      "mechanism": "Carbon_Allocation",
+      "affects": [
+        "VEGC",
+        "NPP"
+      ],
+      "discovered_by": "adapter-kit onboarding, DVM-DOS-TEM a0d37bcb",
+      "confidence": 0.85,
+      "source": "src/CohortLookup.cpp:374-379, 383-391, 406-409",
+      "actionable": true,
+      "action": "Do not sample a `cpart` value on its own. Either leave the three fixed, or change them together with the three `initvegc` values so both checks still hold."
+    },
+    {
+      "id": "dvmdostem_unused_parameter_lines",
+      "name": "34 of the 196 parameter lines of a community type have no effect",
+      "description": "The model reads them and never uses the value: 25 in `cmt_envground.txt`, 6 in `cmt_dimvegetation.txt`, one each in `cmt_bgcvegetation.txt`, `cmt_dimground.txt` and `cmt_envcanopy.txt`. They must still be present and numeric because of the line count check.",
+      "mechanism": "Parameter_File_Read",
+      "affects": [
+        "nothing"
+      ],
+      "discovered_by": "adapter-kit onboarding, DVM-DOS-TEM a0d37bcb",
+      "confidence": 0.8,
+      "source": "the per-line table in docs/dvmdostem-knowledge-base/dvmdostem-codebase-wiki-a0d37bcb/02_parameters/index.md, each line with its own source citation",
+      "actionable": true,
+      "action": "Leave these lines out of a parameter list: a sensitivity screen would report zero for each and spend runs on it."
+    },
+    {
+      "id": "dvmdostem_nitrogen_parameters_need_nfeed",
+      "name": "Nitrogen parameters act only when the nitrogen feedback is on",
+      "description": "With the stage setting `nfeed` off, actual GPP and NPP are set equal to their not-nitrogen-limited values and the uptake, resorption and limitation code does not run. The developers calibrate `cmax` against not-nitrogen-limited GPP with it off, then turn it on for `nmax`, `krb`, `cfall` and `nfall`.",
+      "mechanism": "Tissue_CN_And_Nitrogen_Limitation",
+      "affects": [
+        "GPP",
+        "NPP",
+        "NUPTAKEST",
+        "NUPTAKELAB",
+        "VEGN"
+      ],
+      "discovered_by": "adapter-kit onboarding, DVM-DOS-TEM a0d37bcb",
+      "confidence": 0.85,
+      "source": "src/Vegetation_Bgc.cpp:734-738; config/config.js:75-84; pyddt/src/pyddt/drivers/madstem.py:198-205",
+      "actionable": true,
+      "action": "Read `nfeed` for the scored stage from the case's config before judging a nitrogen parameter's sensitivity; a zero sensitivity with it off says nothing about the parameter."
+    },
+    {
+      "source": "promoted_from:DVM-DOS-TEM_Kougarok",
+      "confidence": 0.7,
+      "verified": true,
+      "verified_by": "20261128d_phase5_testing_r01_c00_r1_c00_testing_six_arms_from_case_1703_on_the_moss_respirati",
+      "date_added": "2026-11-28T09:17:58.628794",
+      "description": "Scaling the deciduous shrub's twelve monthly prescribed leaf-area values (static_lai of plant type 1) by 0.35 brings its leaf into band at nearly unchanged GPP and sends the carbon to stem and root; the round's parameter list did not sample this lever.",
+      "mechanism": "the yearly maximum leaf area times ffoliage sets maxleafc and the leaf's monthly demand (src/Vegetation.cpp:496-511, :368; src/Vegetation_Bgc.cpp:228-234); GPP has no leaf-carbon term (src/Vegetation_Bgc.cpp:860-868)",
+      "affects": [
+        "deciduous_shrub_leaf",
+        "fineroot_community",
+        "deciduous_shrub_stem",
+        "VEGC"
+      ],
+      "implications": [],
+      "parameters_involved": [
+        "static_lai_1"
+      ],
+      "do_not_repeat": [],
+      "references": [
+        "use_cases/DVM-DOS-TEM_Kougarok/memory/phase_results/20261128d_phase5_testing_r01_c00_r1_c00_testing_six_arms_from_case_1703_on_the_moss_respirati/variants_y.csv",
+        "use_cases/DVM-DOS-TEM_Kougarok/memory/logs/20261128f_phase6_refinement_r01_c00_r1_c00_refinement_the_leaf_demand_moves_leaf_and_root_apart.md"
+      ],
+      "promoted_from_site": "DVM-DOS-TEM_Kougarok",
+      "promoted_to_model": "dvmdostem",
+      "generalization_rationale": "The mechanism is the model's allocation code at a0d37bcb, not this site's values: a plant type's prescribed static_lai sets its leaf demand through maxleafc (src/Vegetation.cpp:496-511) and GPP carries no leaf-carbon term (src/Vegetation_Bgc.cpp:860-868), so in any DVM-DOS-TEM case lowering static_lai lowers leaf carbon at nearly unchanged GPP and passes the carbon to stem and root. The 0.35 scale and the targets it met are this site's.",
+      "id": "leaf_ceiling_sends_the_shrubs_carbon_to_stem_and_root"
+    },
+    {
+      "source": "promoted_from:DVM-DOS-TEM_Kougarok",
+      "confidence": 0.7,
+      "verified": true,
+      "verified_by": "20261128s_phase5_testing_r01_c03_r1_c03_testing_nine_arms_of_the_stem_respiration_ladder_from",
+      "date_added": "2026-11-28T09:17:58.640470",
+      "description": "Raising the stem's respiration intercept lowers the deciduous shrub's root too, -0.0566 per unit from cycle 2's V2, because the whole plant's respiration is taken from GPP before stem and root share what is left; where the leaf takes that whole remainder (Morris cases 1425, 2218) the same step leaves fine root unchanged.",
+      "mechanism": "C_avail = gpp_all - rm_wholePFT (src/Vegetation_Bgc.cpp:382-395), the leaf served first (:431), stem and root split the rest by cpart (:441, :456)",
+      "affects": [
+        "fineroot_community",
+        "deciduous_shrub_stem"
+      ],
+      "implications": [],
+      "parameters_involved": [
+        "krb(1)_1"
+      ],
+      "do_not_repeat": [],
+      "references": [
+        "use_cases/DVM-DOS-TEM_Kougarok/memory/phase_results/20261128u_phase6_refinement_r01_c03_r1_c03_refinement_three_arms_hold_all_seven_targets/rulings_r01_c03.txt",
+        "use_cases/DVM-DOS-TEM_Kougarok/memory/phase_results/20261128u_phase6_refinement_r01_c03_r1_c03_refinement_three_arms_hold_all_seven_targets/R1_c03_type1_root_by_branch.txt",
+        "use_cases/DVM-DOS-TEM_Kougarok/memory/logs/20261128u_phase6_refinement_r01_c03_r1_c03_refinement_three_arms_hold_all_seven_targets.md"
+      ],
+      "promoted_from_site": "DVM-DOS-TEM_Kougarok",
+      "promoted_to_model": "dvmdostem",
+      "generalization_rationale": "The coupling is the model's allocation order at a0d37bcb: the whole plant's maintenance respiration is taken from GPP first (src/Vegetation_Bgc.cpp:382-395), the leaf is served next (:431) and stem and root split the remainder (:441, :456), so in any DVM-DOS-TEM case one compartment's respiration lever moves the others' growth, except in months where the leaf takes the whole remainder. The -0.0566 slope is this site's.",
+      "id": "stem_respiration_lowers_the_root_through_the_shared_remainder"
+    },
+    {
+      "source": "promoted_from:DVM-DOS-TEM_Kougarok",
+      "confidence": 0.7,
+      "verified": true,
+      "verified_by": "20261202p_phase5_testing_r02_c09_r2_c09_testing_seven_arms_from_c6b_on_the_curve_and_each_val",
+      "date_added": "2026-12-02T05:23:43.597277",
+      "description": "The evergreen stem's litterfall cfall(1)_3 and stem respiration intercept krb(1)_3 trade along the curve 0.4844 (exp(D_cfall) - 1) + 0.2078 (exp(D_krb) - 1) = 0, the two numbers being the losses' shares of the stem's loss rate in cycle 7's single steps: arms on the straight ridge two and four steps from C6b moved the stem -0.0266 and -0.1036 in ln, which the shares predict to within 0.0011, and arms on the curve held it within 0.0009.",
+      "mechanism": "litterfall cfall*C (src/Vegetation_Bgc.cpp:481-487) and maintenance respiration exp(kra*C + krb)*C (:879-895, :957) are both exponential in the values stepped",
+      "affects": [
+        "evergreen_shrub_stem"
+      ],
+      "implications": [],
+      "parameters_involved": [
+        "cfall(1)_3",
+        "krb(1)_3"
+      ],
+      "do_not_repeat": [],
+      "references": [
+        "use_cases/DVM-DOS-TEM_Kougarok/memory/phase_results/20261202l_phase5_testing_r02_c08_r2_c08_testing_eleven_arms_from_c6b_along_the_ridges_and_one/score_output.txt",
+        "use_cases/DVM-DOS-TEM_Kougarok/memory/phase_results/20261202m_phase6_refinement_r02_c08_r2_c08_refinement_the_ridges_bend_and_the_pinned_spans_are_s/ridge_second_order.txt",
+        "use_cases/DVM-DOS-TEM_Kougarok/memory/phase_results/20261202p_phase5_testing_r02_c09_r2_c09_testing_seven_arms_from_c6b_on_the_curve_and_each_val/score_output.txt",
+        "use_cases/DVM-DOS-TEM_Kougarok/memory/logs/20261202r_phase6_refinement_r02_c09_r2_c09_refinement_the_curve_and_the_cap_hold_and_the_moss_in.md"
+      ],
+      "promoted_from_site": "DVM-DOS-TEM_Kougarok",
+      "promoted_to_model": "dvmdostem",
+      "generalization_rationale": "The mechanism is the model's code at a0d37bcb: a compartment's litterfall is cfall times its carbon (src/Vegetation_Bgc.cpp:481-487) and its maintenance respiration exp(kra*C + krb) times its carbon (:879-895, :957), both exponential in the values stepped, so the two trade along a curve of constant loss rate at any site; the loss shares are this site's.",
+      "id": "evergreen_stem_losses_trade_along_a_curve_of_constant_loss_rate"
+    },
+    {
+      "source": "promoted_from:DVM-DOS-TEM_Kougarok",
+      "confidence": 0.7,
+      "verified": true,
+      "verified_by": "20261202p_phase5_testing_r02_c09_r2_c09_testing_seven_arms_from_c6b_on_the_curve_and_each_val",
+      "date_added": "2026-12-02T05:23:43.599227",
+      "description": "The feather moss responds to its leaf respiration intercept krb(0)_7 one-sidedly: at C6b the cap of 0.10 of the pool per month binds its leaf respiration from June to September and removes 0.1574 of it, so a cut of 0.612 moved the moss +0.1780 in ln and a raise of 0.612 moved it -0.0804, 2.214 to 1. Both arms also lowered the evergreen stem, by a route not traced.",
+      "mechanism": "maintenance respiration capped at 0.10 of the compartment's carbon per month (src/Vegetation_Bgc.cpp:890-892), binding June to September at C6b",
+      "affects": [
+        "moss_green",
+        "evergreen_shrub_stem"
+      ],
+      "implications": [],
+      "parameters_involved": [
+        "krb(0)_7"
+      ],
+      "do_not_repeat": [],
+      "references": [
+        "use_cases/DVM-DOS-TEM_Kougarok/memory/phase_results/20261202n_phase3_diagnosis_r02_c09_iter01_r2_c09_diagnosis_at_c6b_whether_the_moss_leaf_respiration_re/R2_c09_moss_leaf_respiration_cap.txt",
+        "use_cases/DVM-DOS-TEM_Kougarok/memory/phase_results/20261202p_phase5_testing_r02_c09_r2_c09_testing_seven_arms_from_c6b_on_the_curve_and_each_val/score_output.txt",
+        "use_cases/DVM-DOS-TEM_Kougarok/memory/phase_results/20261202p_phase5_testing_r02_c09_r2_c09_testing_seven_arms_from_c6b_on_the_curve_and_each_val/arms_moves_ln.csv",
+        "use_cases/DVM-DOS-TEM_Kougarok/memory/logs/20261202r_phase6_refinement_r02_c09_r2_c09_refinement_the_curve_and_the_cap_hold_and_the_moss_in.md"
+      ],
+      "promoted_from_site": "DVM-DOS-TEM_Kougarok",
+      "promoted_to_model": "dvmdostem",
+      "generalization_rationale": "The mechanism is the model's code at a0d37bcb: maintenance respiration is capped at 0.10 of a compartment's carbon per month (src/Vegetation_Bgc.cpp:890-892), so wherever the cap binds a raised krb is mostly removed and a lowered one acts in full; whether it binds is this site's.",
+      "id": "moss_responds_one_sidedly_to_its_leaf_respiration_through_the_cap"
+    },
+    {
+      "source": "promoted_from:DVM-DOS-TEM_Kougarok",
+      "confidence": 0.7,
+      "verified": true,
+      "verified_by": "20261201zg_phase5_testing_r02_c04_r2_c04_testing_eight_arms_from_all_on_betulas_leaf_ceiling_a",
+      "date_added": "2026-12-02T05:23:43.587746",
+      "description": "Betula's specific leaf area sla_1 sets its leaf-carbon ceiling, the year's maximum leaf area over sla_1; at the round's bases its leaf follows the ceiling, so raising sla_1 lowers its leaf and releases carbon to stem and root (alone from ALL, the fine root rose to 1.2076 of its observation), and one step lower at C6b lowered the fine root -0.1415 in ln.",
+      "mechanism": "maxleafc = the year's maximum leaf area / sla (src/Vegetation.cpp:368); the leaf's demand maxleafc x fleaf - C_leaf (src/Vegetation_Bgc.cpp:230-234); stem and root share the remainder (:441, :455-456)",
+      "affects": [
+        "deciduous_shrub_leaf",
+        "deciduous_shrub_stem",
+        "fineroot_community"
+      ],
+      "implications": [],
+      "parameters_involved": [
+        "sla_1"
+      ],
+      "do_not_repeat": [],
+      "references": [
+        "use_cases/DVM-DOS-TEM_Kougarok/memory/phase_results/20261201zg_phase5_testing_r02_c04_r2_c04_testing_eight_arms_from_all_on_betulas_leaf_ceiling_a/score_output.txt",
+        "use_cases/DVM-DOS-TEM_Kougarok/memory/phase_results/20261201zi_phase6_refinement_r02_c04_r2_c04_refinement_betulas_leaf_ceiling_lowers_its_leaf_and_c/sla1_ceiling_dependence.txt",
+        "use_cases/DVM-DOS-TEM_Kougarok/memory/phase_results/20261202h_phase5_testing_r02_c07_r2_c07_testing_twelve_arms_from_c6b_one_step_in_each_tuned_l/measured_vs_projected.txt",
+        "use_cases/DVM-DOS-TEM_Kougarok/memory/logs/20261201zi_phase6_refinement_r02_c04_r2_c04_refinement_betulas_leaf_ceiling_lowers_its_leaf_and_c.md"
+      ],
+      "promoted_from_site": "DVM-DOS-TEM_Kougarok",
+      "promoted_to_model": "dvmdostem",
+      "generalization_rationale": "The mechanism is the model's code at a0d37bcb: the leaf-carbon ceiling is the year's maximum leaf area over sla (src/Vegetation.cpp:368), the leaf's demand is that ceiling times fleaf less its carbon (src/Vegetation_Bgc.cpp:230-234) and stem and root share the remainder (:441, :455-456), so where the leaf follows its ceiling a higher sla sends carbon to stem and root at any site.",
+      "id": "betula_sla_sets_its_leaf_ceiling_and_moves_stem_and_root"
+    },
+    {
+      "source": "promoted_from:DVM-DOS-TEM_Kougarok",
+      "confidence": 0.7,
+      "verified": true,
+      "verified_by": "20261202v_Diagnostic_Runs_Writing_The_Equilibrium_And_Spin_Up_Stages",
+      "date_added": "2026-12-02T08:56:08.853462",
+      "description": "A plant type's stem and root gain nothing in a month whose GPP covers the whole plant's maintenance respiration while the leaf's demand exceeds what is left, and take their own share of GPP less their own respiration in a month below it; so a stem can live on the months below the threshold alone, and a change that raises GPP in such a month can lower it. Measured: the evergreen shrub's stem gained 0.0000 in every such month in five runs, at the equilibrium, in the spin-up and in the transient.",
+      "mechanism": "the monthly allocation branch (src/Vegetation_Bgc.cpp:395-414 the branch test and the own-share branch; :431 the leaf first; :441-456 stem and root share the remainder, a0d37bcb); evidence in log use_cases/DVM-DOS-TEM_Kougarok/memory/logs/20261202v_Diagnostic_Runs_Writing_The_Equilibrium_And_Spin_Up_Stages.md",
+      "affects": [
+        "evergreen_shrub_stem",
+        "VEGC",
+        "NPP"
+      ],
+      "implications": [],
+      "parameters_involved": [
+        "cpartl",
+        "cpartw",
+        "cpartr"
+      ],
+      "do_not_repeat": [],
+      "references": [
+        "use_cases/DVM-DOS-TEM_Kougarok/memory/logs/20261202v_Diagnostic_Runs_Writing_The_Equilibrium_And_Spin_Up_Stages.md",
+        "use_cases/DVM-DOS-TEM_Kougarok/memory/phase_results/20261202v_Diagnostic_Runs_Writing_The_Equilibrium_And_Spin_Up_Stages/R2_diag_tmin_eq_stem_branch.txt",
+        "use_cases/DVM-DOS-TEM_Kougarok/memory/phase_results/20261202v_Diagnostic_Runs_Writing_The_Equilibrium_And_Spin_Up_Stages/R2_diag_sp_stem_branch_early.txt",
+        "use_cases/DVM-DOS-TEM_Kougarok/memory/phase_results/20261202y_The_Soil_Thaw_Behind_The_Shoulder_Month_GPP_On_Existing_Output/R2_tmin_tr_stem_branch.txt"
+      ],
+      "promoted_from_site": "DVM-DOS-TEM_Kougarok",
+      "promoted_to_model": "dvmdostem",
+      "generalization_rationale": "A property of the model's code at a0d37bcb, not of this site: the monthly allocation branch is chosen by GPP against the whole plant's maintenance respiration (src/Vegetation_Bgc.cpp:395-414) and above it stem and root share only what the leaf leaves (:431, :441-456). Evidence in log use_cases/DVM-DOS-TEM_Kougarok/memory/logs/20261202v_Diagnostic_Runs_Writing_The_Equilibrium_And_Spin_Up_Stages.md: the evergreen shrub's stem gained nothing in any such month in five runs and every stage.",
+      "id": "stem_and_root_get_nothing_in_months_whose_gpp_covers_the_plants_respiration"
+    },
+    {
+      "source": "promoted_from:DVM-DOS-TEM_Kougarok",
+      "confidence": 0.7,
+      "verified": true,
+      "verified_by": "20261202x_Diagnostic_Runs_For_The_Moss_Half_Steps_The_Curves_Other_Branch_And_Two_Litterfall_Routes",
+      "date_added": "2026-12-02T08:56:08.865989",
+      "description": "A plant type's GPP in a shoulder month is set by the day the top rtdp4gdd of soil thaws (spring) or freezes (autumn): the evergreen shrub's May GPP was zero in every year whose growing season started on day 155 or later and above zero in every earlier one, in every run of both stages read; where two runs' season starts differed, the earlier start had the larger May GPP in all 30 years (moss step) and 8 years (Betula root litterfall), and the later end the larger October GPP in all 4. The monthly root-zone temperature did not order it (22 of 43 years).",
+      "mechanism": "the daily thaw flag, the thickness-weighted mean soil temperature over the top rtdp4gdd at or above 0.10 degrees (src/Soil_Env.cpp:369-408), multiplies GPP as its monthly mean (src/Vegetation_Bgc.cpp:860-866); the season starts and ends on the fifth consecutive thawed or frozen day (src/EnvData.cpp:623-631, 641-648); evidence in log use_cases/DVM-DOS-TEM_Kougarok/memory/logs/20261202y_The_Soil_Thaw_Behind_The_Shoulder_Month_GPP_On_Existing_Output.md",
+      "affects": [
+        "evergreen_shrub_stem",
+        "GPP",
+        "GROWSTART"
+      ],
+      "implications": [],
+      "parameters_involved": [
+        "rtdp4gdd"
+      ],
+      "do_not_repeat": [],
+      "references": [
+        "use_cases/DVM-DOS-TEM_Kougarok/memory/logs/20261202y_The_Soil_Thaw_Behind_The_Shoulder_Month_GPP_On_Existing_Output.md",
+        "use_cases/DVM-DOS-TEM_Kougarok/memory/phase_results/20261202y_The_Soil_Thaw_Behind_The_Shoulder_Month_GPP_On_Existing_Output/R2_rootzone_moss_sp_may.txt",
+        "use_cases/DVM-DOS-TEM_Kougarok/memory/phase_results/20261202y_The_Soil_Thaw_Behind_The_Shoulder_Month_GPP_On_Existing_Output/R2_rootzone_F12_tr_may.txt",
+        "use_cases/DVM-DOS-TEM_Kougarok/memory/phase_results/20261202y_The_Soil_Thaw_Behind_The_Shoulder_Month_GPP_On_Existing_Output/R2_rootzone_F12_tr_oct.txt"
+      ],
+      "promoted_from_site": "DVM-DOS-TEM_Kougarok",
+      "promoted_to_model": "dvmdostem",
+      "generalization_rationale": "A property of the model's code at a0d37bcb: the daily root-zone thaw flag (src/Soil_Env.cpp:369-408) multiplies GPP as its monthly mean (src/Vegetation_Bgc.cpp:860-866) and sets the season's start and end (src/EnvData.cpp:623-631, 641-648). Evidence in log use_cases/DVM-DOS-TEM_Kougarok/memory/logs/20261202y_The_Soil_Thaw_Behind_The_Shoulder_Month_GPP_On_Existing_Output.md: May GPP was zero in every year whose season started on day 155 or later and above zero in every earlier one, in every run and stage read.",
+      "id": "shoulder_month_gpp_is_set_by_the_day_the_root_zone_thaws"
+    },
+    {
+      "source": "promoted_from:DVM-DOS-TEM_Kougarok",
+      "confidence": 0.7,
+      "verified": true,
+      "verified_by": "20261202v_Diagnostic_Runs_Writing_The_Equilibrium_And_Spin_Up_Stages",
+      "date_added": "2026-12-02T08:56:08.899821",
+      "description": "Lowering tmin by equal steps adds less shoulder-month GPP each step, because the GPP temperature factor saturates as tmin falls: the evergreen shrub's October GPP rose +0.1088 then +0.0943 at the equilibrium's end and +0.0527 then +0.0378 in the spin-up's last 30 years, and its stem's two-step gap to C6b in December 2016 is 1.714 times the one-step gap.",
+      "mechanism": "between tmin and the optimum the factor is a|b|/(a|b| + c), a = T - tmin, |b| = tmax - T, c = (T - topt)^2 (src/Vegetation_Bgc.cpp:932-945), which saturates in a; evidence in log use_cases/DVM-DOS-TEM_Kougarok/memory/logs/20261202y_The_Soil_Thaw_Behind_The_Shoulder_Month_GPP_On_Existing_Output.md",
+      "affects": [
+        "evergreen_shrub_stem",
+        "GPP"
+      ],
+      "implications": [],
+      "parameters_involved": [
+        "tmin_3"
+      ],
+      "do_not_repeat": [],
+      "references": [
+        "use_cases/DVM-DOS-TEM_Kougarok/memory/logs/20261202y_The_Soil_Thaw_Behind_The_Shoulder_Month_GPP_On_Existing_Output.md",
+        "use_cases/DVM-DOS-TEM_Kougarok/memory/phase_results/20261202y_The_Soil_Thaw_Behind_The_Shoulder_Month_GPP_On_Existing_Output/tmin_steps_by_stage.txt",
+        "use_cases/DVM-DOS-TEM_Kougarok/memory/logs/20261202v_Diagnostic_Runs_Writing_The_Equilibrium_And_Spin_Up_Stages.md"
+      ],
+      "promoted_from_site": "DVM-DOS-TEM_Kougarok",
+      "promoted_to_model": "dvmdostem",
+      "generalization_rationale": "A property of the model's code at a0d37bcb: between tmin and the optimum the GPP temperature factor is a|b|/(a|b|+c) with a = T - tmin (src/Vegetation_Bgc.cpp:932-945), which saturates in a. Evidence in log use_cases/DVM-DOS-TEM_Kougarok/memory/logs/20261202y_The_Soil_Thaw_Behind_The_Shoulder_Month_GPP_On_Existing_Output.md: each lower step of tmin_3 added less October GPP at the equilibrium and in the spin-up.",
+      "id": "gpp_temperature_factor_saturates_so_each_tmin_step_adds_less"
+    }
+  ]
+}

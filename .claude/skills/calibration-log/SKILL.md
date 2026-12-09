@@ -8,6 +8,33 @@ modes:
   nutrient_pathway: any
   scope: [logging]
   summary: "Site calibration/exploration logging via PhaseLogger; applies in every mode."
+gates:                     # the checkers that judge this skill's steps; the field runs nothing
+  - tool: tools/check_calibration_log_conformance.py   # check 7: a calibration log follows this skill's contract
+    when: commit
+    blocks: true
+    args: --staged
+  - tool: tools/check_offline_log_evidence.py   # check 11: a phase log's artifact pointers resolve; run on each staged phase log
+    when: commit
+    blocks: true
+  - tool: tools/check_number_trace.py   # check 47: every number a free-form log states is held by a file it cites nearby
+    when: commit
+    blocks: true
+    args: --staged
+  - tool: tools/check_skill_claims.py   # check 12: every skill listed under Skills was invoked
+    when: commit
+    blocks: true
+    args: --staged
+  - tool: tools/check_log_placeholders.py   # check 14: no placeholder where a finding belongs
+    when: commit
+    blocks: true
+    args: --staged
+  - tool: tools/check_stem_pairing.py   # check 38: a phase_results/{stem}/ folder in the commit has its log; warns when the folder changes without it
+    when: commit
+    blocks: true
+    args: --staged
+  - tool: tools/check_stem_pairing.py   # remind-calibration-discipline.py applies its rule when a held folder is first written
+    when: edit
+    blocks: false
 ---
 
 # Log Calibration Work (phase log or free-form session log)
@@ -93,7 +120,7 @@ folds these flat logs into synthesis alongside session-scoped ones.
 
 - **Write the log from the folder**, not from recall of what the analysis returned.
 - **Verify each number you carry forward against the script that computed it and the data file that holds it** — including numbers you are quoting from a PREVIOUS phase's log, which are citations of *that* phase's folder.
-- **Where a log and a stem folder disagree, the FOLDER WINS** and the log gets a dated correction.
+- **Where a log and a stem folder disagree, start from the FOLDER, and do not presume it is right.** The folder is where the check starts because its scripts and data can be re-run and checked. Re-run or re-read them, and where the number or claim is a statement about the model, check its source or output too, until the wrong link is found. Usually it is the log (a hand-copied value, a misapplied route); sometimes it is the folder (a script with a wrong constant, a stale file). Correct the wrong one in place, everywhere the claim lives, with the trail in the commit message ([[feedback_case_artifacts_correct_in_place_no_notes]]).
 
 **MEASURED, and it is why this is stated rather than assumed.** One cycle's Phase-4 log carried three hand-entered gate values that appear in no artifact anywhere in the round, one wrong by 1e-4 relative. The next phase's control gate was EXACT by construction (a copied base), so quoting that log faithfully would have FAILED the gate and reported non-determinism in the model — a false and serious finding, produced by trusting a log over the folder behind it. It passed only because the gate was run against the prior cycle's data file instead. Same discipline as [[feedback_bind_derived_facts_to_their_source]], reaching the one place that memory does not: a number copied out of an artifact and into prose.
 
@@ -131,6 +158,10 @@ Give them different strings and you get two stems and a log that does not match 
 `topic_stem()` reuses an existing stem on disk (v2.274), which fixes the *process-boundary* case —
 one run creates the folder, a later one writes the log — but it cannot rescue two genuinely
 different descriptors.
+
+**Both ends are checked.** The first write into a `phase_results/{stem}/` folder whose log does not exist yet prompts you to open the log then (`remind-calibration-discipline.py`). Pre-commit check 38 (`tools/check_stem_pairing.py --staged`) refuses a commit that leaves such a folder without `logs/{stem}.md`, or `memory/model_evolution/{stem}.md` for a model-evolution stem. Every phase folder is held to this, and so is every other dated folder from the date in `PAIR_ALL_DATED_FROM` in that tool; an older non-phase folder only warns.
+
+**When the folder changes, its log changes with it.** Whenever you write into `phase_results/{stem}/` (a new figure, a rerun's data, a job table, an archive refresh), reread `logs/{stem}.md` and update anything the folder no longer supports, in the same commit; for a changed status, search the case for the job or gate it names, since every sentence stating it must change together. This is part of writing the log, not something to leave to a check: check 38 also warns when a commit changes a folder without its log, but it never blocks, and its silence does not mean the log is current.
 
 **The log must SHOW its figures, not just name their folder** (PI, effective 2026-08-22). The two
 artifacts above are meant to be read as ONE document — the PI opens `log/{stem}.md` and expects the
@@ -210,7 +241,7 @@ case's logs folder**, beside the phase logs, with no subfolder:
 use_cases/{Model}_{Case}/memory/logs/YYYYMMDDx_Topic.md
 ```
 Its figures and the scripts behind them go in `phase_results/{stem}/` and are embedded the same way as a
-phase log's (above).
+phase log's (above), and the log changes whenever its folder does, exactly as a phase log's (above).
 - `YYYYMMDDx` = date + a sequential letter (`a`, `b`, `c`, … for same-day notes — check the existing
   files in `logs/`, phase logs included, since the two kinds share one folder and one letter sequence), `Topic` = Title_Case with underscores. Past `z` (27th+
   same-day), append a second letter keeping the `z` prefix: `za, zb, …, zz` (sort-stable — the
@@ -218,6 +249,14 @@ phase log's (above).
 - Keep it light: a short header (**Date**, **Author**, **Type:** exploration/analysis) followed by
   free-form reasoning — what you looked at, what you found, evidence (cite specific cases/values),
   and any open question. No fixed section list; it is a working note, not a phase deliverable.
+- **Every number names the file that holds it, close to the number.** A number in a paragraph, list
+  item or table must be held, at the precision you write it, by a file cited in that same block (or,
+  if the block cites none, in its section): a data file or script output in `phase_results/{stem}/`,
+  cited by path in inline code, or an embedded figure whose same-named data file sits beside it. A
+  number read off a command's output is written into the stem folder first, then cited. Pre-commit
+  check 47 (`tools/check_number_trace.py`) refuses a free-form log that states a number no cited file
+  holds; phase logs answer to check 11 instead. The check proves a number has a source, not that the
+  sentence around it is right.
 - **Author field** = `{A2MC_USER_NAME} with {coding-agent name}` — e.g. *"Jing Tao with Claude Code"*.
   `A2MC_USER_NAME` is captured at first run by `a2mc-init` (the greeting) and stored in the per-clone, gitignored `.me` via `python3 tools/whoami.py --set "<name>"`; both machine configs resolve the variable from there rather than carrying a name, because they are tracked and ship downstream, where a literal name would stamp someone else's logs;
   the coding-agent name is whatever harness you're running in. Fall back to the user's stated name, or

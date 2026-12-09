@@ -5,10 +5,12 @@ per-PFT-rate integration, sign-agnostic flux mean, depth-integral guard).
 Synthetic arrays with known answers — no dependency on a real EcoSIM tape.
 Distilled from the EcoSIM_BioCON control-target wiring (dev log 20260715c).
 """
+from pathlib import Path
+
 import numpy as np
 import pytest
 
-from tools.model_evaluate_case import reduce_target, _resolve_backend
+from tools.model_evaluate_case import evaluate_model_case, reduce_target, _resolve_backend
 
 SPVAL = 1e30
 
@@ -58,6 +60,133 @@ def test_sum_pft_peak_rejects_sub_year_input():
     with pytest.raises(ValueError, match="needs >=1 full year"):
         reduce_target(b, {"SHOOT_C_pft": short},
                       {"variable": ["SHOOT_C_pft"], "reduce": "sum_pft_peak"})
+
+
+# --- sum_pft_peak `pfts` and `subtract` (2026-11-24) ---------------------------------------
+# EcoSIM_Kougarok scores community fine-root carbon as the sum over plant-type slots 1-3 of
+# (Root_C_pft - RootST_C_pft): Root_C_pft includes the root storage pool, and slot 4 is moss,
+# which the fine-root observation does not include. Both keys act per record, BEFORE the
+# per-year peak, so the peak is taken of the measured quantity.
+
+def _two_years(per_slot):
+    """730 daily records, 2001 and 2002 (both 365 days), every record equal to `per_slot`."""
+    return np.tile(np.array(per_slot, float), (730, 1))
+
+
+def _peak_target(**kw):
+    t = {"variable": "Root_C_pft", "reduce": "sum_pft_peak", "start_year": 2001}
+    t.update(kw)
+    return t
+
+
+def _kougarok_like():
+    """Root and root-storage tapes in which slot 4 is large and must be excluded, slot 5 is spval.
+    Over slots 1-3, Root - RootST peaks at 94 in 2001 and 74 in 2002: the answer is 84."""
+    root = _two_years([10, 20, 30, 500, SPVAL])
+    st = _two_years([1, 2, 3, 400, SPVAL])          # slots 1-3 difference: 60 - 6 = 54 a record
+    root[200, 1] = 60.0                              # 2001: 100 - 6 = 94
+    root[565, 3] = 5000.0                            # a 2002 spike in slot 4 only: excluded
+    root[600, 2] = 50.0                              # 2002: 80 - 6 = 74
+    return {"Root_C_pft": root, "RootST_C_pft": st}
+
+
+def test_sum_pft_peak_pfts_restricts_the_sum_to_the_named_slots():
+    b = _be()
+    root = _two_years([1, 2, 3, 50, SPVAL])
+    root[200, 0] = 11.0        # 2001 peak over slots 1-3: 11 + 2 + 3 = 16
+    root[565, 3] = 500.0       # a 2002 spike in slot 4 only; slots 1-3 stay at 6
+    ex = {"Root_C_pft": root}
+    assert reduce_target(b, ex, _peak_target(pfts=[1, 2, 3])) == pytest.approx((16 + 6) / 2)
+    # Every slot, which is what an ignored `pfts` would return: 2001 66, 2002 506.
+    assert reduce_target(b, ex, _peak_target()) == pytest.approx((66 + 506) / 2)
+
+
+@pytest.mark.parametrize("sub", [["RootST_C_pft"], "RootST_C_pft"])
+def test_sum_pft_peak_subtract_subtracts_before_the_peak(sub):
+    """A list or a bare name. Subtracting per record, then peaking, is not peak minus peak:
+    here that would give (100 - 54 + 70 - 14) / 2 = 51, and ignoring `subtract` would give 85."""
+    b = _be()
+    root = _two_years([10, 20, 30, SPVAL, SPVAL])   # 60 a record, spval slots masked
+    st = _two_years([1, 2, 3, SPVAL, SPVAL])        # 6 a record: difference 54
+    root[200, 0] = 50.0                              # 2001: 100 - 6 = 94
+    st[300, 1] = 50.0                                # a storage spike: 60 - 54 = 6, not a peak
+    root[565, 2] = 40.0                              # 2002: 70 ...
+    st[565, 2] = 11.0                                # ... minus 14 = 56
+    ex = {"Root_C_pft": root, "RootST_C_pft": st}
+    assert reduce_target(b, ex, _peak_target(subtract=sub)) == pytest.approx((94 + 56) / 2)
+
+
+def test_sum_pft_peak_pfts_and_subtract_together_the_kougarok_form():
+    b = _be()
+    v = reduce_target(b, _kougarok_like(),
+                      _peak_target(pfts=[1, 2, 3], subtract=["RootST_C_pft"],
+                                   window_years=[2001, 2002]))
+    assert v == pytest.approx((94 + 74) / 2)
+
+
+@pytest.mark.parametrize("slots", [[1, 6], [0, 1]])
+def test_sum_pft_peak_out_of_range_slot_raises_naming_the_variable(slots):
+    b = _be()
+    ex = {"Root_C_pft": _two_years([1, 2, 3, 4, 5])}
+    with pytest.raises(ValueError, match=r"outside 1\.\.5 for variable 'Root_C_pft'"):
+        reduce_target(b, ex, _peak_target(pfts=slots))
+
+
+def test_sum_pft_peak_out_of_range_slot_in_a_subtract_variable_names_that_variable():
+    b = _be()
+    ex = {"Root_C_pft": _two_years([1, 2, 3, 4]), "RootST_C_pft": _two_years([1, 2, 3])}
+    with pytest.raises(ValueError, match="variable 'RootST_C_pft'"):
+        reduce_target(b, ex, _peak_target(pfts=[4], subtract=["RootST_C_pft"]))
+
+
+@pytest.mark.parametrize("slots", [[], [1, 1], [1.5], ["1"], [True], 2])
+def test_sum_pft_peak_rejects_a_malformed_pfts(slots):
+    b = _be()
+    with pytest.raises(ValueError, match="pfts"):
+        reduce_target(b, {"Root_C_pft": _two_years([1, 2, 3])}, _peak_target(pfts=slots))
+
+
+def test_sum_pft_peak_without_the_new_keys_is_unchanged():
+    """No `pfts` and no `subtract`: every slot of `variable` summed with spval masked and nothing
+    subtracted, the value the reduction gave before either key existed. By design this passes
+    before and after the change; it pins that the change is additive."""
+    b = _be()
+    root = _two_years([1, 2, 3, 50, SPVAL])
+    root[200, 0] = 11.0
+    root[565, 3] = 500.0
+    st = _two_years([5, 5, 5, 5, 5])       # on the tape but not named: must not be subtracted
+    ex = {"Root_C_pft": root, "RootST_C_pft": st}
+    expected = (66 + 506) / 2
+    assert reduce_target(b, ex, _peak_target()) == pytest.approx(expected)
+    assert reduce_target(b, ex, _peak_target(pfts=None, subtract=None)) == pytest.approx(expected)
+    assert reduce_target(b, ex, _peak_target(subtract=[])) == pytest.approx(expected)
+
+
+class _TapeRecorder:
+    """The real EcoSIM reduce behind a fake tape reader that records which variables it was asked
+    for and returns only those, as a real tape read does."""
+
+    def __init__(self, data):
+        self.data, self.asked, self._real = data, [], _be()
+
+    def extract_history_variables(self, case_path, variables, time_range=None, tape="h0"):
+        self.asked.append((tape, sorted(variables)))
+        return {v: self.data[v] for v in variables}
+
+    def reduce_ecosystem(self, extracted, target, how):
+        return self._real.reduce_ecosystem(extracted, target, how)
+
+
+@pytest.mark.parametrize("sub", [["RootST_C_pft"], "RootST_C_pft"])
+def test_evaluate_model_case_extracts_the_subtract_variables(sub):
+    """`subtract` names must be read from the tape with `variable`, or the reduce KeyErrors."""
+    be = _TapeRecorder(_kougarok_like())
+    target = dict(_peak_target(pfts=[1, 2, 3], subtract=sub, window_years=[2001, 2002]),
+                  name="fineroot_community", observed=84.0)
+    total, _, sim = evaluate_model_case(Path("."), [target], backend=be)
+    assert be.asked == [("h0", ["RootST_C_pft", "Root_C_pft"])]
+    assert sim["fineroot_community"] == pytest.approx(84.0)
+    assert total == pytest.approx(0.0)
 
 
 def test_annual_integrates_rate_over_year_summing_pft():

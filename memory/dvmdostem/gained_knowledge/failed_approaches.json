@@ -1,0 +1,7 @@
+{
+  "_comment": "DVM-DOS-TEM failed approaches - adapter-kit seed scaffold (empty; populated by calibration + PI curation)",
+  "_schema_version": "1.0",
+  "_last_updated": "2026-11-19",
+  "_source": "adapter-kit seed (ai-draft) from facts read in DVM-DOS-TEM source at a0d37bcb while onboarding the model (dev logs 20261118zg, 20261118zh, 20261119d, 20261119f; the codebase wiki dvmdostem-codebase-wiki-a0d37bcb). Model-level only: each holds for any community type and site. Two entries were also seen in a run and say so; the others are readings of the code. NOT curated by the PI or the model's developers.",
+  "failed_approaches": []
+}

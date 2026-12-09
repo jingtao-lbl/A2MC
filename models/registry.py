@@ -159,6 +159,22 @@ def get_active_model() -> Tuple[ModelBackend, ModelDataset]:
 # Listing
 # =============================================================================
 
+def concept_from_env(model: str, role: str, default: Optional[str] = None,
+                     environ: Optional[Dict[str, str]] = None) -> Optional[str]:
+    """`model`'s value for a configuration concept, as its sourced site config set it.
+
+    For scripts and tools that read the environment rather than a backend's config dict. Imports
+    the model's package so its backend is registered, then applies the same binding checks as a
+    backend (`models.base.concept_value`): the shared A2MC_MODEL_<ROLE> must come from the model's
+    own variable, and A2MC_MODEL must not name another model.
+    """
+    import importlib
+    from .base import concept_value
+    importlib.import_module(f"models.{model}")
+    env = os.environ if environ is None else environ
+    return concept_value(dict(env), get_model(model).spec, role, default)
+
+
 def list_models() -> List[str]:
     """Return registered model names, sorted."""
     return sorted(_MODELS.keys())

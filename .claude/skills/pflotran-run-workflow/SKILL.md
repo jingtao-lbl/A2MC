@@ -1,6 +1,6 @@
 ---
 name: pflotran-run-workflow
-description: Run and test PFLOTRAN — the deck-driven counterpart to ecosim-run-workflow. Design a probe or ensemble, write perturbed input decks, assemble case directories, submit, and score against *-mas.dat columns. Use for "run a PFLOTRAN experiment/probe/ensemble", "set up PFLOTRAN cases", "submit the PFLOTRAN array", "why did my PFLOTRAN cases fail", "score the PFLOTRAN run", or any PFLOTRAN Phase-0/Phase-5 work. Encodes the traps that have already cost a result — the 806-hour observation offset, an aggregate score hiding a per-species inversion, and a V0 gate that licenses less than it appears to.
+description: Run and test PFLOTRAN — the deck-driven counterpart to ecosim-run-workflow. Design a probe or ensemble, write perturbed input decks, assemble case directories, submit, and score against *-mas.dat columns. Use for "run a PFLOTRAN experiment/probe/ensemble", "set up PFLOTRAN cases", "submit the PFLOTRAN array", "why did my PFLOTRAN cases fail", "score the PFLOTRAN run", or any PFLOTRAN Phase-0/Phase-5 work. Encodes the traps that have already cost a result — the observation clock's offset from the model clock, an aggregate score hiding a per-target inversion, and a V0 gate that licenses less than it appears to.
 visibility: public
 category: calibration
 modes:
@@ -8,6 +8,11 @@ modes:
   nutrient_pathway: any
   scope: [pflotran]
   summary: "PFLOTRAN's Phase-0/Phase-5 procedure — deck as parameter file, case assembly, submission, and scoring against *-mas.dat. The non-CIME, non-namelist sibling of ecosim-run-workflow."
+gates:                     # the checkers that judge this skill's steps; the field runs nothing
+  - tool: tools/check_pflotran_tested_params_in_kb.py   # check 44: a staged parameter list's parameters are in the knowledge base
+    when: commit
+    blocks: false
+    args: --only S1,G1,G2,G3,K1,W1
 ---
 
 # pflotran-run-workflow — run and test PFLOTRAN
@@ -19,7 +24,7 @@ Everything below is either read from `models/pflotran/` or has already cost a re
 ## Step 0 — source the RIGHT configs
 
 ```bash
-source use_cases/<Case>/config/<case>_config.sh    # auto-sources a2mc_noncime_config.sh
+source use_cases/<Model>_<Case>/config/<case>_config.sh    # auto-sources a2mc_noncime_config.sh
 ```
 
 > **If an AGENT is running this, join the `source` to the command that needs it** — `source … && <command>`. A harness gives each shell call a fresh process, so a config sourced on its own is gone by the next call, and the script then reports its variables unset as though nothing had been sourced. A human at a terminal is unaffected. Full statement: `AGENTS.md` §"Source the config and run in the SAME command".
@@ -42,21 +47,27 @@ source use_cases/<Case>/config/<case>_config.sh    # auto-sources a2mc_noncime_c
 
 **Bounds are `provisional:` by construction** unless refined — the seed was default-anchored, not literature-derived. Say so in `bound_source`; do not imply a provenance the row does not have.
 
-## Step 2 — write decks, then assemble cases (the calling convention matters)
+**Draft, then check the list with the shared tools.** `python scripts/model_generate_bounds.py --model pflotran` (site config sourced) writes one row per sub-address of each card the writer has an address rule for, with the deck's value as the row's `baseline` and provisional bounds around it; a seed name with no writer rule is listed in the file's header instead. `python tools/check_param_list_against_base.py` checks the agreed list against the deck, and `python tools/check_pflotran_tested_params_in_kb.py --param-list "$A2MC_PARAM_LIST_FILE" --targets "$A2MC_VALIDATION_TARGETS"` checks that each sampled parameter is set by the knowledge base's example deck, is a graph node with a mechanism and a route to a scored output, has a cited seed entry and a wiki page, and that the seed's citations resolve at the profile's commit. The commit hook runs it on a staged list (advisory) and `tools/check_setup_ready.py` fails on it before Phase 0. `baseline` is the deck's value, where this case starts; `default` is the model's own value, for reference.
 
-The order is **not** the one you would guess. `write_parameter_file` writes the **perturbed deck directly at its final location**, and `create_case` then assembles the directory *around a deck that already exists*:
+## Step 2 — write decks, then assemble cases
 
-> `param_file` is not a template to copy — it is the PERTURBED deck, already written by `write_parameter_file` at `run_root/case_name/<deck name>`. This method's job is narrower: stage the static, per-round-constant files beside it.
+`create_case` makes the case directory `A2MC_OUTPUT_DIR/<case>`, the same key every adapter backend reads. `param_file` is the **perturbed deck**, not a template to copy: the generic drivers write it with `write_parameter_file` directly at `A2MC_OUTPUT_DIR/<case>/<deck name>`, and a deck written anywhere else is copied there under its own name, as EcoSIM stages its parameter file. `create_case` then stages the static, per-round-constant files beside it.
 
 So `create_case` needs `config["A2MC_BASE_PARAM_FILE"]`, which names the **base case directory** where the mesh, restart, rainfall and database live. It raises `KeyError` without it. A case that stages the deck and forgets the database is not the case you designed.
 
+**A new case builds its base case directory from the template.** `use_cases/PFLOTRAN_template/case_template/pflotran.in` is an example deck (the miniLEO case, contributed by Jianwen Du) to copy and change; `BASE_CASE_MANIFEST.md` beside it lists the files a deck names and the command that lists your own; and `parameters/pflotran_example_param_list.csv` is a parameter list whose every row is a card of that deck.
+
 `secondary_param_file` raises `NotImplementedError` — there is no second calibrated surface yet.
+
+**The cases of a round are written by `python scripts/materialize_adapter_ensemble.py [--baseline]`** (site config sourced), the driver every adapter model shares: one matrix row to `write_parameter_file`, then `create_case`. Run it with `--dry-run` first.
 
 ## Step 3 — validate before submitting
 
 ```bash
-python scripts/validate_adapter_ensemble.py --expect-baseline
+python scripts/validate_pflotran_ensemble.py --expect-baseline
 ```
+
+`scripts/validate_pflotran_ensemble.py` is PFLOTRAN's validator. It reads the input files a case needs from the base deck (the mesh, the side sets, the restart checkpoint, the forcing, the database), prints them, and requires each in every case directory; its "nothing else was written" check is a line diff of each case's deck against the base. `scripts/validate_ecosim_ensemble.py` is EcoSIM's and cannot parse a PFLOTRAN parameter id. `scripts/validate_model_ensemble.py --expect-baseline` is the shared check of sampled values and of the baseline case, through the backend.
 
 **Always materialize a `--baseline` case.** A round whose V0 exists only as a matrix row cannot answer "does the base still reproduce?", and that gate went unevaluable for a whole cycle on another model for exactly this reason.
 
@@ -66,14 +77,9 @@ python scripts/validate_adapter_ensemble.py --expect-baseline
 
 Arm monitoring the moment anything is submitted, on **your own** launches only ([[feedback_monitor_only_own_session_launches]]) — follow `arm-hpc-monitoring`; do not re-derive a watcher shape.
 
-**Rank count is an ensemble-design decision, and it perturbs the solve.** Measured 2026-08-07 over the first 8 timesteps against the team's reference run, which was **serial**:
+**A two-case smoke run before an ensemble.** `python scripts/run_pflotran_smoke_ensemble.py --run-root <dir> [--run-length "<value> <unit>"] [--dry-run]` (the same through `scripts/run_smoke_ensemble.py --model pflotran`) writes one case with every parameter of the list at its lower bound and one with every parameter at its upper, through the materializer and `scripts/validate_model_ensemble.py`, and submits the two. It is the cheap test that the extreme decks start and write before a round is spent. `--run-length` rewrites the `FINAL_TIME` card in the deck each case runs; without it the run is full length. A deck that restarts from a checkpoint and keeps its clock resumes at the checkpoint's time, so give a final time after it; a deck whose `RESTART` block says `RESET_TO_TIME_ZERO` starts at zero. `--dry-run` stages and checks and submits nothing. **An agent stages with `--dry-run`, archives each case's `submit.sh` and deck in the stem's `submit_scripts/`, and submits each case with `tools/submit_run.py`**, so the two runs are in the case's run ledger; the script's own submission goes through the backend, which the ledger does not see.
 
-| | bit-identical values | worst relative difference |
-|---|---|---|
-| serial | **70.75%** | 3.2e-4 |
-| 8 ranks | 68.49% | 5.6e-4 |
-
-Serial is also the cheaper ensemble shape: the run needs 32 MB and about one core-hour, so roughly 128 members pack onto one node instead of one member per node. `A2MC_HPC_MPI_RANKS` is set **unconditionally** in the site config for exactly this reason — a `${VAR:-N}` fallback there would never fire, since the machine config already set it ([[feedback_layered_config_override_must_be_unconditional]]).
+**Rank count is an ensemble-design decision, and it perturbs the solve.** A parallel solve is not bit-identical to a serial one, so run the base case at the rank count you plan to use and compare it with the reference run before choosing; the rank count the reference was made at is the comparable one. A small serial run is also the cheaper ensemble shape when it fits: size it from the run's memory and wall time, and many members pack onto one node where a parallel run takes a node each. Set `A2MC_HPC_MPI_RANKS` **unconditionally** in the site config — a `${VAR:-N}` fallback there would never fire, since the machine config already set it ([[feedback_layered_config_override_must_be_unconditional]]).
 
 ## Step 5 — status, and what "done" actually means
 
@@ -81,15 +87,19 @@ Serial is also the cheaper ensemble shape: the run needs 32 MB and about one cor
 
 **A scheduler-COMPLETED case is not a usable case.** Census the outputs before trusting anything: `extract_history_variables` raises `FileNotFoundError` if no `*-mas.dat` is under the case path, and a truncated `-mas.dat` is a smaller sample only if the run ended for a benign reason — early termination is usually instability, so the surviving tail is biased.
 
+**Cases still to run:** `python scripts/pflotran_worklist.py --run-root "$A2MC_OUTPUT_DIR" --prefix <case name prefix> --t-final <the deck's final time in hours>` lists every case whose mass-balance tape does not reach the final time. Give both options: their defaults are one case's.
+
 ## Step 6 — score against the target's own reduce
 
 `parse_outputs` inventories a `*-mas.dat` **header** — "there is no output CDL for this model." Outputs are mass-balance columns plus Tecplot snapshots; there is **no NetCDF history tape**, so nothing here resembles the FATES or EcoSIM extraction path.
 
-Three findings that have already changed a result:
+Three traps that have already changed a result:
 
-1. **The observation window carries an 806-hour offset.** Measured hour 0 is MODEL hour 806, source-verified against the team's own `Figures/update_remaining_figures.py:31`. A window written as `[0, 768]` in model time contains **zero** observations and **does** contain spin-up. miniLEO's `targets.yaml` already applies the offset (`window: [806, 1574]`) — **do not apply it twice.**
-2. **An aggregate score can hide a factor-of-two per-species error.** Correcting that window moved the mean `|1 − ratio|` by 0.184 → 0.180 while **Mn inverted**, from 19% over to 39% under. That is why the error survived review, and it generalises to any campaign scoring several targets into one aggregate. **Report per-species beside the aggregate.**
-3. **The V0 gate licenses less than it appears to.** It passed for **time-mean targets only**, on the **base case only**, and is **toolchain-specific**: it was run for the `cpe/23.12` build, a rebuild on a new Cray PE has to re-run it rather than inherit it (the `cpe/25.09` rebuild's re-run is recorded in `models/pflotran/BUILD.md`). It does not license point-wise or peak-timing scoring.
+1. **The measured clock is not the model clock.** A deck that spins up before its experiment starts runs ahead of the observations, so measured hour 0 is a later MODEL hour: the deck's experiment start. Every `window` is in MODEL hours, and a window written on the measured clock scores the spin-up, contains no observations, and still returns plausible-looking ratios. Find the experiment start from the deck and the team's own record of the experiment, declare it on each target that reads a measured series (`experiment_start_h`, which the reduce adds to that series' times), and apply it **once**: a window already in model hours gets nothing added, and a measured series file stays on its own clock. Do not leave it to the backend's default, which is the example deck's value, not your case's.
+2. **An aggregate score can hide a large per-target error.** A change can leave the mean `|1 − ratio|` almost unmoved while one species flips from over- to under-predicted by a factor of two, which is how such an error survives review. **Report every target beside the aggregate.**
+3. **A V0 gate licenses only what it tested.** A pass on time-mean targets, on the base case, with one build, licenses exactly that: not point-wise or peak-timing scoring, not another case, and not a rebuild on a new Cray PE, which re-runs the gate rather than inheriting it (`models/pflotran/BUILD.md` records the current build's re-run).
+
+**For one case's score from the command line:** `python tools/pflotran_evaluate_case.py <case_dir> --targets "$A2MC_VALIDATION_TARGETS"` prints every target's observed and simulated value and their ratio beside the aggregate. **For each case's concentration series, which a trajectory surrogate needs:** `scripts/extract_pflotran_trajectories.py --run-root <dir> --first N --last M --out <npz>`; give it the case's own `--case-pattern`, `--targets` and `--n-steps`, since its defaults and its species table are one case's.
 
 ## Step 7 — the Phase-6 figure this model owns
 
@@ -97,7 +107,7 @@ Three findings that have already changed a result:
 
 The figure must carry: **one panel per scored target**, not just the one the experiment aimed at; the **measurements as measured**, with gaps left as gaps; the **control drawn on top** so the V0 gate is visually confirmed rather than asserted; and the **whole trajectory**, not the windowed number alone.
 
-Score through the target's own `reduce` (`outflow_concentration`, `outflow_flux`) rather than a reimplementation, or the figure and the round's score disagree for a reason no reader can see. Copy the case's template from `use_cases/{Model}_{Case}/scripts/` and adapt it; the adapted script is **canonical in `phase_results/{stem}/`**, beside its caption and data.
+Score through the target's own `reduce` (`outflow_concentration`, `outflow_flux`) rather than a reimplementation, or the figure and the round's score disagree for a reason no reader can see. Copy the case's template from `use_cases/{Model}_{Case}/scripts/` and adapt it — in a case built from `PFLOTRAN_template` that is `plot_sim_vs_obs_all_targets.py`, which draws through those two reduces and refuses to plot a curve that does not reproduce the score. The adapted script is **canonical in `phase_results/{stem}/`**, beside its caption and data.
 
 ## Model source, if it comes to that
 
@@ -108,11 +118,11 @@ The PFLOTRAN source and docs are **separate Bitbucket repos**; the GitHub mirror
 ## Footguns, collected
 
 - Sourcing `a2mc_config.sh` instead of letting the site config chain the non-CIME one.
-- Treating `create_case` as "copy a template deck" — it assembles *around* an already-written perturbed deck.
+- Treating `create_case` as "copy a template deck" — it stages the already-perturbed deck into `A2MC_OUTPUT_DIR/<case>` and assembles the case around it.
 - Forgetting the database, mesh or restart files beside the deck.
 - Reading `DRYRUN-*` job ids as a real submission, or a missing `sbatch` as a failure.
-- Scoring a window in raw model time without the 806-hour offset — or applying it twice.
-- Reporting only the aggregate, which can move 0.004 while a species inverts.
+- Writing a window on the measured clock instead of the model clock, adding the experiment start twice, or leaving it to the backend's default.
+- Reporting only the aggregate, which can barely move while one target inverts.
 - Reading the V0 pass as licensing point-wise or peak-timing scoring.
 - Assuming a card name from the docs when the source spells it differently.
 

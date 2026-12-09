@@ -149,7 +149,7 @@ claims:
       - "- \\[x\\]"          # a ticked TODO row records what was DONE
 
   - id: figure-alt-text-carries-the-label
-    retired: "2026-07-17 (write-report; checker tools/check_report_figures.py)"
+    retired: "2026-07-17 (write-report; checker tools/check_report_figures.py until 2026-10-29, now rule R7 of tools/check_report_conformance.py)"
     why: >-
       Pandoc's implicit_figures turns alt text into a figcaption, so `![Figure N](f.png)` plus a bold
       `**Figure N.**` paragraph renders the label twice. Empty alt, caption in the bold paragraph.
@@ -184,3 +184,12 @@ claims:
       - "max experiments:? +10(?![\\d,])"
       - "capped at 10(?![\\d,])"
       - "confidence threshold:? +0\\.9[05]\\b"
+
+  - id: case-folder-without-its-model
+    retired: "v2.694 (2026-11-14)"
+    why: >-
+      A case folder is named for its model and its case, use_cases/<Model>_<Case>/. The short form
+      without the model was on 82 lines of the tree and was copied from file to file; write the
+      full form.
+    patterns:
+      - "use[_ ]cases/<case>"

@@ -219,8 +219,8 @@ def _seed_citation_row(model: str, entry: dict, tag: str = ""):
 
 
 def _golden_query_row(prof: str, tag: str = ""):
-    """The profile's block in rag/golden_queries.yaml, which `check_ecosim_rag_queries.py` (model-
-    generic despite its name) needs to run at all: without a block it has no collection and no
+    """The profile's block in rag/golden_queries.yaml, which `check_model_rag_queries.py` needs to run
+    at all: without a block it has no collection and no
     assertion, so a wrong-content index passes every other row."""
     label = "golden queries" + tag
     f = ROOT / "rag" / "golden_queries.yaml"
@@ -236,7 +236,7 @@ def _golden_query_row(prof: str, tag: str = ""):
         return (FAIL, label, f"rag/golden_queries.yaml does not parse: {exc}")
     if not block:
         return (FAIL, label, f"no `{prof}` block in rag/golden_queries.yaml — "
-                             f"`check_ecosim_rag_queries.py` cannot check this index")
+                             f"`check_model_rag_queries.py` cannot check this index")
     if not block.get("collection"):
         return (FAIL, label, f"the `{prof}` block has no `collection`")
     nq = len(block.get("queries") or [])
@@ -396,6 +396,15 @@ def stage2_rows(model: str, checkout=None):
     rows.append((PASS if bg.is_file() else FAIL, "build guide",
                  f"models/{model}/BUILD.md" if bg.is_file()
                  else f"models/{model}/BUILD.md absent — onboard-model Step 0d records the build there"))
+    # Onboarding FINISHED: the proving run, the run skill, the template and the build guide's run
+    # section, all made from the first case's test run (onboard-model steps 14-17, docs/47). The rows
+    # come from check_model_onboarding.py, which the submission hook also uses, so the router and the
+    # hook cannot disagree about whether a model has its run skill.
+    try:
+        from check_model_onboarding import model_rows
+        rows.extend(model_rows(model, str(ROOT)))
+    except Exception as exc:                      # never let this break the stage report
+        rows.append((FAIL, "onboarding finished", f"check_model_onboarding unavailable: {exc}"))
     return rows
 
 
@@ -435,11 +444,73 @@ def stage3_rows(case: str):
         plan = cd / "research_plan.md"
         rows.insert(0, (PASS if plan.is_file() else FAIL, "research_plan.md drafted",
                         "" if plan.is_file() else "not yet — onboard-case Step 4 (GATE 1) comes before any value"))
-        rows.append(_placeholder_row(cd))
+    # For EVERY case, not only one still before Phase 0: a case that reached its rounds can still
+    # carry a file nobody filled in, and inside the branch above that was never asked. ATS_HBEF ran
+    # its first round with calibration_rounds.yaml still the ATS template, which the row above it
+    # passed on existence alone (memory/dev_logs_adapterkit/20261125f_*).
+    rows.append(_placeholder_row(cd))
 
+    rows.extend(_board_rows(cd))
     rows.append((INFO, "goal-conditional preflight",
                  "run `check_setup_ready.py` AFTER sourcing the configs — it owns the "
                  "targets-mapped-to-outputs and cost-function checks this script cannot reach"))
+    return rows
+
+
+_GATES = (("G1", "GATE 1: research plan approved"),
+          ("G2", "GATE 2: parameter list and ensemble design agreed"))
+
+
+def _board_rows(cd: Path):
+    """The two setup gates and the board's own check, read from the case board (`CASE_STATE.json`).
+
+    Until the board existed these were the two `?` lines below, which no file could settle. A gate
+    passed by review is a PASS; passed by delegation is INFO, since the case goes on while the user's
+    review is owed; pending, reopened or absent is a FAIL. A case with no board gets the command
+    that creates one (INFO: a case from before the board is not broken, only unrecorded). The board
+    tool is loaded by file path, as `model_knowledge_store.py` is above, so this stays runnable
+    under the system python3.
+    """
+    board = cd / "CASE_STATE.json"
+    import importlib.util
+    if not board.is_file():
+        model = "<model>"
+        try:
+            spec = importlib.util.spec_from_file_location(
+                "_a2mc_mks_board", Path(__file__).resolve().parent / "model_knowledge_store.py")
+            mks = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mks)
+            model = mks.declared_case_model(cd)
+        except Exception:
+            pass
+        return [(INFO, "case board", "no CASE_STATE.json, so the gates are confirmed by hand below; "
+                 "create it: python3 tools/case_state.py init --case %s --model %s" % (cd.name, model))]
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "_a2mc_case_state", Path(__file__).resolve().parent / "case_state.py")
+        cs = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cs)
+        d = json.loads(board.read_text(encoding="utf-8"))
+    except Exception as exc:                       # a hook calls this; never raise
+        return [(FAIL, "case board", "CASE_STATE.json does not load: %s" % exc)]
+    rows, gates = [], {g.get("id"): g for g in d.get("gates", []) if isinstance(g, dict)}
+    for gid, label in _GATES:
+        g = gates.get(gid) or {}
+        st = g.get("status")
+        if st == "passed_by_review":
+            rows.append((PASS, label, "passed by review on %s (case board)" % g.get("on")))
+        elif st == "passed_by_delegation":
+            rows.append((INFO, label, "passed by delegation on %s; the user's review is still owed "
+                         "(case board)" % g.get("on")))
+        else:
+            rows.append((FAIL, label, "%s on the case board; record it when the user decides: python3 "
+                         "tools/case_state.py gate --case %s %s ..." % (st or "absent", cd.name, gid)))
+    try:
+        errs = cs.check(d, cd, ROOT)
+    except Exception as exc:
+        errs = ["the check did not run: %s" % exc]
+    rows.append((PASS if not errs else FAIL, "case board valid (case_state.py check)",
+                 "" if not errs else errs[0] + (" (+%d more)" % (len(errs) - 1) if len(errs) > 1 else "")))
     return rows
 
 
@@ -498,8 +569,9 @@ _HUMAN = {
     2: ["a filled questionnaire was supplied, not assumed",
         "the codebase was characterized BEFORE scaffolding (Step 0c)",
         "V1/V2/V3/V4/V5 verdicts were read — a Yellow is a decision, not a pass",
-        "the seed-citation checker and check_ecosim_rag_queries.py --model <m> were RUN and passed (the rows above check they exist)",
-        "the smoke test actually ran the reasoning phases"],
+        "the seed-citation checker and check_model_rag_queries.py --model <m> were RUN and passed (the rows above check they exist)",
+        "the smoke test actually ran the reasoning phases",
+        "the user reviewed the run skill and the template made from the first case's test run before they were committed"],
     3: ["target granularity was established FIRST, in the MODEL's own terms",
         "GATE 1: research_plan.md approved by the user",
         "GATE 2: parameter list + ensemble design agreed, with bound_source per parameter",
@@ -571,6 +643,8 @@ def main() -> int:
                 print(f"    - {c}   (audit: python3 tools/check_stage_ready.py --case {c})")
 
     human = _HUMAN.get(stage, [])
+    if stage == 3 and a.case and (ROOT / "use_cases" / a.case / "CASE_STATE.json").is_file():
+        human = [h for h in human if not h.startswith("GATE ")]   # read from the board, rows above
     if human:
         print(f"\nNot mechanically checkable ({len(human)}) — confirm by hand, `setup-discipline` Stage {stage}:")
         for h in human:

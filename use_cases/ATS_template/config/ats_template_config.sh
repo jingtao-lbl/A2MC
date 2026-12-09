@@ -1,20 +1,19 @@
 # =============================================================================
 # ATS SITE CONFIG TEMPLATE — copy to use_cases/ATS_<Case>/config/ats_<case>_config.sh
 # =============================================================================
-# MODEL-SPECIFIC, CASE-AGNOSTIC. This is ATS's template: a standalone (non-CIME) C++
-# binary driven by an XML ParameterList input deck. Do NOT use it for a CIME model
-# (FATES), a namelist-driven one (EcoSIM), or a card-deck one (PFLOTRAN) — each has its
-# own template beside this file.
-#
-# ★ EVERY <PLACEHOLDER> IS DELIBERATE. Structure is wired; values are NOT.
-#   Replace each one. Filling them with plausible-looking values is worse than leaving
-#   them, because a fabricated config looks like a working one
-#   ([[feedback_placeholder_targets_structure_not_values]]).
+# MODEL-SPECIFIC, SITE-AGNOSTIC. This is ATS's template: a standalone (non-CIME) C++ binary
+# built inside Amanzi and driven by an XML ParameterList deck. Do NOT use it for a CIME model
+# (FATES), a namelist-driven one (EcoSIM) or a card-deck one (PFLOTRAN): each has its own
+# template beside this file.
 #
 # ATS-specific things this template carries that no other model needs:
-#   A2MC_ATS_EXE        the ATS binary (read by models/ats/backend.py)
-#   A2MC_ATS_DECK       the XML ParameterList deck that IS the parameter file
-#   A2MC_ATS_MESH       the mesh file the deck references
+#   A2MC_ATS_BINARY       the ATS binary (read by models/ats/backend.py)
+#   A2MC_ATS_DECK         the XML deck that IS the parameter file
+#   A2MC_ATS_RUNTEMPLATE  the Slurm run template the backend renders per case
+#   A2MC_ATS_MODULES      the runtime environment, the same file the binary was built in
+#
+# Every variable here is one A2MC reads. Replace every <PLACEHOLDER>: a plausible-looking
+# value in its place is worse than the placeholder, because it looks like a working config.
 #
 # Source order — the machine config loads FIRST, and this file loads it for you:
 #     source a2mc_noncime_config.sh          # NON-CIME: not a2mc_config.sh
@@ -22,9 +21,8 @@
 #   Either order works: the machine config is AUTO-SOURCED by this file when it is not
 #   already loaded, so the second line ALONE is enough. Sourcing it explicitly first is
 #   still correct and still the documented order.
-#   Picking the wrong machine config is a common adapter-branch failure
-#   ([[feedback_two_machine_configs_cime_vs_noncime]]).
 # =============================================================================
+
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 export A2MC_USE_CASE_DIR="$(dirname "$SCRIPT_DIR")"
@@ -72,55 +70,119 @@ export A2MC_SITE_NAME="<CASE>"
 export A2MC_SITE_LAT="<LAT>"
 export A2MC_SITE_LON="<LON>"
 
+# The model this site is calibrated with, and the ATS commit its binary is built at.
 export A2MC_MODEL="ats"
-export A2MC_ATS_VERSION="<COMMIT_OR_TAG>"
+# The shared configuration concepts (models/base.py CONCEPT_ROLES), which A2MC code reads.
+# Cleared here, so a value left in this shell by a case of another model cannot survive; each
+# is set again below from this model's own variable, on the line after it.
+unset A2MC_MODEL_BINARY A2MC_MODEL_MODULES A2MC_MODEL_RUNTEMPLATE A2MC_MODEL_PRE_RUN_HOOK A2MC_MODEL_POST_RUN_HOOK A2MC_MODEL_BINARY_SHA256 A2MC_MODEL_COMMIT
+export A2MC_ATS_COMMIT="88356cde"
+export A2MC_MODEL_COMMIT="${A2MC_ATS_COMMIT}"
 
-# ATS has NO PFT axis. Its grouping axis is the mesh REGION / material, and observation
-# targets are already reduced over a region by their `functional` before A2MC sees them
-# — so A2MC_PFTS is deliberately UNSET, not empty-by-oversight.
-# (models/ats/spec.py: grouping_axis="region", default_groups=())
+# ATS has NO PFT axis. Its grouping axis is the mesh REGION, and an observation is already
+# reduced over its region by the deck's `functional` before A2MC sees it, so A2MC_PFTS is
+# deliberately unset, not empty by oversight (models/ats/spec.py: grouping_axis="region").
 
 # -----------------------------------------------------------------------------
 # 2. MODEL PATHS
 # -----------------------------------------------------------------------------
-# The pinned source tree. Push model-source work to the `fork` remote ONLY, never
-# upstream ([[feedback_model_source_push_fork_only]]).
-export A2MC_MODEL_PATH="${A2MC_MODEL_PATH:-<PATH_TO_ATS_CHECKOUT>}"
+# The ATS source checkout at the commit above: the src/physics/ats submodule of the Amanzi tree
+# the binary is built in. Push model-source work to its `fork` remote only, never upstream.
+# A plain export, not ${A2MC_MODEL_PATH:-...}: this case's checkout must win over one set earlier,
+# by the machine config while a model is being onboarded or by another case sourced in this shell.
+export A2MC_MODEL_PATH="<PATH_TO_ATS_CHECKOUT>"
 
-# The binary. BIND A RUN TO AN ARCHIVED BINARY, never a live build path: the build tree
-# is shared and a queued job resolves its exe at RUN time
-# ([[feedback_bind_runs_to_archived_binaries]]).
-export A2MC_ATS_EXE="${A2MC_ATS_EXE:-<PATH_TO_ARCHIVED_ats_BINARY>}"
+# The ARCHIVED binary (tools/model_archive_build.sh), never the live build tree: a queued job
+# resolves its executable when it runs, and a rebuild in between would change what runs.
+# models/ats/BUILD.md has the build.
+# A plain export, as for the model path: this case's binary wins over one set earlier.
+# The folder holding each model's archived binaries, <root>/<Model>/build_archive, which
+# tools/binary_archive_manifest.py reads; point this case's binary at an archive under it.
+export A2MC_BINARY_ARCHIVE_ROOT="<PATH_TO_BINARY_ARCHIVE_ROOT>"
+export A2MC_ATS_BINARY="<PATH_TO_ARCHIVED_ats_BINARY>"
+export A2MC_MODEL_BINARY="${A2MC_ATS_BINARY}"
 
-# The case bundle (XML deck, mesh, forcing, reference observations).
-export A2MC_ATS_CASE_DIR="${A2MC_ATS_CASE_DIR:-<PATH_TO_CASE_BUNDLE_DIR>}"
-export A2MC_ATS_DECK="${A2MC_ATS_CASE_DIR}/<deck>.xml"
-export A2MC_ATS_MESH="${A2MC_ATS_CASE_DIR}/<mesh>.exo"
-export A2MC_ATS_REFERENCE_OBS="${A2MC_ATS_CASE_DIR}/<reference observations>"
+# The runtime environment: the same file the binary was built in, so a run meets the MPI and
+# shared libraries it was linked against. Rendered into the run script as {{MODULES}}.
+export A2MC_ROOT="$(dirname "$(dirname "$A2MC_USE_CASE_DIR")")"
+export A2MC_ATS_MODULES="source ${A2MC_ROOT}/models/ats/build_scripts/perlmutter_env.sh"
+export A2MC_MODEL_MODULES="${A2MC_ATS_MODULES}"
+export A2MC_ATS_RUNTEMPLATE="${A2MC_ROOT}/models/ats/runtemplates/hpc_standalone.sh.tmpl"
+export A2MC_MODEL_RUNTEMPLATE="${A2MC_ATS_RUNTEMPLATE}"
 
-# -----------------------------------------------------------------------------
-# 3. CALIBRATION INPUTS
-# -----------------------------------------------------------------------------
-export A2MC_PARAM_LIST_FILE="${A2MC_USE_CASE_DIR}/parameters/<case>_param_list.csv"
-export A2MC_TARGETS_FILE="${A2MC_USE_CASE_DIR}/validation/targets.yaml"
+# The case's deck. Give it ABSOLUTE input paths (scripts/derive_ats_deck.py with
+# `absolute_paths: true` in its spec), so a copy runs from any case directory. The deck's mesh,
+# forcing and restart files live on project storage, not in this repository.
+export A2MC_ATS_DECK="${A2MC_ATS_DECK:-<PATH_TO_CASE_DECK>.xml}"
 
-# The base deck a round perturbs. For round N>1 this is the round's CORRECTED base,
-# not the prior dead/stale one — a fresh sensitivity screen on a stale base is void.
+# The BASE parameter file is the deck itself: ATS has no separate parameter file, and every
+# per-case deck is written from this one. For round N>1 it is that round's corrected base.
 export A2MC_BASE_PARAM_FILE="${A2MC_BASE_PARAM_FILE:-${A2MC_ATS_DECK}}"
 
 # -----------------------------------------------------------------------------
-# 4. RUN / SCHEDULER
+# 3. PARAMETER + VALIDATION FILES
 # -----------------------------------------------------------------------------
-# Read by models/ats/backend.py. Leave A2MC_SUBMIT_CMD unset to run locally.
-export A2MC_CASE_ROOT="${A2MC_CASE_ROOT:-<PATH_TO_CASE_OUTPUT_ROOT>}"
-export A2MC_MPI_LAUNCH="${A2MC_MPI_LAUNCH:-srun}"
-# export A2MC_SUBMIT_CMD="sbatch"
+export A2MC_PARAM_LIST_FILE="${A2MC_USE_CASE_DIR}/parameters/ats_<case>_param_list.csv"
+export A2MC_ENSEMBLE_MATRIX_FILE="${A2MC_USE_CASE_DIR}/parameters/ats_<case>_morris_matrix.txt"
+export A2MC_SALIB_PROBLEM_FILE="${A2MC_USE_CASE_DIR}/parameters/salib_problem_ats_<case>.txt"
+export A2MC_VALIDATION_TARGETS="${A2MC_USE_CASE_DIR}/validation/targets.yaml"
+
+# Count sampled parameters from the list rather than hardcoding, so adding a row cannot
+# silently desynchronise the Morris design.
+export A2MC_N_PARAMS=$(grep -vcE '^#|^name,|^[[:space:]]*$' "$A2MC_PARAM_LIST_FILE" 2>/dev/null || echo 0)
+export A2MC_N_TRAJECTORIES=20
+export A2MC_SAMPLING_SCHEME=morris
 
 # -----------------------------------------------------------------------------
-# 5. WHAT IS NOT WIRED YET — read this before assuming a full round runs
+# 4. ENSEMBLE NAMING / OUTPUT
 # -----------------------------------------------------------------------------
-# `models/ats/backend.py` states its own maturity: "Parameter/output I/O is complete;
-# run wiring is v0.1." Parameter parsing, output parsing and the spec are real; the
-# submit/monitor/extract path is NOT proven end to end, because no ATS case existed
-# until this template. Treat the first case as onboarding the RUN path too, and log
-# what it takes — that is the gap this template exists to let someone close.
+export A2MC_ENSEMBLE_PREFIX="<CASE>_ATS"
+export A2MC_CASE_NAME_PATTERN="<CASE>_case{N}"
+export A2MC_ENSEMBLE_NAME="R1_${A2MC_N_PARAMS}Para_Morris${A2MC_N_TRAJECTORIES}"
+# Project storage, never ~/ : a case directory holds ATS's checkpoint and visualization files.
+# Hard-set (not :-), as every adapter config does, so the ensemble lands in its own tree even when
+# a2mc_config.sh has already exported a FATES A2MC_OUTPUT_ROOT. Override by exporting AFTER sourcing.
+export A2MC_OUTPUT_ROOT="<PATH_TO_ENSEMBLE_OUTPUT_ROOT>"
+export A2MC_OUTPUT_DIR="${A2MC_OUTPUT_ROOT}/${A2MC_ENSEMBLE_NAME}"
+export A2MC_EXTRACTED_DATA="${A2MC_OUTPUT_DIR}_Extract"
+# Each case directory is A2MC_OUTPUT_DIR/<case>, as for every adapter model (models/ats/backend.py).
+
+# -----------------------------------------------------------------------------
+# 5. HPC
+# -----------------------------------------------------------------------------
+export A2MC_HPC_ACCOUNT="${A2MC_HPC_ACCOUNT:-<HPC_ACCOUNT>}"
+export A2MC_HPC_QUEUE="${A2MC_HPC_QUEUE:-regular}"
+export A2MC_HPC_NODES="1"
+export A2MC_HPC_CPUS_PER_TASK="1"
+export A2MC_OMP_NUM_THREADS="1"
+# MPI_RANKS: THIS SITE'S CHOICE, assigned UNCONDITIONALLY (not ${A2MC_HPC_MPI_RANKS:-N}):
+# a2mc_noncime_config.sh, sourced above, already sets a serial default of 1, so a ${VAR:-N}
+# fallback here would never fire. ATS's parallelism is MPI; size it from the mesh and the
+# first test run's cost.
+export A2MC_HPC_MPI_RANKS="<MPI_RANKS>"
+# From the first test run's wall clock, with headroom: a perturbed member can be slower, and a
+# member killed by the wall clock looks like a model failure until its log is read.
+export A2MC_HPC_WALLTIME="<HH:MM:SS>"
+# Where the cases run (A2MC_EXEC_MODE, hpc or local) is a fact about the machine, set in
+# a2mc_noncime_config.sh from the user's answer at setup. Export it here only to override it for
+# this case.
+
+# -----------------------------------------------------------------------------
+# 6. RAG / VERSION ASSOCIATION
+# -----------------------------------------------------------------------------
+export A2MC_RAG_DIR="${A2MC_ROOT}/rag"
+# The orchestrator's alignment hook normally SETS this by matching A2MC_MODEL_PATH against
+# rag/milestones.json. Stated here for the offline agent, which does not run that hook.
+export A2MC_RAG_ACTIVE="ats-88356cde"
+
+# -----------------------------------------------------------------------------
+# Summary
+# -----------------------------------------------------------------------------
+echo "=== A2MC site config: ${A2MC_SITE_NAME} (model: ${A2MC_MODEL}) ==="
+echo "  Use case dir:  ${A2MC_USE_CASE_DIR}"
+echo "  Model path:    ${A2MC_MODEL_PATH}"
+echo "  Deck:          ${A2MC_ATS_DECK}"
+echo "  Binary:        ${A2MC_ATS_BINARY}"
+echo "  Params:        ${A2MC_N_PARAMS} (grouping axis: region — ATS has no PFT axis)"
+echo "  Ensemble:      ${A2MC_ENSEMBLE_NAME}"
+echo "  RAG profile:   ${A2MC_RAG_ACTIVE}"

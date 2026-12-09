@@ -1,5 +1,5 @@
 ---
-**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `0340d71b` (see the wiki `index.md`, Patches applied)
+**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `32f5f8c9` (see the wiki `index.md`, Patches applied)
 **Scope:** `drivers/ecosim/{ecosim,EcoSIMAPI}.F90`, `f90src/Main/`, `f90src/Ecosim_mods/`, and the call targets that make up one simulated hour
 **Last verified:** 2026-10-15
 ---
@@ -21,9 +21,9 @@ This page follows one standalone EcoSIM run from `program main` down to the hour
 | 5 | `SetMesh(NHW,NVN,NHE,NVS)` | `:98` | reads the landscape corners from the grid file, sets `JX`, `JY`, `JZ=20` (see [grid_and_mesh.md](grid_and_mesh.md)) |
 | 6 | `InitModules()` | `:100` | allocation and one-time initialisation (§2) |
 | 7 | `readi(NHW,NHE,NVN,NVS)` | `:103` | site, topography and soil-profile input (`f90src/IOutils/readimod.F90:62`) |
-| 8 | `write_modelconfig()` | `:105` | writes `ecosim.setup` if `disp_modelconfig` (`drivers/ecosim/EcoSIMAPI.F90:647-666`) |
+| 8 | `write_modelconfig()` | `:105` | writes `ecosim.setup` if `disp_modelconfig` (`drivers/ecosim/EcoSIMAPI.F90:649-668`) |
 | 9 | `set_sim_type()` | `:107` | startup, continue or branch from `continue_run` and `finidat` (`f90src/Modelconfig/EcoSIMConfig.F90:77-91`) |
-| 10 | `get_sim_len(forc_periods,nperiods)` | `:109` | total simulated years (`f90src/Modelconfig/EcoSIMCtrlMod.F90:165-182`) |
+| 10 | `get_sim_len(forc_periods,nperiods)` | `:109` | total simulated years (`f90src/Modelconfig/EcoSIMCtrlMod.F90:180-197`) |
 | 11 | `frectyp%ymdhs0 = start_date` or the restart date | `:117-124` | the anchor every year-start test compares against |
 | 12 | `hist_htapes_build()`, `get_clm_years()` | `:126`, `:129` | history tapes and climate-year table |
 | 13 | forcing-period loop | `:140-167` | see below |
@@ -39,7 +39,7 @@ The forcing loop is three nested loops. For each period `nn1` (`:140`) it first 
 | 1 | `InitAlloc()` | `:34` | allocates every state type (§2.1) |
 | 2 | `ReadPlantTraitTable()` | `:37` | only if `plant_model .and. .not. ats_cpl_mode`; the live plant-trait reader (`f90src/IOutils/PlantInfoMod.F90:1708`) |
 | 3 | `units%Initailize()` | `:39` | unit-conversion singleton (`f90src/Utils/UnitMod.F90`) |
-| 4 | `InitPlantDisturbance` | `:41` | calls `InitPlantFireMod` (`f90src/Plant_bgc/PlantDisturbsMod.F90:60-63`) |
+| 4 | `InitPlantDisturbance` | `:41` | calls `InitPlantFireMod` (`f90src/Plant_bgc/PlantDisturbsMod.F90:62-65`) |
 | 5 | `InitUptake` | `:43` | root-uptake work arrays (`f90src/Plant_bgc/UptakesMod.F90`) |
 | 6 | `initNitro` | `:45` | layered soil-BGC work arrays (`f90src/Microbial_bgc/Layers_Micmodel/SoilBGCNLayMod.F90`) |
 | 7 | `InitRedist` | `:47` | `f90src/Balances/RedistMod.F90:63` |
@@ -57,40 +57,40 @@ The single allocation entry point. Order matters for two calls: `InitSOMBGC` run
 
 The file name keeps its original misspelling (`EcoSIMDesctruct`). It mirrors `InitModules`/`InitAlloc`: `MicAPI_cleanup` first (`:59`), then about forty `Destruct*` calls, `DestructTranspNoSalt` only if `.not.salt_model` (`:91-93`), the new `DestructMLDataType` and `DestroyRadiationData` (`:137`, `:139`), and `CleanUpTracerIDs` last (`:140`). A new state type needs its destructor added here.
 
-## 4. `AdvanceModelOneYear` (`drivers/ecosim/EcoSIMAPI.F90:343-571`)
+## 4. `AdvanceModelOneYear` (`drivers/ecosim/EcoSIMAPI.F90:345-573`)
 
 ### 4.1 Annual setup
 
 | step | line | call | condition |
 |---|---|---|---|
-| a | `:394` | `is_first_year = frectyp%yearacc==0` | |
-| b | `:401-403` | read clock stamp `ymdhs`, set `iYearCurrent` | |
-| c | `:407` | `InitControlParms` (`f90src/Ecosim_mods/StartsMod.F90:732-750`) | every year: litter bulk densities, `InitSOMConsts`, `ZERO=1e-16`, `ZERO2=1e-8` |
-| d | `:410-418` | `STARTS` | **only when `ymdhs(1:4)==frectyp%ymdhs0(1:4)`** |
-| e | `:420-426` | `ReadPlantInfo(yearcur,yearclm,...)` | every year if `plant_model` |
-| f | `:429` | `ReadClimSoilForcing(yearcur,yearclm,...)` | every year |
-| g | `:434-439` | `STARTQ(NHW,NHE,NVN,NVS,1,JP)` | **only in the start year**, and `plant_model` |
-| h | `:441-450` | `STARTE` | **only in the start year**, and `soichem_model` |
-| i | `:453-457` | `read_soil_warming_Tref` | if `check_warming_year(iYearCurrent)` |
-| j | `:459` | `DazCurrYear = etimer%get_days_cur_year()` | 365 or 366 |
+| a | `:396` | `is_first_year = frectyp%yearacc==0` | |
+| b | `:403-405` | read clock stamp `ymdhs`, set `iYearCurrent` | |
+| c | `:409` | `InitControlParms` (`f90src/Ecosim_mods/StartsMod.F90:732-750`) | every year: litter bulk densities, `InitSOMConsts`, `ZERO=1e-16`, `ZERO2=1e-8` |
+| d | `:412-420` | `STARTS` | **only when `ymdhs(1:4)==frectyp%ymdhs0(1:4)`** |
+| e | `:422-428` | `ReadPlantInfo(yearcur,yearclm,...)` | every year if `plant_model` |
+| f | `:431` | `ReadClimSoilForcing(yearcur,yearclm,...)` | every year |
+| g | `:436-441` | `STARTQ(NHW,NHE,NVN,NVS,1,JP)` | **only in the start year**, and `plant_model` |
+| h | `:443-452` | `STARTE` | **only in the start year**, and `soichem_model` |
+| i | `:455-459` | `read_soil_warming_Tref` | if `check_warming_year(iYearCurrent)` |
+| j | `:461` | `DazCurrYear = etimer%get_days_cur_year()` | 365 or 366 |
 
-The start-year test compares the year of the current clock stamp with the year of `frectyp%ymdhs0`, which is `start_date`, or the restart date on a restart (`drivers/ecosim/ecosim.F90:117-124`). STARTS, STARTQ and STARTE are therefore one-time cold-start initialisers, not annual ones. The comment beside the STARTE call (`EcoSIMAPI.F90:442-446`) and the header of `starte` (`f90src/Ecosim_mods/StarteMod.F90:43-45`) both say "every year"; the condition says otherwise. Plants are re-initialised at each planting by `StartPlants` (`f90src/Plant_bgc/InitPlantMod.F90:38-158`), called from `set_plant_flags` on the planting day (`f90src/Plant_bgc/PlantPhenolMod.F90:225`, `:256`), not by STARTQ.
+The start-year test compares the year of the current clock stamp with the year of `frectyp%ymdhs0`, which is `start_date`, or the restart date on a restart (`drivers/ecosim/ecosim.F90:117-124`). STARTS, STARTQ and STARTE are therefore one-time cold-start initialisers, not annual ones. The comment beside the STARTE call (`EcoSIMAPI.F90:444-448`) and the header of `starte` (`f90src/Ecosim_mods/StarteMod.F90:43-45`) both say "every year"; the condition says otherwise. Plants are re-initialised at each planting by `StartPlants` (`f90src/Plant_bgc/InitPlantMod.F90:38-158`), called from `set_plant_flags` on the planting day (`f90src/Plant_bgc/PlantPhenolMod.F90:225`, `:256`), not by STARTQ.
 
-### 4.2 Day loop (`:466-568`)
+### 4.2 Day loop (`:468-570`)
 
-For `I = 1..DazCurrYear`: optional verbose toggling by `idebug_day`/`idebug_year` (`:469-473`); early return at day `LYRG` when running a regression test (`:474`); `DAY(I,...)` (`:479`, `f90src/Modelforc/DayMod.F90:46-89`); `SetAnnualAccumlators(I,...)` (`:483`, `f90src/Modelforc/YearMod.F90:38`), which zeroes the within-year cumulative diagnostics on day 1 (`YearMod.F90:53-86`). `DAY` sets solar noon from the equation of time (`DayMod.F90:72-76`), applies bio-aerosol deposition at hour 12 (`:77`), updates daily accumulators and day length (`:81`), sets the tillage mixing fraction and automatic irrigation (`:83`, `TillageandIrrigationEvents`, `:219`), and under `ldo_sp_mode` interpolates prescribed phenology (`:85`).
+For `I = 1..DazCurrYear`: optional verbose toggling by `idebug_day`/`idebug_year` (`:471-475`); early return at day `LYRG` when running a regression test (`:476`); `DAY(I,...)` (`:480`, `f90src/Modelforc/DayMod.F90:46-89`); `SetAnnualAccumlators(I,...)` (`:485`, `f90src/Modelforc/YearMod.F90:38`), which zeroes the within-year cumulative diagnostics on day 1 (`YearMod.F90:53-86`). `DAY` sets solar noon from the equation of time (`DayMod.F90:72-76`), applies bio-aerosol deposition at hour 12 (`:77`), updates daily accumulators and day length (`:81`), sets the tillage mixing fraction and automatic irrigation (`:83`, `TillageandIrrigationEvents`, `:219`), and under `ldo_sp_mode` interpolates prescribed phenology (`:85`).
 
-### 4.3 Hour loop (`:486-555`)
+### 4.3 Hour loop (`:488-557`)
 
 For `J = 1..24`:
 
-1. On the hour equal to `frectyp%ymdhs0`, clear `lskip_loop`, and on a restart or branch read the restart file and summarise tracer masses (`:491-507`). Hours before that stamp are skipped with only a clock update (`:508-511`), which is how a restart fast-forwards to its stamp.
-2. `PrepHourlyWeather(I,J,...)` (`:518`, `f90src/Modelforc/WthrMod.F90:51`): this hour's forcing, open-top-chamber and infrared warming (`WthrMod.F90:105-106`).
-3. `Run_EcoSIM_one_step(yearIJ,...)` (`:522`, §5).
-4. `hist_ecosim%hist_update` and `hist_update_hbuf` (`:526`, `:530`).
+1. On the hour equal to `frectyp%ymdhs0`, clear `lskip_loop`, and on a restart or branch read the restart file and summarise tracer masses (`:493-509`). Hours before that stamp are skipped with only a clock update (`:510-513`), which is how a restart fast-forwards to its stamp.
+2. `PrepHourlyWeather(I,J,...)` (`:520`, `f90src/Modelforc/WthrMod.F90:51`): this hour's forcing, open-top-chamber and infrared warming (`WthrMod.F90:105-106`).
+3. `Run_EcoSIM_one_step(yearIJ,...)` (`:524`, §5).
+4. `hist_ecosim%hist_update` and `hist_update_hbuf` (`:528`, `:532`).
 5. Clock update, end-of-run and restart-write tests (`:534-538`), tape wrap-up (`:542`), restart write if due (`:545-550`).
 
-After the hour loop, `WriteBBGCFORC` if `do_bgcforc_write` (`:562-566`).
+After the hour loop, `WriteBBGCFORC` if `do_bgcforc_write` (`:564-568`).
 
 ## 5. One hour: `Run_EcoSIM_one_step` (`drivers/ecosim/EcoSIMAPI.F90:37-128`)
 
@@ -111,9 +111,9 @@ After the hour loop, `WriteBBGCFORC` if `do_bgcforc_write` (`:562-566`).
 
 ### 5.1 `PlantModel` (`f90src/APIs/PlantMod.F90:37-107`)
 
-Dynamic plants (`ldo_sp_mode=.false.`, the default): `PrepLandscapeGrazing` once (`:53`), then for every column `PlantAPISend` (`:71`), **`EnterPlantBalance` (`:73`)**, `SeedDeposition` at `J==1` (`:75-79`), `PhenologyUpdate` (`:82`, `f90src/Plant_bgc/PlantPhenolMod.F90:46`), `RootUptakes` (`:85`, `f90src/Plant_bgc/UptakesMod.F90:51`; stomata, canopy water and root water, nutrient and O2 uptake), `GrowPlants` (`:88`, `f90src/Plant_bgc/GrosubsMod.F90:61-122`), `extracts` (`:91`, `f90src/Plant_bgc/ExtractsMod.F90:34`), `ReSeedPlants` (`:93`), **`ExitPlantBalance` (`:95`)**, `PlantAPIRecv` (`:97`).
+Dynamic plants (`ldo_sp_mode=.false.`, the default): `PrepLandscapeGrazing` once (`:53`), then for every column `PlantAPISend` (`:71`), **`EnterPlantBalance` (`:73`)**, `SeedDeposition` at `J==1` (`:75-79`), `PhenologyUpdate` (`:82`, `f90src/Plant_bgc/PlantPhenolMod.F90:46`), `RootUptakes` (`:85`, `f90src/Plant_bgc/UptakesMod.F90:52`; stomata, canopy water and root water, nutrient and O2 uptake), `GrowPlants` (`:88`, `f90src/Plant_bgc/GrosubsMod.F90:61-122`), `extracts` (`:91`, `f90src/Plant_bgc/ExtractsMod.F90:37`), `ReSeedPlants` (`:93`), **`ExitPlantBalance` (`:95`)**, `PlantAPIRecv` (`:97`).
 
-Inside `GrowPlants`, each active PFT runs `GrowOnePlant` (`GrosubsMod.F90:104`; branches via `GrowOneBranch`, roots via `RootBGCModel`, then `PlantNonstElmTransfer`, `:308-328`), then **`RemoveBiomassByDisturbance` (`:106`)**, which carries harvest, cutting, thinning, tillage effects on plants, grazing and plant fire ([../balances_and_disturbances/disturbances.md](../balances_and_disturbances/disturbances.md)), then `ResetDeadPlant` (`:109`). After the PFT loop, `Live2DeadTransformation` (`:117`) decays standing dead to surface litter.
+Inside `GrowPlants`, each active PFT runs `GrowOnePlant` (`GrosubsMod.F90:104`; branches via `GrowOneBranch`, roots via `RootBGCModel`, then `PlantNonstElmTransfer`, `:309-329`), then **`RemoveBiomassByDisturbance` (`:106`)**, which carries harvest, cutting, thinning, tillage effects on plants, grazing and plant fire ([../balances_and_disturbances/disturbances.md](../balances_and_disturbances/disturbances.md)), then `ResetDeadPlant` (`:109`). After the PFT loop, `Live2DeadTransformation` (`:117`) decays standing dead to surface litter.
 
 Prescribed phenology (`ldo_sp_mode=.true.`): only `PlantUptakeAPISend`, `ROOTUPTAKES`, `extracts`, `PlantUPtakeAPIRecv` (`PlantMod.F90:60-68`); no growth, no balance check, no disturbance.
 
@@ -141,7 +141,7 @@ program main                                   drivers/ecosim/ecosim.F90:1
   readi                                        IOutils/readimod.F90:62
   loop periods / repeats / climate years       ecosim.F90:140-167
     set_ecosim_solver                          Ecosim_mods/StartsMod.F90:952
-    AdvanceModelOneYear                        EcoSIMAPI.F90:343
+    AdvanceModelOneYear                        EcoSIMAPI.F90:345
       InitControlParms (every year)
       [start year] STARTS, STARTQ, STARTE
       ReadPlantInfo, ReadClimSoilForcing (every year)

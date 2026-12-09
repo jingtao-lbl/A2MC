@@ -769,7 +769,11 @@ def score_candidates(model, targets: Sequence[Target], U, lower, upper,
         it. `V_mean` is `V` at the posterior mean, an optimistic plug-in, not `E[V]`;
       * `sd_ratio` (n, T), the posterior sd over the std of that target's training values
         (`model.target_sd_`), both in the fitted space: near 1, the prediction is at prior
-        variance and the pick is driven by uncertainty, not by the mean.
+        variance and the pick is driven by uncertainty, not by the mean;
+      * `p_feasible`, the predicted P(V <= 1): `p_viable` times the product over targets of
+        P(target inside its band) under the independent per-target posteriors. Independence
+        ignores correlation between targets (docs/42 section 8), and the stage-S4 PLATEAU rule
+        reads its maximum over the scan.
 
     Transforms are read from `model.spec`, whose targets must align with `targets`
     (`check_alignment`). A non-finite alpha is a RuntimeError.
@@ -796,7 +800,11 @@ def score_candidates(model, targets: Sequence[Target], U, lower, upper,
         hull_distance, in_hull = model.hull(native)
     else:
         p_viable, hull_distance, in_hull = np.empty(0), np.empty(0), np.empty(0, dtype=bool)
-    alpha = p_viable * ei
+    # VIABILITY UNKNOWN (`models/surrogate/viability.py`): the case's collapsed runs are fewer than
+    # its declared minimum, so no classifier was fitted and P(viable) is reported as NaN. The
+    # acquisition then ranks on expected improvement alone; the NaN stays in the report.
+    unknown = getattr(model, "viability_status_", None) == "unknown"
+    alpha = (np.where(np.isnan(p_viable), 1.0, p_viable) if unknown else p_viable) * ei
     if not np.all(np.isfinite(alpha)):
         bad = np.flatnonzero(~np.isfinite(alpha))
         raise RuntimeError(f"alpha is non-finite for {len(bad)} of {n} candidates (first rows "
@@ -820,10 +828,16 @@ def score_candidates(model, targets: Sequence[Target], U, lower, upper,
         tsd = np.asarray(tsd, dtype=float)
         with np.errstate(divide="ignore", invalid="ignore"):
             sd_ratio = np.where(tsd > 0, sd / np.where(tsd > 0, tsd, 1.0), np.nan)
+    sdf = np.maximum(sd, sd_floor(targets, transforms)[None, :])
+    p_band = np.ones(n)
+    for j, (t, tr) in enumerate(zip(targets, transforms)):
+        p_band = p_band * band_probability(mu[:, j], sdf[:, j], t.observed * (1.0 - t.uncertainty),
+                                           t.observed * (1.0 + t.uncertainty), tr)
     return {"alpha": alpha, "ei": ei, "p_viable": p_viable,
             "hull_distance": np.asarray(hull_distance, dtype=float),
             "in_hull": np.asarray(in_hull, dtype=bool), "predicted": predicted,
-            "V_mean": V_mean, "binding": binding, "sd_ratio": sd_ratio}
+            "V_mean": V_mean, "binding": binding, "sd_ratio": sd_ratio,
+            "p_feasible": (p_band if unknown else p_viable * p_band)}
 
 
 @dataclass
@@ -936,6 +950,23 @@ def _feasibility_maximin(U: np.ndarray, anchors: np.ndarray, q: int, weights,
     rest[first] = False
     fill = maximin_batch(U, np.vstack([anchors, U[first]]), q - len(first), admissible=rest)
     return np.concatenate([first, fill]).astype(int), len(fill)
+
+
+def _feasibility_record(sc: Dict[str, np.ndarray], cset: np.ndarray,
+                        admissible: np.ndarray) -> Dict[str, Any]:
+    """The largest predicted P(V <= 1) over the scored candidates, the quantity stage S4's
+    PLATEAU rule tests against its threshold. `max_admissible` is over the candidates a pick may
+    be drawn from (inside the hull, not on an observed row) and is None when there are none;
+    `max_any` is over every candidate, out-of-hull extrapolation included."""
+    pf = np.asarray(sc["p_feasible"], dtype=float)
+    rec: Dict[str, Any] = {"max_any": float(pf.max()) if len(pf) else None,
+                           "max_admissible": None, "argmax_candidate_set": None,
+                           "argmax_V_mean": None, "independence": "product over the per-target posteriors"}
+    if admissible.any():
+        j = int(np.argmax(np.where(admissible, pf, -np.inf)))
+        rec.update(max_admissible=float(pf[j]), argmax_candidate_set=str(cset[j]),
+                   argmax_V_mean=float(sc["V_mean"][j]))
+    return rec
 
 
 def _scan_vs_local(sc: Dict[str, np.ndarray], cset: np.ndarray,
@@ -1107,6 +1138,7 @@ def propose_batch(model, targets: Sequence[Target], lower, upper, X_obs, V_obs, 
             "hull_distance": float(base["hull_distance"][j_free]),
             "in_hull": bool(in_hull[j_free]), "V_mean": float(base["V_mean"][j_free])},
         "scan_vs_local": _scan_vs_local(base, cset, admissible),
+        "p_feasible": _feasibility_record(base, cset, admissible),
         "max_alpha_by_pick": []}
     notes: List[str] = []
     T = len(targets)
@@ -1206,9 +1238,15 @@ def _cold_start(model, targets, lower, upper, X_obs, U_obs, V_obs, viable, live,
     admissible = ~too_close
 
     classifier = None
-    if model is not None:
+    # A surrogate whose viability is UNKNOWN (`models/surrogate/viability.py`) fitted no classifier,
+    # so its P(viable) is NaN and weights nothing: the picks are plain maximin.
+    unknown = model is not None and getattr(model, "viability_status_", None) == "unknown"
+    if model is not None and not unknown:
         weights = np.asarray(model.viability(unit_to_native(U, lower, upper)), dtype=float)
         variant = "feasibility_maximin(surrogate_viability)"
+    elif unknown:
+        weights = None
+        variant = "maximin(viability_unknown)"
     elif viable.any() and (~viable).any():
         from models.surrogate.learners import make_classifier
 

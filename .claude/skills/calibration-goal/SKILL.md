@@ -8,13 +8,17 @@ modes:
   nutrient_pathway: any
   scope: [calibration]
   summary: "Run-to-convergence driver: advances the offline 7-phase loop to CONVERGED, pausing only at the human gates. Model-agnostic."
+gates:                     # the checkers that judge this skill's steps; the field runs nothing
+  - tool: tools/check_workflow_state_offline.py   # check 9: the case's workflow state file is valid; errors block, warnings print
+    when: commit
+    blocks: true
 ---
 
 <!-- ─────────────────────────── At a glance ─────────────────────────── -->
 ```text
 each invocation (or re-invocation):
   st = WorkflowStateOffline.find_latest()
-  na = st.resolve_next_action()          # done | run_phase(N) | gate
+  na = st.resolve_next_action()          # done | run_phase(N) | close | gate
   classify at runtime:
      converged / limit  → DONE   (Phase 7; summarize the round)
      HPC in flight       → WAIT   (arm monitors; stop — a trigger resumes you)
@@ -36,6 +40,7 @@ rationale: **`docs/43`**.
 harness provides. It takes **no** dependency on any platform feature. A harness stop-guard (e.g. Claude
 Code's `/goal` — "check a goal before stopping") can *optionally harden* the "don't stop early" habit,
 but is never required; where absent, you apply the stop-classification below yourself.
+In this repository under Claude Code, check 7 of `.claude/hooks/check-records-on-stop.py` is one: at the end of a turn in which you wrote to a case, it blocks the stop once when that case's `resolve_next_action()` is `run_phase` or `close` (not a gate, not `done`, not the design phase) and no run in the round's ledger is still in flight. Answer it by continuing, or by naming the gate the state does not show.
 
 ## When to use (vs. onboard-session vs. a single phase skill)
 
@@ -70,7 +75,7 @@ requested. Timers are session-only, so re-arm at session start
    ```python
    from tools.workflow_state_offline import WorkflowStateOffline
    st = WorkflowStateOffline.find_latest()
-   na = st.resolve_next_action()   # NextAction(kind, phase, detail); kind ∈ {done, run_phase, gate}
+   na = st.resolve_next_action()   # NextAction(kind, phase, detail); kind ∈ {done, run_phase, close, gate}
    ```
 3. **Classify + act** (the runtime overlay on top of the pure resolver — WAIT and the KB/irreversible
    gates depend on `squeue`/monitors, not on state):
@@ -130,6 +135,8 @@ are correct stops; a silent halt with an actionable next step is the failure mod
 (FM-3, docs/35).
 
 ## The gates — pause, hand back to the human (never drive past)
+
+A decision a person must make that will outlast the turn is put on the case board as it is surfaced (`python3 tools/case_state.py decide open --case <case> --owner PI --subject ...`), so it waits where that person looks. When they decide, record their words (`python3 tools/case_state.py excerpt --case <case> --item D<n> --quote "<their words>" --transcript <session file> --append-to <a free-form session log>`; never a phase log, which its writer rewrites whole and the pointer would lose its line) and close it (`python3 tools/case_state.py decide --case <case> close D<n> --outcome ... --confirmed-by PI --where <the pointer> --quote "<their words>"`); a Phase-6 decision is also written into `phase6_decision` as gate 1 says.
 
 1. **Phase-6 converge / redesign / stop-model-dev** — the hard fork. **The round report is already
    written when this gate is surfaced** (the resolver routes `close(round_close)` first), so the human

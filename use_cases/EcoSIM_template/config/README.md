@@ -97,12 +97,14 @@ If a case ever genuinely needs its own manifest — a private archive root, a di
 
 ```bash
 export A2MC_ECOSIM_BINARY="${A2MC_MODEL_PATH}/build/Linux-x86_64-double-Release/bin/ecosim.f90.x"
+export A2MC_MODEL_BINARY="${A2MC_ECOSIM_BINARY}"   # the shared name A2MC reads, set on the next line
 ```
 
 which is the live, mutable path this whole section exists to prevent — so **every case scaffolded from this template starts bound to it by construction**. Until the template is fixed, repoint it before materializing any ensemble:
 
 ```bash
 export A2MC_ECOSIM_BINARY="<archive_root>/<LABEL>/ecosim.f90.x"
+export A2MC_MODEL_BINARY="${A2MC_ECOSIM_BINARY}"   # the shared name A2MC reads, set on the next line
 sha256sum "$A2MC_ECOSIM_BINARY"      # must match the manifest entry for <LABEL>
 ```
 

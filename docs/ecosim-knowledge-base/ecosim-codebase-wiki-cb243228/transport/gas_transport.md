@@ -1,5 +1,5 @@
 ---
-**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `0340d71b` (see the wiki `index.md`, Patches applied)
+**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `32f5f8c9` (see the wiki `index.md`, Patches applied)
 **Scope:** `f90src/Transport/Nonsalt/` (gas phase and gas-water exchange), with the emission assembly in `f90src/Balances/RedistMod.F90`
 **Last verified:** 2026-10-15
 ---
@@ -72,7 +72,7 @@ for CO2, CH4, O2, N2, N2O, H2 and Ar (`idg_beg:idg_NH3-1`, `:561`); NH3 and NH3B
 
 ## 5. Ebullition
 
-`BubbleEffluxM` (`TranspNoSaltSlowMod.F90:2727-2853`) runs once per water iteration when `ldo_transpt_bubbling = .true.` (default, `f90src/Modelconfig/EcoSIMCtrlMod.F90:83`; call at `TranspNoSaltMod.F90:336`):
+`BubbleEffluxM` (`TranspNoSaltSlowMod.F90:2727-2853`) runs once per water iteration when `ldo_transpt_bubbling = .true.` (default, `f90src/Modelconfig/EcoSIMCtrlMod.F90:98`; call at `TranspNoSaltMod.F90:336`):
 
 ```
 DO N3 = NLF_col, NUM_col, -1                                            sweep upward              :2755

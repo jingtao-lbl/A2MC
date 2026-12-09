@@ -1,5 +1,5 @@
 ---
-**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `0340d71b` (see the wiki `index.md`, Patches applied)
+**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `32f5f8c9` (see the wiki `index.md`, Patches applied)
 **Scope:** `f90src/Microbial_bgc/Box_Micmodel/{MicBGCFGMod,MicrobMathFuncMod,MicAutoCplxFGMod}.F90`, `f90src/APIs/MicBGCAPI.F90`, `f90src/Transport/Nonsalt/InitNoSaltTransportMod.F90`, `f90src/Geochem/Layers_chem/SoluteMod.F90`, `f90src/Plant_bgc/{NutUptakeMod,ExtractsMod,RootMod,PlantNonstElmDynMod,PlantBranchMod,StomatesMod}.F90`, `f90src/Balances/RedistMod.F90`, `f90src/Modelforc/Hour1Mod.F90`, `f90src/IOutils/HistData/`
 **Last verified:** 2026-10-15
 ---
@@ -116,7 +116,7 @@ History outputs that report these pools (all registered at cb243228):
 
 ## Step 6. Microbes and roots compete for the same pools
 
-Neither side is served first. Each takes a share of the available pool equal to its share of the previous hour's total demand. The totals are accumulated per layer from the root demands (`REcoNH4DmndSoil_vr(L) += RootNH4DmndSoil_pvr`, `f90src/Plant_bgc/ExtractsMod.F90:294-296`, TotalGasandSoluteUptake) and the microbial demands (`f90src/Balances/RedistMod.F90:1471-1473`, SumMicBGCFluxes), then copied to "previous" at the start of the next hour (`RNH4EcoDmndSoilPrev_vr = REcoNH4DmndSoil_vr`, `f90src/Modelforc/Hour1Mod.F90:1249-1250`, `:1254`, Prep4PlantMicrobeUptake).
+Neither side is served first. Each takes a share of the available pool equal to its share of the previous hour's total demand. The totals are accumulated per layer from the root demands (`REcoNH4DmndSoil_vr(L) += RootNH4DmndSoil_pvr`, `f90src/Plant_bgc/ExtractsMod.F90:305-307`, TotalGasandSoluteUptake) and the microbial demands (`f90src/Balances/RedistMod.F90:1471-1473`, SumMicBGCFluxes), then copied to "previous" at the start of the next hour (`RNH4EcoDmndSoilPrev_vr = REcoNH4DmndSoil_vr`, `f90src/Modelforc/Hour1Mod.F90:1249-1250`, `:1254`, Prep4PlantMicrobeUptake).
 
 - Microbial guild share: `FNH4X = AMAX1(FMN, RNH4DmndSoilHeterPrev(NGL,K)/RNH4EcoDmndSoilPrev)` (`f90src/Microbial_bgc/Box_Micmodel/MicBGCFGMod.F90:2452-2453`, SubstrateAttenf4Compet; NO3 `:2462-2463`, H2PO4 `:2472-2473`), with `FMN = 5.0E-03` (`f90src/Modelpars/NitroPars.F90:145`).
 - Root share: `FNH4X = AMAX1(FracMinRoot4Uptake_rpvr, RootNH4DmndSoilPrev_pvr/RNH4EcoDmndSoilPrev_vr)` (`f90src/Plant_bgc/NutUptakeMod.F90:1255-1256`, UptakeMineralNitrogen; NO3 `:1266-1267`).
@@ -134,7 +134,7 @@ Root uptake per root type N, layer L and plant NZ (`f90src/Plant_bgc/NutUptakeMo
 
 The Vmax, Km and minimum-concentration parameters (`UPMXZH`, `UPKMZH`, `UPMNZH`, `UPMXZO`, ..., `UPMNPO`) are read and documented on the plant roots page (topic 03).
 
-Uptake leaves the soil through `trcs_Soil2plant_uptake_vr(ids,L) += RootNutUptake_pvr(ids,N,L,NZ)` (`f90src/Plant_bgc/ExtractsMod.F90:273`, TotalGasandSoluteUptake), which is the sink in Step 5. It enters the plant in `SummarizeRootSink` (`f90src/Plant_bgc/RootMod.F90:5482`):
+Uptake leaves the soil through `trcs_Soil2plant_uptake_vr(ids,L) += RootNutUptake_pvr(ids,N,L,NZ)` (`f90src/Plant_bgc/ExtractsMod.F90:284`, TotalGasandSoluteUptake), which is the sink in Step 5. It enters the plant in `SummarizeRootSink` (`f90src/Plant_bgc/RootMod.F90:5482`):
 
 ```
 dUptakeN = RootNutUptake_pvr(ids_NH4) + (ids_NH4B) + (ids_NO3) + (ids_NO3B)         (:5682-5683)

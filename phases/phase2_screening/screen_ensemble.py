@@ -391,18 +391,44 @@ def _load_ensemble_simulated_backend(data_dir, targets, config, backend,
         for v in (list(t.variable) if isinstance(t.variable, (list, tuple)) else [t.variable])
              + ([t.denominator] if getattr(t, "denominator", None) else [])
     })
+    # A model that writes one file per variable and tape (DVM-DOS-TEM) has no default tape: each
+    # target names its own (`tape:`), carried in the target's extra fields. Group the variables by
+    # the tape their targets name, as tools/model_evaluate_case.evaluate_model_case does; a model
+    # whose targets name no tape keeps the single call it always had.
+    vars_by_tape: Dict[str, set] = {}
+    for t in targets.values():
+        tape = (getattr(t, "extra", None) or {}).get("tape")
+        if tape and t.variable:
+            vlist = list(t.variable) if isinstance(t.variable, (list, tuple)) else [t.variable]
+            vars_by_tape.setdefault(str(tape), set()).update(
+                vlist + ([t.denominator] if getattr(t, "denominator", None) else []))
+    untaped = sorted(set(variables) - set().union(*vars_by_tape.values())) if vars_by_tape else variables
+
+    def _extract(case_dir):
+        if not vars_by_tape:
+            return backend.extract_history_variables(case_dir, variables)
+        got: Dict[str, Any] = {}
+        if untaped:
+            got.update(backend.extract_history_variables(case_dir, untaped))
+        for tape, vnames in vars_by_tape.items():
+            part = backend.extract_history_variables(case_dir, sorted(vnames), tape=tape)
+            got.update({k: v for k, v in part.items() if k != "time" or len(vars_by_tape) == 1})
+        return got
     if verbose:
         print(f"  [backend:{backend.spec.name}] {len(cases)} completed cases; vars={variables}")
     simulated = {name: [] for name in targets}
     case_numbers, skipped = [], []
+    first_skip_reason = None
     # A reduce that raises becomes NaN below. Silently, a target that fails for EVERY
     # case is indistinguishable from a screened ensemble, so the first reason per
     # target is kept and reported rather than discarded.
     reduce_failures: Dict[str, str] = {}
     for case_id, case_dir in cases:
         try:
-            extracted = backend.extract_history_variables(case_dir, variables)
-        except Exception:
+            extracted = _extract(case_dir)
+        except Exception as exc:
+            if first_skip_reason is None:
+                first_skip_reason = f"case {case_id}: {type(exc).__name__}: {exc}"
             skipped.append(case_id); continue
         # Mask model spval (EcoSIM fill 1e+30) → NaN so peak/mean reductions aren't polluted
         extracted = {k: np.where(np.abs(np.asarray(v, dtype=float)) >= 1e29, np.nan,
@@ -426,6 +452,13 @@ def _load_ensemble_simulated_backend(data_dir, targets, config, backend,
             # silent-NaN failure mode `denominator` had before it was carried through.
             if getattr(t, "observed_series_file", None):
                 tgt["observed_series_file"] = t.observed_series_file
+            # The fields a backend's own reduce reads beyond the ones above (ATS's
+            # discharge_series: the region, the model calendar and the unit conversion).
+            # Passed only for the keys the backend declares, so no other model's targets change.
+            for key in getattr(backend, "TARGET_FIELDS", ()):
+                spec = getattr(t, "extra", None) or {}
+                if key not in tgt and key in spec:
+                    tgt[key] = spec[key]
             try:
                 val = reduce_target(backend, extracted, tgt)
             except Exception as exc:
@@ -443,6 +476,12 @@ def _load_ensemble_simulated_backend(data_dir, targets, config, backend,
             print(f"      {tname}: {reason}")
     if verbose:
         print(f"  [backend:{backend.spec.name}] loaded {len(case_numbers)} cases; skipped {len(skipped)}")
+    if skipped:
+        # Printed unconditionally: a case skipped because its extraction raised is otherwise
+        # indistinguishable from a case that was never there, and when every case is skipped the
+        # caller only learns "No valid cases found".
+        print(f"  [backend:{backend.spec.name}] WARNING — {len(skipped)} case(s) could not be extracted; "
+              f"the first: {first_skip_reason}")
     if use_cache:
         try:
             with open(cache_path, "wb") as f:
@@ -830,7 +869,7 @@ def main():
         if data_dir:
             data_dir = Path(data_dir)
         else:
-            home = os.environ.get('HOME', '~')
+            home = os.environ.get('HOME', '/Users/jingtao')
             data_dir = Path(f'{home}/Desktop/Work/NGEE-Arctic/Kougarok/Results_PlantTraitsCNPEnsemble_wModPval_noADSP2/Kougarok_PlantTraitsCNPEnsemble162_Morris')
 
     # Load targets — the CASE's own first, the Kougarok set only as a fallback.

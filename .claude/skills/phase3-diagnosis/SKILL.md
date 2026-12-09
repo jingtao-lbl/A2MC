@@ -144,12 +144,23 @@ Any `test_*.py` in the folder exposing `test_hypothesis()` is **auto-discovered*
 > single windowed number. Save it self-documenting in `phase_results/{stem}/` (figure + caption + canonical
 > script + data). [[feedback_timeseries_plots_during_diagnosis]]
 
+**Check the conditions the targets grew in, when the case has validation data of a different quantity.** A `process` series in the case's `validation/validation_series.yaml` measures something other than every calibration target: the soil temperature and moisture a biomass-calibrated case grows in, or its productivity and leaf area. It can show whether the simulated conditions explain a target the model misses, such as a soil too warm in winter or too wet in summer, or a growing season too short. Each model has its own script over one shared driver:
+- **FATES:** `python tools/validate_against_observations.py --case use_cases/<Model>_<Case> --run <name>=<extracted monthly file> [--run ...] --out <phase_results/{stem}>/validation --mode diagnostic --round <R> --reason "<what is being diagnosed>"`.
+- **An adapter model:** its own script, `tools/ecosim_validate_against_observations.py`, `tools/pflotran_validate_against_observations.py`, `tools/ats_validate_against_observations.py`, `tools/dvmdostem_validate_against_observations.py` or `tools/ecosys_validate_against_observations.py`, with `--run <name>=<case directory>` and the same other options. Each series names what it reads in a `model:` block (`tools/model_validate_against_observations.py` states the fields). The PFLOTRAN, ATS and DVM-DOS-TEM scripts also take `--model-start`, the calendar date of the model's time zero, which their output does not carry. ecosys's output carries its years, and its series' `model:` block also names the `tape`, the `cell` and the plant slot, as its targets do.
+
+Every script checks the spec first (`tools/validation_series.py`), reads each series month by month, and writes each month's values (`points.csv`), the metrics, a figure per series and the record of the reading (`consultation.json`). Use it as evidence for a mechanism only, never to rank members or choose parameter values. **A `split` series, a target's own quantity over a period or place the calibration leaves out, is never read before Phase 7.** Reading it, even to diagnose, lets the test data steer the calibration it is meant to test; each script skips it, and refuses one named on the command line.
+
 ## Step 2 — pull evidence (RAG + Memory), verify before asserting
 
 **Run `query-knowledge-base` first, and cite what it writes (required since 2026-10-15).** `python tools/kb_network.py --model <m> --params <the levers in question> --outputs <the failing targets> --case <Model_Case> --out-dir <this log's phase_results/<stem>>` queries the knowledge base's three tiers (technical documents and the codebase wiki; RAG and the two-layer graph; the model and case adaptive memory) and writes `kb_network.md`. Read it, cite it in this log, and name `query-knowledge-base` under **Skills**: `tools/check_calibration_log_conformance.py` C11 and C13 refuse a log without both. Go to model source after it, to CONFIRM. The bullets below go deeper on each tier.
 
 - **RAG/GraphRAG + `docs/fates-knowledge-base/`:** confirm the mechanism behind any parameter
   BEFORE naming it. Never infer a FATES mechanism from a parameter name (root `CLAUDE.md` rule).
+- **Earlier work on the model, before a cause in its STRUCTURE is named.** A cause in the model's
+  structure (a layer, a clamp, a switch, a missing process) may already have been found and fixed
+  by another case on the same model, and recorded only in that case's `use_cases/{Model}_{Case}/memory/model_evolution/`.
+  Run `python3 tools/prior_art.py <the mechanism's nouns> --site <Model_Case>`, which also searches every
+  same-model case's model-evolution records; `tools/step_preflight.py` lists it for a Phase 3 stem.
 - **Adaptive Memory — THE SITE STORE, and it has an API.** Open
   `use_cases/{Model}_{Case}/memory/gained_knowledge/`, **not** the generic repo-root store. This
   matters: `memory/manager.py` is the shared MODULE, and an agent told only to "load site
@@ -180,7 +191,8 @@ Produce the same shape the online `Diagnosis` schema carries (don't skip the dis
 prompt enforces online):
 
 1. **Mechanism inventory** — enumerate every plausible mechanism (nutrient limitation, carbon
-   balance, allocation/PID, competition/ECA, mortality, phenology, sim protocol); rate each and
+   balance, allocation/PID, competition/ECA, mortality, phenology, soil thermal regime and snow,
+   soil hydrology, sim protocol); rate each and
    name the confirming/refuting evidence from Step 1–2.
 2. **Severity** — classify each failing target CRITICAL (>50% error) / HIGH (30–50) / MEDIUM
    (20–30) / LOW (<20).
@@ -224,6 +236,8 @@ operative N:C), `SLA1` to a power-law *coefficient* (not bulk SLA), `NPP_pft` to
 (despite a per-hour unit attr), and `fCHLMESO`/`GRDM` to under-set graft placeholders. So before writing a
 root cause that rests on "parameter X does Y", grep the source for X, read the equation it enters, and cite
 the `file:line`. [[feedback_param_description_can_lie_verify_in_source]] [[feedback_verify_before_acting_triangulate_sources]]
+
+**Cite the routine, not only the line, when a type flag selects the branch.** A parameter a model reads in more than one routine (C3 or C4 photosynthesis, a growth habit, a phenology type) has one line per branch, and the first grep hit is a coin flip. For EcoSIM, list every routine and the case's type flags with `python tools/check_param_branch_sites.py <PARAM> --model-path <checkout> --pft-file <the case's parameter file>` (a non-zero exit means more than one routine reads it), resolve which one this case's flags select, and cite that routine. The source-read reminder names the command the first time EcoSIM source is read in a session (step 4 of [[feedback_param_description_can_lie_verify_in_source]]).
 
 ## Step 4 — cheap test first? (skip-testing inner loop, Phase 3↔4)
 

@@ -1,0 +1,521 @@
+schema: 1
+model: ecosys
+profile: ecosys-8e15619
+source_commit: 8e15619
+new_nodes:
+  parameter:PORT: 'root porosity, m3 m-3 (plant file record 9, field 3, per root population): sets root volume and
+    length per unit root carbon through DMVL, and the root''s gas-to-water exchange rate DFGP, which sets its O2
+    dissolution'
+  mechanism:Shading_Between_Plant_Types: the fraction of direct light (TAUS) and of diffuse light (TAUY) each canopy
+    layer passes to the layers below it, set by the leaf and stalk surface every plant type holds in the layers
+    above; it decides how much of a lower type's leaf area is sunlit and how much diffuse light its shaded leaves
+    receive
+  mechanism:Root_Nodule_Litter_N_To_Soil: the N a root-nodule population loses to senescence and decomposition,
+    added to its soil layer's litterfall and from there to the layer's residue organic N, the pool every plant type
+    rooted in that layer shares; it decomposes and is mineralized there, so a fixing host's nodules add to the soil
+    N other plant types take up
+candidates:
+- id: ecosys-001
+  from: parameter:RSMX
+  relation: affects
+  to: output:SHOOT_C
+  source:
+  - f77src/ecosys_core/startq.f:71 (startq)
+  - f77src/ecosys_core/grosub.f:433-434 (grosub)
+  - f77src/ecosys_core/grosub.f:1125-1127 (grosub)
+  - f77src/ecosys_core/grosub.f:1164-1165 (grosub)
+  - f77src/ecosys_core/grosub.f:1183-1184 (grosub)
+  - f77src/ecosys_core/grosub.f:1322 (grosub)
+  - f77src/ecosys_core/grosub.f:1663-1664 (grosub)
+  - f77src/ecosys_core/grosub.f:1773 (grosub)
+  - f77src/ecosys_core/outpd.f:55 (outpd)
+  claim: 'For a bryophyte type (IGTYP 0, the moss and the lichen) the cuticular resistance sets the whole CO2 conductance
+    of the canopy, and so its carbon gain. RCMX = 1.56*RSMX (startq.f:71); WFNC = 1.0 for IGTYP 0 (grosub.f:433-434),
+    so RSL = RS + (RCMX-RS)*WFNC = RCMX and the conductance is GSL = FMOL/RSL (grosub.f:1125-1127). Carboxylation
+    converges to the diffusion VG = (CO2Q-CO2X)*GSL (grosub.f:1164-1165), the fixed carbon accumulates in CH2O3
+    and CH2O (grosub.f:1183-1184, 1322), enters the branch nonstructural pool CPOOL (grosub.f:1663-1664), from which
+    shoot growth GROSHT = CGROS*DMSHT is drawn (grosub.f:1773), written as SHOOT_C = WTSHT/AREA (outpd.f:55). A
+    higher RSMX therefore lowers a bryophyte''s fixation and shoot carbon. Condition: the route is unconditional
+    only for IGTYP 0; for a vascular type WFNC follows turgor and RCMX binds only as turgor falls. The graph holds
+    RSMX controlling leaf CO2 conductance and affecting GPP, and no route from RSMX to shoot carbon.'
+  prompted_by: 'Ecosys_Kougarok R1 c00, arms A4 and B4 (job 62487158): the lichen''s RSMX 500 to 2000 lowered the
+    lichen''s 2016 peak 45% to 69% at g1, g2 and g5 on cases 0 and 298 (stem 20261203g, R1_c00_rethink_readings.txt);
+    the graph reaches neither SHOOT_C nor LEAF_C from RSMX within four edges (stem 20261203g, kb_network.md)'
+  found: 2026-12-03
+  review: accepted
+  review_note: 'agent, 2026-12-03, cycle-end review: each citation re-read at 8e15619 (the round binary''s commit,
+    the checkout''s HEAD), from RCMX through the bryophyte branch''s conductance and the converged fixation to the
+    branch pool, shoot growth and the SHOOT_C column; the bryophyte-only condition is stated in the claim'
+  source_commit: 8e15619
+  promoted_from: use_cases/Ecosys_Kougarok/reports/20261203a_R1_cycle0_the_evergreen_shrubs_leaf_nc_band_and_the_moss_in_the_lichens_place/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-12-03'
+- id: ecosys-002
+  from: parameter:RSMX
+  relation: affects
+  to: output:WTR_3
+  source:
+  - f77src/ecosys_core/startq.f:70 (startq)
+  - f77src/ecosys_core/uptake.f:547-548 (uptake)
+  - f77src/ecosys_core/uptake.f:577 (uptake)
+  - f77src/ecosys_core/uptake.f:649-650 (uptake)
+  - f77src/ecosys_core/extract.f:102 (extract)
+  - f77src/ecosys_core/redist.f:4430-4431 (redist)
+  - f77src/ecosys_core/redist.f:9292-9293 (redist)
+  - f77src/ecosys_core/outsd.f:117 (outsd)
+  claim: 'The cuticular resistance sets a plant''s water loss, which its roots draw from each rooted soil layer.
+    RSMH = RSMX/3600 (startq.f:70) and the canopy resistance is RC = RSMN + (RSMH-RSMN)*EXP(RCS*PSILG) (uptake.f:547-548);
+    transpiration is EP = EX*RA/(RA+RC) (uptake.f:577); each root population''s uptake from layer L is UPWTR, bounded
+    by the layer''s available water (uptake.f:649-650), summed over plants into TUPWTR (extract.f:102), which is
+    added to the layer''s water VOLW (redist.f:4430-4431), whose volumetric fraction THETWZ (redist.f:9292-9293)
+    is written as the layer-3 water column (outsd.f:117). A higher RSMX therefore lowers the water a plant draws
+    from layer 3. Condition: unconditional only where RCS is 0, which makes RC = RSMH at any water potential (both
+    bryophyte files of this case carry RCS 0); for RCS below 0 the term binds only as canopy turgor falls; and only
+    where the plant''s roots reach layer 3.'
+  prompted_by: 'Ecosys_Kougarok R1 c00: arms B4 and B6 differ only in the moss''s RSMX (150 and 600) and give a
+    g2 layer-3 water of 0.2105 and 0.4951 at similar g2 moss stands; arm A5 (moss RSMX 600) wets the g1 layer-3
+    water +14% (stem 20261203g, R1_c00_rethink_readings.txt); the graph reaches no soil water output from RSMX'
+  found: 2026-12-03
+  review: accepted
+  review_note: 'agent, 2026-12-03, cycle-end review: each citation re-read at 8e15619 (the round binary''s commit,
+    the checkout''s HEAD), from the resistance through transpiration, the per-layer uptake and its sum, the layer
+    water update, to the column the soil output writes (outsd.f:117); the conditions (RCS 0 for the unconditional
+    case, roots reaching layer 3) are stated in the claim'
+  source_commit: 8e15619
+  promoted_from: use_cases/Ecosys_Kougarok/reports/20261203a_R1_cycle0_the_evergreen_shrubs_leaf_nc_band_and_the_moss_in_the_lichens_place/graph_gap_candidates.yaml#G2
+  promoted_at: '2026-12-03'
+- id: ecosys-003
+  from: parameter:PORT
+  relation: controls
+  to: mechanism:Root_O2_Uptake_And_Aeration
+  source:
+  - f77src/ecosys_core/startq.f:356-358 (startq)
+  - f77src/ecosys_core/uptake.f:1350 (uptake)
+  - f77src/ecosys_core/uptake.f:1716 (uptake)
+  claim: Root porosity sets root volume per unit root carbon, DMVL = 1.0E-06/(0.05*(1-PORT)), with PORTX = PORT**1.33
+    and the radial path term RRADP from it (startq.f:356-358), and the rate constant for gas equilibration between
+    the root's gaseous and aqueous phases, DFGP = AMIN1(1.0, XNPD*SQRT(PORT)*TFND) (uptake.f:1350), which sets the
+    root's O2 dissolution ROXDF1 (uptake.f:1716) and so its O2 supply. PORT is not a node of the graph, so neither
+    its aeration route nor its root-length route (RTLG1X and RTLG2X from DMVL, startq.f:359-360) is reachable from
+    it.
+  prompted_by: 'Ecosys_Kougarok R1 c00, arm A3 (job 62487158): the evergreen shrub''s PORT 0.05 to 0.1833 at case
+    0 raised its g2 2016 peak 27% and lowered its g5 peak 21% (stem 20261203g, R1_c00_rethink_readings.txt); PORT
+    is not a parameter node of ecosys-8e15619 (stem 20261203g, kb_network.md)'
+  found: 2026-12-03
+  review: accepted
+  review_note: 'agent, 2026-12-03, cycle-end review: each citation re-read at 8e15619 (the round binary''s commit,
+    the checkout''s HEAD), routines named by graph_gaps.py annotate; DFGP''s meaning taken from its own comment
+    at uptake.f:1314 and its use at :1716, which corrected a first draft that called it diffusion through the root;
+    the edge holds for every plant type'
+  source_commit: 8e15619
+  promoted_from: use_cases/Ecosys_Kougarok/reports/20261203a_R1_cycle0_the_evergreen_shrubs_leaf_nc_band_and_the_moss_in_the_lichens_place/graph_gap_candidates.yaml#G3
+  promoted_at: '2026-12-03'
+- id: ecosys-004
+  from: mechanism:Shading_Between_Plant_Types
+  relation: affects
+  to: output:GPP
+  source:
+  - f77src/ecosys_core/hour1.f:2526 (hour1)
+  - f77src/ecosys_core/hour1.f:2528-2529 (hour1)
+  - f77src/ecosys_core/hour1.f:2548 (hour1)
+  - f77src/ecosys_core/hour1.f:2585-2593 (hour1)
+  - f77src/ecosys_core/hour1.f:2605 (hour1)
+  - f77src/ecosys_core/hour1.f:2674-2681 (hour1)
+  - f77src/ecosys_core/hour1.f:2762-2766 (hour1)
+  - f77src/ecosys_core/grosub.f:1093 (grosub)
+  - f77src/ecosys_core/grosub.f:1183-1184 (grosub)
+  - f77src/ecosys_core/grosub.f:1210 (grosub)
+  - f77src/ecosys_core/grosub.f:1300-1301 (grosub)
+  - f77src/ecosys_core/grosub.f:1321 (grosub)
+  - f77src/ecosys_core/grosub.f:1488 (grosub)
+  - f77src/ecosys_core/outpd.f:68 (outpd)
+  claim: 'One plant type''s leaf and stalk area reduces another type''s light and so its gross fixation. HOUR1 walks
+    the canopy layers from the top (hour1.f:2526); the diffuse light entering a layer is attenuated by TAUY of the
+    layer above (hour1.f:2528-2529). In each layer a loop over every plant type (hour1.f:2548) weights each type''s
+    leaf surface TSURF and stalk surface TSURFB by TAUS(L+1) (hour1.f:2585-2593) and adds the intercepting area
+    to STOPSZ (hour1.f:2605), capped at what reaches the layer (hour1.f:2674-2681); STOPS sums it, TAUS(L)=1-STOPS
+    and TAU0(L)=1-TAUS(L) (hour1.f:2762-2766). A C3 branch in layer L fixes on its sunlit leaves at the direct plus
+    diffuse PAR (grosub.f:1093) weighted by TAUS(L+1) (grosub.f:1183-1184), and on its shaded leaves at the diffuse
+    PAR alone (grosub.f:1210) weighted by TAU0(L+1) (grosub.f:1300-1301); both add to CO2F (grosub.f:1321), which
+    accumulates in CARBN (grosub.f:1488), written as GPP = CARBN/AREA (outpd.f:68). Condition: the citations are
+    the C3 path (ICTYP 3, every plant type in this case); the C4 path weights its sunlit and shaded fixation the
+    same way (grosub.f:908-909, 1049-1050). The graph holds each type''s own light absorption (Canopy_Radiation_Absorption,
+    controlled by its optical and clumping parameters) and its own leaf area, and no node for the light one type
+    passes to another.'
+  prompted_by: 'Ecosys_Kougarok R1 c01, arm C1 (job 62528198): the deciduous shrub''s leaf N:C 0.1 to 0.1803 on
+    A4''s configuration took 669.8 g C m-2 of the g2 deciduous shrub and 881.0 of the g2 evergreen, and the g2 moss
+    rose 2.66 times (stem 20261203n, R1_c01_rethink_readings_slot_changes.csv); Phase 4 had read the shade as the
+    evergreen''s alone from the design''s one-at-a-time steps (stem 20261203i); the graph holds no route from one
+    type''s leaf area to another''s light (stem 20261203n, kb_network.md)'
+  found: 2026-12-03
+  review: accepted
+  review_note: 'agent, 2026-12-03, cycle-end review: each citation re-read at 8e15619 (the round binary''s commit,
+    the checkout''s HEAD), from the layer walk and the per-type interception sum in HOUR1 to the sunlit and shaded
+    fixation, the GPP accumulator and its output column in GROSUB and OUTPD; the C3-path condition, and the C4 path''s
+    matching weights, stated in the claim'
+  source_commit: 8e15619
+  promoted_from: use_cases/Ecosys_Kougarok/reports/20261203b_R1_cycle1_the_shade_runs_through_every_shrub_and_saturates/graph_gap_candidates.yaml#G4
+  promoted_at: '2026-12-03'
+- id: ecosys-005
+  from: mechanism:Soil_Bottom_Drainage
+  relation: affects
+  to: output:WTR_TBL
+  source:
+  - f77src/ecosys_core/watsub.f:3987-3988 (watsub)
+  - f77src/ecosys_core/watsub.f:4145-4151 (watsub)
+  - f77src/ecosys_core/hour1.f:2015-2042 (hour1)
+  - f77src/ecosys_core/outsd.f:158 (outsd)
+  claim: 'Bottom drainage lowers the simulated water table. At the bottom layer the multiplier RCHGFU is set to
+    the site''s RCHGDG (watsub.f:3987-3988), and the layer''s micropore and macropore outflows are the unsaturated
+    conductivity times the unit gravity gradient times RCHGFU (watsub.f:4145-4151), so RCHGDG 0 closes the bottom
+    and 1 drains it freely. The water table is the top of the continuous saturated zone: HOUR1 takes the first layer
+    whose air-filled porosity is below THETPW with saturated layers beneath it to the bottom, and interpolates DPTHT
+    within it (hour1.f:2015-2042); the daily water tape writes WTR_TBL = -(DPTHT - CDPTH(NU-1)) (outsd.f:158). Draining
+    the bottom desaturates the column from below and moves that layer down. Holds only where the site declares a
+    water table (IDTBL non-zero, hour1.f:2015).'
+  prompted_by: 'Ecosys_PointReyes R1 c01: RCHGDG 0 to 0.8571 on E1''s configuration (arm E5) took the July-September
+    water table at cell 1 from 0.82 m to 2.82 m (e5_bar_reading.txt, stem 20261203n); across the 125 sampled cases
+    RCHGDG ranked first for the summer table at cells 1, 3 and 5 (rchgdg_skip_test.txt, stem 20261203m).'
+  found: 2026-12-04
+  review: accepted
+  review_note: 'Accepted 2026-12-04. Every citation re-read at 8e15619 in the model checkout: RCHGFU=RCHGD(M2,M1)
+    with RCHGFT=1.0 at the bottom layer (watsub.f:3987-3988); FLWL and FLWHL each end in *RCHGFU*RCHGFT*XNPH (watsub.f:4145-4151);
+    the IDTBL test, the saturated-zone search and both DPTHT assignments (hour1.f:2015-2042); HEAD(50) = -(DPTHT-CDPTH(NU-1))
+    (outsd.f:158). Condition stated in the claim: a declared water table (IDTBL non-zero). The cycle''s runs used
+    the runoff-netting fix build 08f85b2, which changes surface runoff netting, not these lines.'
+  source_commit: 8e15619
+  promoted_from: use_cases/Ecosys_PointReyes/reports/20261204c_R1_cycle1_opening_the_bottom_drains_the_table_and_the_canopies_go/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-12-04'
+- id: ecosys-006
+  from: mechanism:Leaf_Area_And_Canopy_Structure
+  relation: affects
+  to: output:ECO_LAI
+  source:
+  - f77src/ecosys_core/extract.f:57 (extract)
+  - f77src/ecosys_core/extract.f:316 (extract)
+  - f77src/ecosys_core/outsd.f:87 (outsd)
+  claim: 'The ecosystem leaf area ECO_LAI is the sum of every plant type''s leaf area: EXTRACT zeroes ARLFC (extract.f:57)
+    and adds each type''s ARLFP to it (extract.f:316), and the daily carbon tape writes ARLFC over the cell area
+    as ECO_LAI (outsd.f:87). Whatever sets a plant type''s leaf area therefore sets ECO_LAI.'
+  prompted_by: 'Ecosys_PointReyes R1 c01: the cycle''s bar was read on ECO_LAI (read_soil_water_bar.py, stem 20261203n),
+    and E5 and E6 held no summer canopy at cells 1 and 3 against E1''s peaks of 5.07 to 6.37 (e5_bar_reading.txt,
+    e6_bar_reading.txt); the graph gives ECO_LAI no incoming edge.'
+  found: 2026-12-04
+  review: accepted
+  review_note: 'Accepted 2026-12-04. Re-read at 8e15619: ARLFC(NY,NX)=0.0 (extract.f:57), ARLFC=ARLFC+ARLFP(NZ)
+    inside the loop over plant types (extract.f:316), IF(K.EQ.43)HEAD(M)=ARLFC/AREA(3,NU) (outsd.f:87). No condition:
+    the sum runs every step over every plant type present.'
+  source_commit: 8e15619
+  promoted_from: use_cases/Ecosys_PointReyes/reports/20261204c_R1_cycle1_opening_the_bottom_drains_the_table_and_the_canopies_go/graph_gap_candidates.yaml#G2
+  promoted_at: '2026-12-04'
+- id: ecosys-007
+  from: mechanism:Soil_Water_Retention_Curve
+  relation: affects
+  to: output:WTR_5
+  source:
+  - f77src/ecosys_core/hour1.f:762-763 (hour1)
+  - f77src/ecosys_core/watsub.f:1907-1916 (watsub)
+  - f77src/ecosys_core/watsub.f:3328-3329 (watsub)
+  - f77src/ecosys_core/outsd.f:119 (outsd)
+  claim: The retention curve sets how much water each soil layer holds, not only its potential. HOUR1 derives the
+    curve's slopes below and above field capacity, FCD = FCL - WPL and PSD = PSL - FCL, from each layer's log field
+    capacity and wilting point (hour1.f:762-763); WATSUB turns a layer's water content into its matric potential
+    through them, PSISM1 = -EXP(PSIMX + (FCL - LOG(THETA))/FCD*PSIMD) below field capacity (watsub.f:1907-1916),
+    and the total potential that drives water between layers and cells adds gravity and osmotic potential to it
+    (watsub.f:3328-3329). Water moves until those potentials balance, so the curve fixes the contents at which the
+    column settles; the daily water tape writes the fifth layer's content THETWZ(5) as WTR_5 (outsd.f:119). Holds
+    wherever the layer is unfrozen and below saturation.
+  prompted_by: 'Ecosys_PointReyes R1 c00: E2c lowered field capacity and wilting point together on E1''s deck; the
+    30 cm summer soil at cells 2 and 3 fell from 0.385 and 0.378 to 0.327 and 0.346 while the summer water table
+    rose (e2c_bar_reading.txt, stem 20261203b; r01_c00_arms_readings.txt, stem 20261203k); the graph routes the
+    retention curve to the soil water potentials only.'
+  found: 2026-12-04
+  review: accepted
+  review_note: 'Accepted 2026-12-04. Re-read at 8e15619: PSD=PSL-FCL and FCD=FCL-WPL (hour1.f:762-763); the top
+    layer''s PSISM1 from THETW1 through FCD below FC (watsub.f:1907-1916); PSIST1 and PSISTL as PSISM1+PSISH+PSISO
+    on each side of a face (watsub.f:3328-3329); IF(K.EQ.11)HEAD(M)=THETWZ(5) (outsd.f:119). Condition stated in
+    the claim: an unfrozen layer below saturation, where the matric branch applies.'
+  source_commit: 8e15619
+  promoted_from: use_cases/Ecosys_PointReyes/reports/20261204b_R1_cycle0_the_lost_water_was_above_the_soil_and_no_arm_dries_the_summer/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-12-04'
+- id: ecosys-008
+  from: mechanism:C3_Carboxylation
+  relation: affects
+  to: output:ECO_GPP
+  source:
+  - f77src/ecosys_core/grosub.f:1488 (grosub)
+  - f77src/ecosys_core/grosub.f:1492 (grosub)
+  - f77src/ecosys_core/day.f:125 (day)
+  - f77src/ecosys_core/outsd.f:88 (outsd)
+  claim: The ecosystem gross primary production ECO_GPP is the year's sum of every plant type's carbon fixation.
+    Each hour GROSUB adds a branch's fixation CO2F to the plant type's total CARBN (grosub.f:1488) and to the cell's
+    TGPP (grosub.f:1492); DAY resets TGPP to zero (day.f:125), and the daily carbon tape writes TGPP over the cell
+    area as ECO_GPP (outsd.f:88), so the column is a running total that resets each year. For a C3 plant type such
+    as this case's grass, CO2F is the C3 carboxylation's output; a C4 type adds its own CO2F the same way.
+  prompted_by: 'Ecosys_PointReyes R1 c00: E4''s bar was read on ECO_GPP (extract_gpp_by_case.py), and E4 (CNRT 0.025
+    to 0.012) took the cells with at least 100 g C m-2 yr-1 from 4 to 1 (e4_e2c_gpp_by_cell_2021_2025.csv, stem
+    20261203b); the graph gives ECO_GPP no incoming edge.'
+  found: 2026-12-04
+  review: accepted
+  review_note: 'Accepted 2026-12-04. Re-read at 8e15619: CARBN=CARBN+CO2F (grosub.f:1488) and TGPP=TGPP+CO2F (grosub.f:1492)
+    in GROSUB''s hourly branch loop; TGPP=0.0 in DAY (day.f:125); IF(K.EQ.44)HEAD(M)=TGPP/AREA(3,NU) (outsd.f:88).
+    Condition stated in the claim: the edge is drawn from the C3 mechanism because this case''s grass is C3; a C4
+    type adds its CO2F the same way.'
+  source_commit: 8e15619
+  promoted_from: use_cases/Ecosys_PointReyes/reports/20261204b_R1_cycle0_the_lost_water_was_above_the_soil_and_no_arm_dries_the_summer/graph_gap_candidates.yaml#G2
+  promoted_at: '2026-12-04'
+- id: ecosys-009
+  from: parameter:CNLF
+  relation: controls
+  to: mechanism:C3_Carboxylation
+  source:
+  - f77src/ecosys_core/grosub.f:101-102 (grosub)
+  - f77src/ecosys_core/grosub.f:339 (grosub)
+  - f77src/ecosys_core/grosub.f:343 (grosub)
+  - f77src/ecosys_core/grosub.f:347 (grosub)
+  - f77src/ecosys_core/grosub.f:354 (grosub)
+  - f77src/ecosys_core/grosub.f:667 (grosub)
+  - f77src/ecosys_core/grosub.f:1844 (grosub)
+  - f77src/ecosys_core/grosub.f:1774 (grosub)
+  - f77src/ecosys_core/grosub.f:1860-1861 (grosub)
+  - f77src/ecosys_core/stomate.f:200 (stomate)
+  - f77src/ecosys_core/stomate.f:433 (stomate)
+  - f77src/ecosys_core/stomate.f:450 (stomate)
+  - f77src/ecosys_core/stomate.f:399 (stomate)
+  claim: 'The maximum leaf N:C sets a leaf''s rubisco capacity. New leaf N is GROLF*CNLFB*(ZPLFM+ZPLFD*CNPG), between
+    0.33 and 1 times the ceiling by the branch''s N and P status (grosub.f:101-102, 1774), with CNLFB the leaf ratio
+    CNLFW (grosub.f:667), which is FWODB(0)*CNSTK+FWODB(1)*CNLF (grosub.f:354) and so equals CNLF, since both arms
+    of the woody test set FWODB(1) to 1 and FWODB(0) to 0 (grosub.f:339, 343, 347). Each node''s share of it is
+    GRON=ALLOCL*GROLFN (grosub.f:1844), and leaf protein WSLF grows by AMIN1(GRON*CNWS, GROP*CPWS), the smaller
+    of the N and P routes (grosub.f:1860-1861). STOMATE takes the protein per leaf area WSDN=WSLF/ARLF (stomate.f:200),
+    the rubisco density VCDN=RUBP*WSDN (stomate.f:433) and the C3 capacity VCGRO=VCMX*TFN1*VCDN (stomate.f:450),
+    so a lower CNLF builds leaves with less rubisco per leaf area. Conditions: it acts through the N route where
+    that is the smaller of the two, and where the P route is smaller leaf protein follows the leaf P instead; line
+    450 is the C3 branch (ICTYP 3), and the C4 branch''s bundle-sheath rubisco takes the same form at stomate.f:399.
+    The graph holds CNLF''s routes to shoot growth and respiration and an indirect edge to GPP, and no edge to the
+    carboxylation mechanism that VCMX controls.'
+  prompted_by: 'Ecosys_Kougarok R1 c02, runs E2 and E3 (job 62592232): the graminoid''s CNLF_3 at 0.07 and 0.05
+    on C4''s configuration left its g5 shoot carbon at 0.428 and 0.128 of E0''s in 2016 and below E0 in all 38 years
+    (stem 20261203q, R1_c02_arms_bars.txt; stem 20261204d, R1_c02_targets_by_period.txt); the graph took CNLF to
+    GPP only through nutrient-limited growth (stem 20261204d, kb_network.md)'
+  found: 2026-12-04
+  review: accepted
+  review_note: 'agent, 2026-12-04, cycle-end review: each citation re-read at 8e15619 (the round binary''s commit,
+    the checkout''s HEAD), from the N:C ceiling and its nutrient-status weights through the woody weighting that
+    makes CNLFW equal CNLF for every type, the per-node N growth and the leaf-protein minimum in GROSUB, to the
+    protein density, rubisco density and carboxylation capacity in STOMATE; the N-route and C3-branch conditions,
+    and the C4 branch''s matching line, stated in the claim'
+  source_commit: 8e15619
+  promoted_from: use_cases/Ecosys_Kougarok/reports/20261204a_R1_cycle2_the_graminoid_falls_under_both_its_levers_and_the_bryophyte_cut_lifts_it/graph_gap_candidates.yaml#G5
+  promoted_at: '2026-12-04'
+- id: ecosys-010
+  from: parameter:INTYP
+  relation: controls
+  to: mechanism:Root_Nodule_Litter_N_To_Soil
+  source:
+  - f77src/ecosys_core/grosub.f:6230 (grosub)
+  - f77src/ecosys_core/grosub.f:6421 (grosub)
+  - f77src/ecosys_core/grosub.f:6468-6475 (grosub)
+  - f77src/ecosys_core/grosub.f:9585-9586 (grosub)
+  - f77src/ecosys_core/extract.f:52 (extract)
+  - f77src/ecosys_core/redist.f:4529 (redist)
+  claim: 'A plant type with a root-nodule symbiont returns its nodules'' N to the soil layer they sit in, where
+    every plant type rooted in that layer shares it. Root nodules are grown only for INTYP 1 to 3 (grosub.f:6230);
+    a nodule population with excess maintenance respiration (RSNDL above 0) senesces (grosub.f:6421), and the N
+    of its decomposition and senescence, RDNDLN and RDNSNN, is added to the layer''s litterfall ZSNC (grosub.f:6468-6475).
+    EXTRACT sums every plant type''s litterfall into ZSNT (extract.f:52), and REDIST adds it to the layer''s residue
+    organic N OSN (redist.f:4529). The fixed N the host keeps enters its own net N uptake HZUPTK through UPNF (grosub.f:9585-9586);
+    what its nodules lose to litter leaves the host. Conditions: the route is the root-nodule classes 1 to 3; canopy
+    cyanobacteria (INTYP 4 to 6) are a separate branch, not cited here. The graph holds INTYP''s routes to root-nodule
+    and canopy fixation and their outputs (TL_N_FIXED, the nodule C, N and P), and no route from a host''s nodules
+    to the soil''s N.'
+  prompted_by: 'Ecosys_Kougarok R1 c03, run F2 (job 62617982): the moss''s INTYP 3 to 0 on E1''s configuration cut
+    the g5 soil''s summer NH4 80.5% and NO3 89.1% (g1 94.2% and 98.6%) and the g5 vascular plants'' summer N uptake
+    71.7% to 89.6% (stem 20261204j, R1_c03_1996-2016_F0-F3_summer_nitrogen.txt); the graph took INTYP only to TL_N_FIXED
+    (stem 20261204j, kb_network.md)'
+  found: 2026-12-04
+  review: accepted
+  review_note: 'agent, 2026-12-04, cycle-end review: each citation re-read at 8e15619 (the round binary''s commit,
+    the checkout''s HEAD), from the root-nodule gate and the nodule senescence and litterfall in GROSUB through
+    the sum over plant types in EXTRACT to the layer''s residue organic N in REDIST; the root-nodule condition stated
+    in the claim, and the host''s own share (UPNF into HZUPTK) cited so the claim separates what the host keeps
+    from what its nodules lose'
+  source_commit: 8e15619
+  promoted_from: use_cases/Ecosys_Kougarok/reports/20261204b_R1_cycle3_bryophyte_turnover_lowers_the_error_and_the_mosss_fixation_feeds_g5/graph_gap_candidates.yaml#G6
+  promoted_at: '2026-12-04'
+- id: ecosys-011
+  from: mechanism:Root_Nodule_Litter_N_To_Soil
+  relation: affects
+  to: output:NH4
+  source:
+  - f77src/ecosys_core/redist.f:4529 (redist)
+  - f77src/ecosys_core/nitro.f:2790-2791 (nitro)
+  - f77src/ecosys_core/nitro.f:3064 (nitro)
+  - f77src/ecosys_core/nitro.f:3067 (nitro)
+  - f77src/ecosys_core/nitro.f:3520 (nitro)
+  - f77src/ecosys_core/redist.f:4628 (redist)
+  - f77src/ecosys_core/redist.f:4959 (redist)
+  - f77src/ecosys_core/redist.f:4966 (redist)
+  - f77src/ecosys_core/outsd.f:177 (outsd)
+  claim: 'The residue organic N that litter adds to a layer (redist.f:4529) decomposes into the layer''s dissolved
+    organic N, which the microbes'' net mineralization turns into the soil''s NH4. NITRO draws RDOSN from OSN in
+    proportion to the carbon decomposed (nitro.f:2790-2791), removes it from OSN (nitro.f:3064) and adds RCOSN to
+    the dissolved organic N OQN (nitro.f:3067). The layer''s net NH4 change is XNH4S=-TRINH-RVOXA(1), the negative
+    of the microbes'' total NH4 mineralization-immobilization TRINH less the NH4 oxidation RVOXA(1) (nitro.f:3520),
+    which REDIST adds to the layer''s NH4 ZNH4S (redist.f:4628); the column total UNH4 sums each layer''s NH4 forms
+    (redist.f:4959, 4966) and is written as the NH4 output, UNH4/AREA (outsd.f:177). Conditions: litter N raises
+    the soil''s NH4 only as far as TRINH is a net release; what sets TRINH, and the share of RDOSN that reaches
+    OQN as RCOSN, are not traced here. The graph holds mineralization''s edges to NH4 and NO3 (Soil_Nitrogen_Phosphorus_Mineralization)
+    with no plant input to them.'
+  prompted_by: 'Ecosys_Kougarok R1 c03, runs F1 and F2 (job 62617982): F2 (the moss''s INTYP 3 to 0) cut the g5
+    soil''s summer NH4 from 25.65 to 5.009 g N m-2, and F1 (both bryophytes'' IBTYP 2 to 3), which cut the moss''s
+    fixation 97.2% at g5, to 5.038 (stem 20261204j, R1_c03_1996-2016_F0-F3_summer_nitrogen.txt)'
+  found: 2026-12-04
+  review: accepted
+  review_note: 'agent, 2026-12-04, cycle-end review: each citation re-read at 8e15619 (the round binary''s commit,
+    the checkout''s HEAD), from the residue organic N in REDIST through its decomposition and the net NH4 change
+    in NITRO to the layer pool, the column sum and the output line; the meaning of TRINH and RVOXA(1) taken from
+    NITRO''s own comments; a first draft''s statement that the microbes'' C:N sets the net release was not read
+    in source and was removed, and the untraced RCOSN share stated in the claim'
+  source_commit: 8e15619
+  promoted_from: use_cases/Ecosys_Kougarok/reports/20261204b_R1_cycle3_bryophyte_turnover_lowers_the_error_and_the_mosss_fixation_feeds_g5/graph_gap_candidates.yaml#G7
+  promoted_at: '2026-12-04'
+- id: ecosys-012
+  from: mechanism:Leaf_Area_And_Canopy_Structure
+  relation: affects
+  to: output:TMAX_SOIL_3
+  source:
+  - f77src/ecosys_core/hour1.f:2929-2935 (hour1)
+  - f77src/ecosys_core/hour1.f:2785-2795 (hour1)
+  - f77src/ecosys_core/watsub.f:497-500 (watsub)
+  - f77src/ecosys_core/watsub.f:501 (watsub)
+  - f77src/ecosys_core/watsub.f:1988-1990 (watsub)
+  - f77src/ecosys_core/watsub.f:2064-2065 (watsub)
+  - f77src/ecosys_core/watsub.f:2499 (watsub)
+  - f77src/ecosys_core/watsub.f:3646-3654 (watsub)
+  claim: 'The canopy''s leaf and stalk area sets how much radiation reaches the ground, and so the heat entering
+    the soil and its temperature below. The canopy''s share of the radiation is 1-EXP(-0.65*ARLSS/AREA), with ARLSS
+    the leaf-plus-stalk area of every plant type in the cell, ground-level bryophytes included, and the ground''s
+    share FRADG is one minus the sum of the types'' shares (hour1.f:2929-2935). The shortwave reaching the ground
+    is the beam times TAUS(1), the transmission below the lowest canopy layer, plus the diffuse passing it (hour1.f:2785-2795);
+    WATSUB splits it among snow, bare soil and litter (watsub.f:497-500) and FRADG scales the sky longwave reaching
+    the ground (watsub.f:501). The soil surface''s net radiation is (1-ALBG) of its shortwave plus the longwave
+    less its own emission (watsub.f:1988-1990); with the latent and sensible fluxes it gives the storage heat flux
+    HFLXG (watsub.f:2064-2065) entering the top soil layer (watsub.f:2499), and heat then conducts between layers
+    by their temperature difference (watsub.f:3646-3654), reaching layer 3. Conditions: the share applies when the
+    cell has canopy area (ARLSS above zero); snow cover (FSNW) and surface litter (CVRD) take their own parts of
+    the ground radiation before the bare soil (watsub.f:497-500), so the effect on the soil is largest in snow-free
+    summer. The graph holds this mechanism''s routes to LAI, canopy height, the canopy boundary layer, its CO2 flux,
+    GPP and canopy net radiation, and none to the soil''s temperature.'
+  prompted_by: 'Ecosys_Kougarok R1 c04, run G2 (job 62663307): the moss''s IBTYP 2 to 3 on E1''s configuration left
+    225.21 g C m-2 less moss at g1 in 2016 and a g1 layer-3 summer mean daily maximum above G0''s in 7 of 7 summers
+    of 1979-1985 (mean +1.0568 C) (stem 20261204m, read_against_bars.stdout.txt; stem 20261205a, R1_c04_rethink.txt);
+    the graph took IBTYP to neither WTR_3 nor TMAX_SOIL_3 within three edges (stem 20261205a, kb_network.md)'
+  found: 2026-12-05
+  review: accepted
+  review_note: 'agent, 2026-12-05, cycle-end review: each citation re-read at 8e15619 (the round binary''s commit,
+    the checkout''s HEAD), from the canopy and ground shares and the ground shortwave in HOUR1 through the bare
+    soil''s radiation, its net radiation and storage heat flux and the layer-to-layer conduction in WATSUB; the
+    conditions (canopy present, snow and litter taking their parts) stated in the claim. The edge says the route
+    exists in source; its size at any one site is a property of the run, read in prompted_by only.'
+  source_commit: 8e15619
+  promoted_from: use_cases/Ecosys_Kougarok/reports/20261205b_R1_cycle4_the_moss_carries_the_turnover_costs_and_the_lichen_none/graph_gap_candidates.yaml#G8
+  promoted_at: '2026-12-05'
+- id: ecosys-013
+  from: parameter:CPLF
+  relation: controls
+  to: mechanism:C3_Carboxylation
+  source:
+  - f77src/ecosys_core/grosub.f:1781 (grosub)
+  - f77src/ecosys_core/grosub.f:1860-1861 (grosub)
+  - f77src/ecosys_core/startq.f:72-73 (startq)
+  - f77src/ecosys_core/stomate.f:200 (stomate)
+  - f77src/ecosys_core/stomate.f:433 (stomate)
+  - f77src/ecosys_core/stomate.f:450 (stomate)
+  claim: 'The maximum leaf P:C sets a leaf''s rubisco capacity wherever the P route of leaf protein is the smaller
+    one. New leaf P is GROLFP=GROLF*CPLFB*(ZPLFM+ZPLFD*CNPG) (grosub.f:1781), the P analog of the leaf N growth,
+    and leaf protein WSLF grows by AMIN1(GRON*CNWS, GROP*CPWS) (grosub.f:1860-1861) with CNWS 2.5 and CPWS 25 (startq.f:72-73).
+    STOMATE takes the protein per leaf area WSDN=WSLF/ARLF (stomate.f:200), the rubisco density VCDN=RUBP*WSDN (stomate.f:433)
+    and the C3 capacity VCGRO=VCMX*TFN1*VCDN (stomate.f:450). Conditions: it acts where GROP*CPWS is below GRON*CNWS,
+    that is where the leaf N:C ceiling CNLF is above 10 times CPLF (both growths carry the same nutrient-status
+    factor); below that point the N route sets the protein and CPLF does not. Line 450 is the C3 branch (ICTYP 3).
+    The graph holds CNLF''s route to carboxylation (ecosys-009, promoted) and CPLF''s routes to the leaf''s P content
+    and ratio, and no edge from CPLF to the carboxylation mechanism that VCMX controls.'
+  prompted_by: 'Ecosys_Kougarok R1 c05, runs H0, H1 and H5 (job 62699806): reading each plant type''s ceilings from
+    the runs'' plant files put the evergreen''s CNLF 0.07 at 1.4 times its route-balance point 10 x CPLF (0.05)
+    and the deciduous shrub''s 0.1803 and 0.26 at 1.8 and 2.6 times its 0.1, the side where CPLF sets the protein
+    (stem 20261205h, R1_c05_leaf_protein_route_balance.txt); the graph took CPLF to neither GPP nor SHOOT_C within
+    three edges (report 20261205c, kb_network.txt)'
+  found: 2026-12-05
+  review: accepted
+  review_note: 'agent, 2026-12-05, cycle-end review: each citation re-read at 8e15619 (the round binary''s commit,
+    the checkout''s HEAD) and saved in this folder''s source_confirmations.txt; the condition (the P route the smaller,
+    CNLF above 10 x CPLF; the C3 branch) stated in the claim. The edge says the route exists in source; which route
+    binds at a site is a property of its plant files, read in prompted_by only.'
+  source_commit: 8e15619
+  promoted_from: use_cases/Ecosys_Kougarok/reports/20261205c_R1_cycle5_the_deciduous_shrubs_ceiling_brings_the_g1_shrubs_into_band/graph_gap_candidates.yaml#G9
+  promoted_at: '2026-12-05'
+- id: ecosys-014
+  from: mechanism:Nutrient_Limited_Shoot_Growth
+  relation: affects
+  to: output:LAI
+  source:
+  - f77src/ecosys_core/grosub.f:683-686 (grosub)
+  - f77src/ecosys_core/grosub.f:1441-1442 (grosub)
+  - f77src/ecosys_core/grosub.f:1463 (grosub)
+  - f77src/ecosys_core/grosub.f:1588-1589 (grosub)
+  - f77src/ecosys_core/grosub.f:1766 (grosub)
+  - f77src/ecosys_core/grosub.f:1843 (grosub)
+  - f77src/ecosys_core/grosub.f:1877-1881 (grosub)
+  - f77src/ecosys_core/grosub.f:9509 (grosub)
+  - f77src/ecosys_core/outpd.f:67 (outpd)
+  claim: 'Growth limited by the branch''s nonstructural N and P sets how much leaf area a plant builds. The leaf''s
+    N and P needs per unit of nonstructural C used in growth are CNLFM, CNLFX and CPLFM, CPLFX, proportional to
+    the leaf ceilings CNLFB and CPLFB (grosub.f:683-686). After emergence, growth respiration RCO2G is the smallest
+    of the unlimited rate RCO2Y, the N pool ZPOOLB*DMSHD/(CNSHX+CNLFM+CNLFX*CNPG) and the P pool PPOOLB*DMSHD/(CPSHX+CPLFM+CPLFX*CNPG)
+    (grosub.f:1441-1442), and the C used in growth is CGROS=RCO2G/DMSHD (grosub.f:1463). Leaf C growth is GROLF=PART(1)*CGROS*DMLFB
+    (grosub.f:1766), each growing node''s share GRO=ALLOCL*GROLF (grosub.f:1843), and its new area GROA=GRO*SLA
+    is added to the node''s and the branch''s leaf area (grosub.f:1877-1881). The plant''s leaf area ARLFP sums
+    the branches'' (grosub.f:9509) and the daily LAI column writes ARLFP per ground area (outpd.f:67). Conditions:
+    the limit binds only where an N or P term is the smallest of the three; a higher leaf ceiling then means less
+    growth, hence less leaf area, from the same pool. Before emergence the same N and P terms act through FNP (grosub.f:1588).
+    The graph holds this mechanism''s edges to the plant''s N and P contents and ratios and none to its leaf area,
+    so no leaf ceiling reaches LAI within three edges.'
+  prompted_by: 'Ecosys_Kougarok R1 c05, runs H4 and H5 (job 62699806): the deciduous shrub''s CNLF_2 raised from
+    0.1803 to 0.22 and 0.26 on G1 cut its g1 2016 peak shoot carbon to 0.517 and 0.261 of the control''s, a graded
+    dose (stem 20261205h, R1_c05_rethink.txt); the graph took CNLF to SHOOT_C, GPP and N_STRESS and not to LAI within
+    three edges (stem 20261205h, kb_network.md)'
+  found: 2026-12-05
+  review: accepted
+  review_note: 'agent, 2026-12-05, cycle-end review: each citation re-read at 8e15619 and saved in this folder''s
+    source_confirmations.txt, the after-emergence branch used for the growth limit (grosub.f:1369 heads it) and
+    the before-emergence form named; the condition (an N or P term the smallest) stated in the claim. The size of
+    the effect at a site is a property of the run, read in prompted_by only.'
+  source_commit: 8e15619
+  promoted_from: use_cases/Ecosys_Kougarok/reports/20261205c_R1_cycle5_the_deciduous_shrubs_ceiling_brings_the_g1_shrubs_into_band/graph_gap_candidates.yaml#G10
+  promoted_at: '2026-12-05'
+- id: ecosys-015
+  from: parameter:IBTYP
+  relation: depends_on
+  to: parameter:VRNXI
+  source:
+  - f77src/ecosys_core/grosub.f:599-603 (grosub)
+  - f77src/ecosys_core/grosub.f:2311-2313 (grosub)
+  - f77src/ecosys_core/grosub.f:4198-4215 (grosub)
+  claim: The turnover rate IBTYP selects, FXFB(IBTYP) (grosub.f:155), acts on leaf and petiole mass and on the branch's
+    storage only while the remobilization flag IFLGZ is on, and for a perennial plant IFLGZ turns on once its leaf-off
+    hours VRNF reach FVRN(IWTYP) times VRNX, which is the plant file's VRNXI; so VRNXI sets how many hours each
+    year IBTYP's rate acts. Holds for a perennial (ISTYP not 0); an annual's flag is set by its final seed number
+    date instead, and the senescence term also needs IFLGY, which a deciduous plant sets only below its chilling
+    temperature.
+  prompted_by: 'Ecosys_Kougarok R1 c07: the moss''s turnover class at g2 brackets the observed moss with no class
+    between 3 and 1 (K3 18.19, J4 208.69; stem 20261207i_phase6_refinement_r01_c07_r1_c07_refinement_the_mosss_light_cut_bites_in_every_cell_an)'
+  found: 2026-12-07
+  review: accepted
+  review_note: 'Reviewed at cycle 7''s end against the ecosys checkout at 8e15619, the round binary''s commit: grosub.f:599-603
+    sets IFLGZ to 1 once VRNF reaches FVRN(IWTYP)*VRNX when ISTYP is not 0; grosub.f:2311-2313 gives SNCZ=FXFB(IBTYP)*WTLSB
+    only when IFLGZ and IFLGY are both 1; grosub.f:4198-4215 gives the storage exchange XFRCX=FXFB(IBTYP)*WTRSVB
+    only when IFLGZ is 1. The conditions (a perennial plant; IFLGY for the senescence term) are stated in the claim.
+    Source gate passed (graph_gaps_check.txt).'
+  source_commit: 8e15619
+  promoted_from: use_cases/Ecosys_Kougarok/reports/20261207b_R1_cycle7_the_mosss_light_is_saturated_and_class_1_overshoots_at_g2/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-12-07'

@@ -1,0 +1,7 @@
+{
+  "_comment": "ATS failed approaches - adapter-kit seed scaffold (empty; populated by calibration + PI curation)",
+  "_schema_version": "1.0",
+  "_last_updated": "2026-11-05",
+  "_source": "adapter-kit seed (ai-draft) from facts verified in ATS source at 88356cde and Amanzi 0fabde95e while onboarding ATS (dev logs 20261105e, 20261105f, 20261105g). Model-level only: each holds for any ATS deck, not only the Hubbard Brook W1 case. NOT separately curated by the PI.",
+  "failed_approaches": []
+}

@@ -21,13 +21,27 @@ Inputs (from rag/milestones.json[ecosim-2dea74d9] + models/ecosim adapter):
   - outputs:   docs/ecosim-knowledge-base/ecosim_output_info_2dea74d9.cdl (516)
   - curated:   models/ecosim/curated_seed.yaml (v0.1 ai-draft)
 
-Outputs:
-  - rag/chroma_db/ecosim-2dea74d9/   (vector store)
-  - rag/graphs/ecosim-2dea74d9.json  (knowledge graph)
-  - rag/metadata/ecosim-2dea74d9.json
+Outputs, for the profile built:
+  - rag/chroma_db/<profile>/   (vector store)
+  - rag/graphs/<profile>.json  (knowledge graph)
+  - rag/metadata/<profile>.json
   - writes expected_counts back into rag/milestones.json (arms the T6 guard)
 
-Usage (Perlmutter): ~/a2mc_env/bin/python scripts/build_ecosim_rag.py --rebuild
+Where it writes, and the guards it runs on itself (tools/kb_build_guards.py): the seed-citation
+checker runs before anything is built (a broken citation stops the build, exit 5). The build then
+writes into `tmp/kb_staging/<profile>/`, a copy of the committed index, graph and metadata. The
+coverage, golden-query and nothing-lost checkers run against that stage (a failure stops the build,
+exit 4, or 6 when it would lose committed knowledge), and only when all three pass are the files in
+`rag/` replaced and the expected counts rewritten. A failed build leaves the committed knowledge base
+byte-identical.
+
+The index is updated in proportion to the change (tools/kb_index_sync.py): every chunk is computed
+from the inputs, and only the new or changed ones are embedded and the vanished ones deleted. A full
+re-embed (`--rebuild`) is for a change that touches every chunk (a new embedding model, new chunking
+rules, a corrupted index); on a profile with patches it needs `--reason`, which is recorded in the
+as-built metadata.
+
+Usage (Perlmutter): /global/homes/j/jingtao/a2mc_env/bin/python scripts/build_ecosim_rag.py
 
 Author: Jing Tao with Claude
 
@@ -55,7 +69,10 @@ from models.ecosim.output_parser import EcoSIMOutputParser
 COLLECTION = "ecosim_knowledge"
 
 
-from tools.kb_profile import NoMatch, kb_commit, resolve_or_default  # noqa: E402
+from tools.kb_profile import NoMatch, find_checkout, kb_commit, resolve_or_default  # noqa: E402
+from tools.kb_build_guards import (PARTS, after_build, before_build, promote,  # noqa: E402
+                                   record_history, release_vector_store, stage)
+from tools.kb_index_sync import sync_index  # noqa: E402
 
 # The profile to build is never written here. `main()` takes `--profile`, else asks
 # tools/kb_profile.py which registered milestone covers the commit in use ($A2MC_MODEL_PATH's HEAD,
@@ -245,11 +262,17 @@ def _source_status(commit: str | None = None) -> tuple:
 
     Empty sets when the checkout is unavailable, so the caller degrades to the old behaviour rather
     than silently emptying the graph.
+
+    The checkout is any clone that holds the commit (`find_checkout`), not whichever one
+    $A2MC_MODEL_PATH names: that depends on the site config sourced last, and a clone without the
+    commit used to degrade this whole classification to a NOTE.
     """
     import os, re, subprocess
-    root = os.environ.get("A2MC_MODEL_PATH")
-    if not root or not os.path.isdir(root):
-        print("  NOTE: $A2MC_MODEL_PATH unset/missing -- cannot classify parameters against source")
+    root, tried = find_checkout(load_milestone() if commit is None else
+                                {"model_commit_built": commit, "patches": []})
+    if not root:
+        print(f"  NOTE: no clone holds {(commit or 'the profile commit')[:8]} (tried "
+              f"{', '.join(tried) or 'none'}) -- cannot classify parameters against source")
         return set(), None, {}
     # Read the source AT THE PROFILE'S OWN COMMIT, not whatever the checkout has checked out: the
     # working tree moves with the model's development, and a profile built from it would describe
@@ -453,7 +476,12 @@ def main():
                                  "non-legacy EcoSIM milestone in rag/milestones.json).")
     ap.add_argument("--profile", help="the milestone to build (default: the one tools/kb_profile.py "
                                       "resolves for the commit in use)")
-    ap.add_argument("--rebuild", action="store_true", help="Rebuild vector store from scratch")
+    ap.add_argument("--rebuild", action="store_true",
+                    help="delete the index and re-embed every chunk (the default updates only what "
+                         "changed); a profile with patches also needs --reason")
+    ap.add_argument("--reason", help="one line on why this build is run, recorded in the as-built "
+                                     "metadata's build history; required with --rebuild on a profile "
+                                     "with patches, where it must say why every chunk must change")
     ap.add_argument("--graph-only", action="store_true", help="Only rebuild the graph")
     ap.add_argument("--no-write-counts", action="store_true",
                     help="Do not write expected_counts back to milestones.json")
@@ -471,6 +499,13 @@ def main():
         print(f"  profile {PROFILE} resolved ({res.via}{': ' + res.note if res.note else ''})")
 
     ms = load_milestone()
+    # A full re-embed of an evolved knowledge base is the exception, never the routine (PI): the
+    # default updates the index in proportion to the change.
+    if args.rebuild and (ms.get("patches") or []) and len((args.reason or "").strip()) < 10:
+        raise SystemExit(f"ERROR: {PROFILE} carries {len(ms['patches'])} patch(es), so --rebuild (a full "
+                         f"re-embed) needs --reason \"<why every chunk must change>\" (10 characters "
+                         f"or more), which is recorded in the as-built metadata. Without --rebuild the "
+                         f"build updates only the chunks that changed.")
     kb_dir = _rel(ms["knowledge_base_dir"])
     wiki_dir = kb_dir / ms["model_wiki_subdir"]
     output_cdl = kb_dir / ms["output_cdl"]
@@ -479,14 +514,15 @@ def main():
     ]
     curated = _rel(ms["curated_yaml_path"])
     seed = yaml.safe_load(curated.read_text())
+    before_build("tools/check_ecosim_seed_citations.py", PROFILE)   # a broken citation stops it here
 
-    persist_dir = REPO / "rag/chroma_db" / PROFILE
-    graph_out = REPO / "rag/graphs" / f"{PROFILE}.json"
-    meta_out = REPO / "rag/metadata" / f"{PROFILE}.json"
-    graph_out.parent.mkdir(parents=True, exist_ok=True)
-    meta_out.parent.mkdir(parents=True, exist_ok=True)
+    # Everything below writes into the stage; rag/ is replaced only after every guard passes.
+    stage_dir = stage(PROFILE)
+    persist_dir = stage_dir / "chroma_db" / PROFILE
+    graph_out = stage_dir / "graphs" / f"{PROFILE}.json"
+    meta_out = stage_dir / "metadata" / f"{PROFILE}.json"
 
-    os.environ["A2MC_RAG_DIR"] = str(REPO / "rag")
+    os.environ["A2MC_RAG_DIR"] = str(stage_dir)
     os.environ["A2MC_RAG_ACTIVE"] = PROFILE
 
     print("=" * 64)
@@ -504,6 +540,7 @@ def main():
     status = _source_status(kb_commit(ms))   # the base, or its last in-place patch
 
     chunk_count = 0
+    index_update = {"mode": "untouched (graph only)"}
     if not args.graph_only:
         # Vector store
         wiki_docs = load_markdown_files(str(wiki_dir))
@@ -527,11 +564,16 @@ def main():
 
         if args.rebuild and persist_dir.exists():
             import shutil
-            shutil.rmtree(persist_dir)
+            shutil.rmtree(persist_dir)        # the staged copy; rag/ is replaced only on a pass
         vs = FATESVectorStore(persist_dir=str(persist_dir), collection_name=COLLECTION)
-        vs.add_documents(all_chunks)
+        index_update = {"mode": "full re-embed" if args.rebuild else "proportional",
+                        **sync_index(vs.collection, all_chunks)}
+        if args.rebuild:
+            index_update["reason"] = (args.reason or "").strip() or None
         chunk_count = vs.collection.count()
         print(f"vector store documents: {chunk_count}")
+        del vs
+        release_vector_store()        # close the staged database before it is checked and copied
 
     # Graph
     print("\nBuilding knowledge graph...")
@@ -560,6 +602,7 @@ def main():
         "output_cdl": ms["output_cdl"],
         "curated_yaml": ms["curated_yaml_path"],
         "curated_yaml_status": "v0.1-ai-draft-pending-PI-review",
+        "index_update": index_update,
         "stats": {
             "chunk_count": chunk_count,
             "graph_nodes": stats.get("total_nodes", 0),
@@ -601,6 +644,13 @@ def main():
                   + "\n  Fix the inputs, or pass --allow-shrink if the smaller build is intended.",
                   file=sys.stderr)
             sys.exit(3)
+
+    # The staged index and graph are written; check them before they replace the committed ones and
+    # before the expected counts move with them.
+    after_build(PROFILE, ("tools/check_rag_coverage.py", "tools/check_model_rag_queries.py",
+                          "tools/check_kb_preserved.py"), stage_dir)
+    record_history(PROFILE, stage_dir, args.reason)
+    promote(PROFILE, stage_dir, ("graphs", "metadata") if args.graph_only else PARTS)
 
     # Arm the count-regression guard: write expected_counts into milestones.json.
     # A --graph-only run updates ONLY the keys it rebuilt, leaving `documents` at whatever the

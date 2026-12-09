@@ -22,9 +22,11 @@ The tier decides WHAT is emulated and how uncertainty is calibrated; the learner
 decides WITH WHAT. Keeping them orthogonal is what lets `compare_learners` pick
 the family on evidence instead of taste.
 
-Why S1 is two-stage: a failed or collapsed run and a viable one are not two
-ends of a continuum, and asking one regressor to span a regime boundary
-degrades it everywhere, not just at the boundary.
+Why S1 is two-stage: a collapsed run and a viable one are not two ends of a
+continuum, and asking one regressor to span a regime boundary degrades it
+everywhere, not just at the boundary. Which runs collapsed is the case's
+declaration (`viability.py`); a run that crashed or did not finish is fixed
+and rerun, and is never passed to a fit.
 
 `load` rebuilds any saved surrogate: the four tier classes here by `spec.tier`, and the
 architecture classes in the sibling modules (`sequence`, `multioutput`, `fields`,
@@ -152,6 +154,33 @@ def _fresh(spec: Any, **kw: Any) -> Learner:
 # S0 — screening surface
 # =============================================================================
 
+def _valid_rows(viable: Optional[np.ndarray], Y: np.ndarray, who: str) -> np.ndarray:
+    """The valid-row mask (`models/surrogate/viability.py`).
+
+    With no labels (`viable` None) every row is valid, so a row with a non-finite target is
+    refused: nothing says whether it collapsed or is unresolved, and the old fallback that called
+    it a failure taught the classifier a crash. With labels, a valid row with no finite target at
+    all is refused, since it is an unresolved run labelled valid; a valid row missing some targets
+    is each tier's own business (S1 trains each regressor on its own finite rows)."""
+    if viable is None:
+        bad = ~np.all(np.isfinite(Y), axis=1)
+        why = "with no labels every row is valid, and these have a non-finite target"
+        viable = np.ones(len(Y), bool)
+    else:
+        viable = np.asarray(viable, dtype=bool)
+        if viable.shape != (len(Y),):
+            raise ValueError(f"{who}: viable must be ({len(Y)},), got {viable.shape}")
+        bad = viable & ~np.any(np.isfinite(Y), axis=1)
+        why = "they are labelled valid and have no finite target"
+    if bad.any():
+        raise ValueError(
+            f"{who}: {int(bad.sum())} row(s) are UNRESOLVED, not viable ({why}; first rows "
+            f"{np.flatnonzero(bad)[:5].tolist()}). Resolve them (restart, fix the model, "
+            f"re-extract), or label the ensemble with models/surrogate/viability.label_runs, which "
+            f"names each one's route.")
+    return viable
+
+
 class S0Surrogate(SurrogateModel):
     """Point-prediction emulator. No uncertainty, no viability, no gate.
 
@@ -160,6 +189,9 @@ class S0Surrogate(SurrogateModel):
     does not produce, and an S0 point estimate carries no signal about whether
     it is entitled to be believed.
     """
+
+    #: Windows never start blind here: no time axis: one scalar per case and target.
+    STARTS_WINDOWS_BLIND = False
 
     def __init__(self, spec: SurrogateSpec, learner: Any = "rf",
                  **learner_kw: Any) -> None:
@@ -249,6 +281,9 @@ class S1Surrogate(SurrogateModel):
     separate, non-optional check.
     """
 
+    #: Windows never start blind here: no time axis: one scalar per case and target.
+    STARTS_WINDOWS_BLIND = False
+
     def __init__(self, spec: SurrogateSpec, learner: Any = "rf",
                  classifier: Any = "rf",
                  alpha: float = 0.05, calibration_fraction: float = 0.3,
@@ -284,6 +319,9 @@ class S1Surrogate(SurrogateModel):
         self.normalized: bool = False
         self._gate = HullGate(k=hull_k, quantile=hull_quantile)
         self.n_viable_train = 0
+        #: "none" (no collapsed row: P(viable) is 1), "fitted" (a classifier on valid and collapsed
+        #: rows) or "unknown" (fewer collapsed rows than the case's declared minimum: P is NaN).
+        self.viability_status_ = "none"
         # True on a copy from `believe`, whose regressors carry fake observations.
         self.believed: bool = False
         # Per target: indices into the X given to `fit` of the rows its regressor trained on, and
@@ -297,8 +335,16 @@ class S1Surrogate(SurrogateModel):
     def fit(self, X: np.ndarray, Y: np.ndarray,
             viable: Optional[np.ndarray] = None,
             priority: Optional[np.ndarray] = None,
-            keep_best: int = 0) -> "S1Surrogate":
-        """Fit the classifier on every row and one regressor per target on the viable rows.
+            keep_best: int = 0,
+            viability_unknown: bool = False) -> "S1Surrogate":
+        """Fit the classifier on the valid and collapsed rows and one regressor per target on the
+        valid rows (`models/surrogate/viability.py`).
+
+        `viable` (N,) is True for a VALID run and False for a COLLAPSED one, a finished run whose
+        modelled system collapsed by the case's declared rule. An unresolved run (one that did not
+        finish, crashed, or produced a non-finite output) must not be passed at all; None means every
+        row is valid. `viability_unknown` fits no classifier and reports P(viable) as NaN, for a case
+        whose collapsed runs are fewer than its declared minimum.
 
         `priority` (N,), aligned with `X`, and `keep_best` pass through to each regressor's
         `fit`, restricted to that regressor's own fit rows, so a learner that subsamples keeps
@@ -325,21 +371,19 @@ class S1Surrogate(SurrogateModel):
             raise ValueError(
                 f"keep_best={keep_best} needs a priority to rank rows by; pass priority too")
 
-        if viable is None:
-            # Fallback only: a row is viable when every target is finite. The
-            # ensemble should carry real labels so a crash is distinguishable
-            # from merely-missing output.
-            viable = np.all(np.isfinite(Y), axis=1)
-        viable = np.asarray(viable, dtype=bool)
+        viable = _valid_rows(viable, Y, "S1Surrogate")
 
-        # Stage 1: viability, trained on ALL rows including failures. That is
-        # the whole reason failed runs must be retained.
-        if viable.all():
-            self._clf = None
+        # Stage 1: viability, trained on the valid (1) and collapsed (0) rows. A crash or an
+        # incomplete run is not here at all: it is fixed and rerun, and trains nothing.
+        if viability_unknown:
+            self._clf, self.viability_status_ = None, "unknown"
+        elif viable.all():
+            self._clf, self.viability_status_ = None, "none"
         else:
             self._clf = make_classifier(
                 self.classifier, random_state=self.random_state,
                 **self.classifier_kw).fit(X, viable.astype(int))
+            self.viability_status_ = "fitted"
 
         # The gate is fitted on the VIABLE region only: a query near a cluster
         # of dead runs is not "covered" for regression, since no regression
@@ -449,7 +493,8 @@ class S1Surrogate(SurrogateModel):
             viability=self.viability(X), in_hull=inside, hull_distance=dist)
 
     def viability(self, X: np.ndarray) -> np.ndarray:
-        """(N,) P(viable). All ones when every training row was viable (no classifier fitted).
+        """(N,) P(viable). All ones when every training row was valid (no classifier fitted); NaN
+        when the viability is unknown (fewer collapsed rows than the case's declared minimum).
 
         A classifier fitted on a single class answers from its `classes_` alone, ones for `[1]`
         and zeros for `[0]`, because such a fit's `predict_proba` columns need not follow
@@ -458,6 +503,8 @@ class S1Surrogate(SurrogateModel):
         """
         self._check_fitted()
         X = self._check_X(X)
+        if self.viability_status_ == "unknown":
+            return np.full(len(X), np.nan)
         if self._clf is None:
             return np.ones(len(X))
         classes = list(np.asarray(self._clf.classes_).ravel())
@@ -602,6 +649,7 @@ class S1Surrogate(SurrogateModel):
                      "classifier_kw": self.classifier_kw,
                      "calibration_fraction": self.calibration_fraction,
                      "n_viable_train": self.n_viable_train,
+                     "viability_status": self.viability_status_,
                      "train_rows": self.train_rows_, "target_sd": self.target_sd_},
                     Path(directory) / "s1.joblib")
 
@@ -642,6 +690,9 @@ class S2Surrogate(SurrogateModel):
     on; a band on a multi-thousand-step series is a different object and is not claimed.
     """
 
+    #: Windows never start blind here: the whole trajectory comes from the parameters at once; no windows.
+    STARTS_WINDOWS_BLIND = False
+
     def __init__(self, spec: SurrogateSpec, learner: Any = "gbm",
                  n_components: int = 16, reduce: str = "mean",
                  time_index: Optional[np.ndarray] = None,
@@ -674,6 +725,7 @@ class S2Surrogate(SurrogateModel):
         self.calibration_fraction = calibration_fraction
         self.random_state = random_state
         self._clf: Any = None
+        self.viability_status_ = "none"          # as S1Surrogate: "none", "fitted" or "unknown"
         self._models: List[List[Learner]] = []   # [target][component]
         self._basis: List[np.ndarray] = []       # [target] (K, D)
         self._mean: List[np.ndarray] = []        # [target] (D,)
@@ -692,7 +744,8 @@ class S2Surrogate(SurrogateModel):
 
     def fit(self, X: np.ndarray, Y: np.ndarray,
             viable: Optional[np.ndarray] = None,
-            trajectories: Optional[np.ndarray] = None) -> "S2Surrogate":
+            trajectories: Optional[np.ndarray] = None,
+            viability_unknown: bool = False) -> "S2Surrogate":
         """Fit on trajectories; `Y` is the reduced scalars and is used to CHECK them.
 
         `trajectories` is (N, T, D) in `spec.targets` order and is required: S2
@@ -724,11 +777,9 @@ class S2Surrogate(SurrogateModel):
                 f"time_index has {len(self.time_index)} entries, trajectories have {n_d} steps")
         self.n_steps = n_d
 
-        if viable is None:
-            viable = np.all(np.isfinite(Y), axis=1)
-        viable = np.asarray(viable, dtype=bool)
+        viable = _valid_rows(viable, Y, "S2Surrogate")
 
-        # --- the reducer check, on the VIABLE rows only (a dead run's Y may be NaN) ---
+        # --- the reducer check, on the VALID rows only (a collapsed run's Y may be NaN) ---
         red = self._reduce(traj[viable])
         ref = Y[viable]
         ok = np.isfinite(red) & np.isfinite(ref)
@@ -752,12 +803,15 @@ class S2Surrogate(SurrogateModel):
                 f"otherwise be self-consistent and wrong.")
         self.reducer_max_rel_error = worst
 
-        # --- viability classifier: trained on ALL rows, failures included ---
-        if viable.all():
-            self._clf = None
+        # --- viability classifier: valid (1) and collapsed (0) rows; nothing unresolved ---
+        if viability_unknown:
+            self._clf, self.viability_status_ = None, "unknown"
+        elif viable.all():
+            self._clf, self.viability_status_ = None, "none"
         else:
             self._clf = make_classifier(self.classifier, **self.classifier_kw)
             self._clf.fit(X, viable.astype(int))
+            self.viability_status_ = "fitted"
 
         Xv, Tv = X[viable], traj[viable]
         self.n_viable_train = int(viable.sum())
@@ -819,7 +873,8 @@ class S2Surrogate(SurrogateModel):
         X = self._check_X(X)
         vals = self._reduce(self._reconstruct(X))
         half = np.broadcast_to(self._q, vals.shape)
-        viab = (np.ones(len(X)) if self._clf is None else
+        viab = (np.full(len(X), np.nan) if self.viability_status_ == "unknown" else
+                np.ones(len(X)) if self._clf is None else
                 self._clf.predict_proba(X)[:, list(self._clf.classes_).index(1)])
         dist = self._gate.distance(X)
         return BatchPrediction(
@@ -838,7 +893,8 @@ class S2Surrogate(SurrogateModel):
                      "calibration_fraction": self.calibration_fraction,
                      "n_components": self.n_components, "reduce": self.reduce,
                      "time_index": self.time_index, "n_steps": self.n_steps,
-                     "n_viable_train": self.n_viable_train},
+                     "n_viable_train": self.n_viable_train,
+                     "viability_status": self.viability_status_},
                     directory / "s2.joblib")
 
 
@@ -1107,6 +1163,7 @@ def load(directory: Path, expect: Optional["Provenance"] = None,
         m.normalized = blob["normalized"]
         m._gate = blob["gate"]
         m.n_viable_train = blob["n_viable_train"]
+        m.viability_status_ = blob.get("viability_status", "none" if m._clf is None else "fitted")
         m.train_rows_ = blob.get("train_rows")
         m.target_sd_ = blob.get("target_sd")
     elif spec.tier == "S2":
@@ -1126,6 +1183,7 @@ def load(directory: Path, expect: Optional["Provenance"] = None,
         m._gate = blob["gate"]
         m.n_steps = blob["n_steps"]
         m.n_viable_train = blob["n_viable_train"]
+        m.viability_status_ = blob.get("viability_status", "none" if m._clf is None else "fitted")
     elif spec.tier == "S3":
         blob = joblib.load(directory / "s3.joblib")
         m = S3Surrogate(spec, compose=blob.get("compose"), nonneg=blob.get("nonneg"),
@@ -1139,6 +1197,7 @@ def load(directory: Path, expect: Optional["Provenance"] = None,
         m._clf = blob["clf"]; m._models = blob["models"]; m._basis = blob["basis"]
         m._mean = blob["mean"]; m._q = blob["q"]; m._gate = blob["gate"]
         m.n_steps = blob["n_steps"]; m.n_viable_train = blob["n_viable_train"]
+        m.viability_status_ = blob.get("viability_status", "none" if m._clf is None else "fitted")
         m.nonneg_violation_rate = blob.get("nonneg_violation_rate", {})
     else:
         raise NotImplementedError(f"tier {spec.tier!r} has no loader yet")

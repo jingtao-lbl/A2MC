@@ -21,17 +21,76 @@ REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
+from models import base as BASE           # noqa: E402
 from models.ecosim import backend as B     # noqa: E402
 
 
+@pytest.fixture
+def workstation(monkeypatch):
+    """This machine has no scheduler, as a Mac does: the only place local mode may run."""
+    monkeypatch.setattr(BASE, "scheduler_on_this_machine", lambda: None)
+
+
+@pytest.fixture
+def hpc_machine(monkeypatch):
+    """This machine has a scheduler, as Perlmutter does: local mode would run on a login node."""
+    monkeypatch.setattr(BASE, "scheduler_on_this_machine", lambda: "sbatch")
+
+
 # --------------------------------------------------------------------------- the mode switch
-def test_default_is_hpc_so_nothing_existing_changes():
-    assert B._exec_mode({}) == "hpc"
-    assert B._exec_mode({"A2MC_EXEC_MODE": ""}) == "hpc"
+@pytest.mark.parametrize("cfg", [{}, {"A2MC_EXEC_MODE": ""}], ids=["absent", "empty"])
+def test_an_unset_mode_is_REFUSED_not_guessed(cfg):
+    """Where the cases run is the machine's fact, written into the machine config at setup.
+    Unset used to mean hpc here and local in ATS; now neither model guesses."""
+    with pytest.raises(KeyError, match="A2MC_EXEC_MODE is not set") as e:
+        B._exec_mode(cfg)
+    assert "a2mc_noncime_config.sh" in str(e.value), "the refusal must say where to set it"
 
 
-def test_mode_is_case_insensitive():
+def test_hpc_is_read_as_set():
+    assert B._exec_mode({"A2MC_EXEC_MODE": "hpc"}) == "hpc"
+
+
+def test_an_unset_mode_refuses_case_creation_before_anything_is_made(tmp_path):
+    pf = tmp_path / "params.nc"; pf.write_text("x")
+    with pytest.raises(KeyError, match="A2MC_EXEC_MODE"):
+        B.EcoSIMBackend().create_case("case0", pf, {"A2MC_OUTPUT_DIR": str(tmp_path / "runs")})
+    assert not (tmp_path / "runs").exists()
+
+
+def test_mode_is_case_insensitive(workstation):
     assert B._exec_mode({"A2MC_EXEC_MODE": "LOCAL"}) == "local"
+
+
+def test_a_scheduler_on_PATH_marks_an_hpc_machine(monkeypatch):
+    """Any of the three schedulers' submit commands marks the machine; none marks a workstation."""
+    monkeypatch.setattr(BASE.shutil, "which", lambda n: "/usr/bin/qsub" if n == "qsub" else None)
+    assert BASE.scheduler_on_this_machine() == "qsub"
+    monkeypatch.setattr(BASE.shutil, "which", lambda n: None)
+    assert BASE.scheduler_on_this_machine() is None
+
+
+def test_local_is_REFUSED_on_a_machine_with_a_scheduler_and_nothing_runs(tmp_path, hpc_machine):
+    """Simulations never run on a login node (PI, 2026-11-10): local is for a machine with no
+    scheduler, such as a Mac. The refusal comes before anything is dispatched."""
+    c = tmp_path / "case0"; c.mkdir()
+    (c / "submit.sh").write_text("#!/bin/bash\necho ran > ran.txt\n")
+    with pytest.raises(RuntimeError, match="login node") as e:
+        B.EcoSIMBackend().submit_ensemble([c], {"A2MC_EXEC_MODE": "local"})
+    assert "A2MC_EXEC_MODE=hpc" in str(e.value), "the refusal must name the way out"
+    time.sleep(0.5)
+    assert not (c / "ran.txt").exists()
+    assert not (c / "job_id.txt").exists()
+    assert not (tmp_path / "local_dispatch.log").exists()
+
+
+def test_local_case_creation_is_REFUSED_on_a_machine_with_a_scheduler_before_anything_is_made(
+        tmp_path, hpc_machine):
+    pf = tmp_path / "params.nc"; pf.write_text("x")
+    cfg = {"A2MC_EXEC_MODE": "local", "A2MC_OUTPUT_DIR": str(tmp_path / "runs")}
+    with pytest.raises(RuntimeError, match="login node"):
+        B.EcoSIMBackend().create_case("case0", pf, cfg)
+    assert not (tmp_path / "runs").exists()
 
 
 def test_an_unrecognised_mode_is_REFUSED_not_silently_treated_as_hpc():
@@ -58,7 +117,7 @@ def test_missing_sbatch_in_HPC_mode_RAISES_instead_of_faking_submission(tmp_path
     (case / "submit.sh").write_text("#!/bin/bash\ntrue\n")
     monkeypatch.setattr(B.shutil, "which", lambda n: None)
     with pytest.raises(RuntimeError) as e:
-        B.EcoSIMBackend().submit_ensemble([case], {})
+        B.EcoSIMBackend().submit_ensemble([case], {"A2MC_EXEC_MODE": "hpc"})
     msg = str(e.value)
     assert "A2MC_EXEC_MODE=local" in msg, "the refusal must name the way out"
     assert "A2MC_DRY_RUN" in msg
@@ -70,14 +129,14 @@ def test_an_EXPLICIT_dry_run_still_works_with_no_sbatch(tmp_path, monkeypatch):
     case = tmp_path / "c0"; case.mkdir()
     (case / "submit.sh").write_text("#!/bin/bash\ntrue\n")
     monkeypatch.setattr(B.shutil, "which", lambda n: None)
-    ids = B.EcoSIMBackend().submit_ensemble([case], {"A2MC_DRY_RUN": "1"})
+    ids = B.EcoSIMBackend().submit_ensemble([case], {"A2MC_EXEC_MODE": "hpc", "A2MC_DRY_RUN": "1"})
     assert ids == ["DRYRUN-0000"]
 
 
 # --------------------------------------------------------------------------- local execution
 @pytest.mark.skipif(not all(map(lambda c: __import__("shutil").which(c), ("xargs", "setsid"))),
                     reason="needs xargs and setsid")
-def test_local_mode_ACTUALLY_RUNS_the_cases(tmp_path):
+def test_local_mode_ACTUALLY_RUNS_the_cases(tmp_path, workstation):
     """End to end with a stand-in for the binary: each case must leave its own evidence."""
     cases = []
     for i in range(3):
@@ -101,7 +160,7 @@ def test_local_mode_ACTUALLY_RUNS_the_cases(tmp_path):
 
 @pytest.mark.skipif(not all(map(lambda c: __import__("shutil").which(c), ("xargs", "setsid"))),
                     reason="needs xargs and setsid")
-def test_local_mode_returns_BEFORE_the_cases_finish(tmp_path):
+def test_local_mode_returns_BEFORE_the_cases_finish(tmp_path, workstation):
     """Submission must be non-blocking, exactly as sbatch is. The phase scripts, the census
     and check_case_status are all written around polling after a submit that returned."""
     c = tmp_path / "slow"; c.mkdir()
@@ -112,7 +171,7 @@ def test_local_mode_returns_BEFORE_the_cases_finish(tmp_path):
     assert not (c / "ran.txt").exists()
 
 
-def test_local_mode_writes_a_dispatch_log_to_arm_a_monitor_on(tmp_path):
+def test_local_mode_writes_a_dispatch_log_to_arm_a_monitor_on(tmp_path, workstation):
     c = tmp_path / "case0"; c.mkdir()
     (c / "submit.sh").write_text("#!/bin/bash\ntrue\n")
     B.EcoSIMBackend().submit_ensemble([c], {"A2MC_EXEC_MODE": "local"})
@@ -124,7 +183,7 @@ def test_local_mode_writes_a_dispatch_log_to_arm_a_monitor_on(tmp_path):
     assert (tmp_path / "local_cases.txt").is_file()
 
 
-def test_local_mode_refuses_a_case_with_no_submit_script(tmp_path):
+def test_local_mode_refuses_a_case_with_no_submit_script(tmp_path, workstation):
     c = tmp_path / "empty"; c.mkdir()
     with pytest.raises(FileNotFoundError):
         B.EcoSIMBackend().submit_ensemble([c], {"A2MC_EXEC_MODE": "local"})

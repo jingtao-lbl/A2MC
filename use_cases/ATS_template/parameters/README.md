@@ -27,5 +27,5 @@
 
 ```bash
 python tools/check_bound_source.py
-python scripts/validate_adapter_ensemble.py --expect-baseline
+python scripts/validate_ats_ensemble.py --expect-baseline
 ```

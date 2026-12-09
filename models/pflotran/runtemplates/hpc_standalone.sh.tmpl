@@ -63,9 +63,9 @@ export SLURM_CPUS_PER_TASK={{CPUS_PER_TASK}}
 # NEVER `module load PrgEnv-gnu` after `cpe/<release>` -- it silently reverts the swap.
 # NEVER `module purge` on Perlmutter -- it leaves MODULEPATH broken.
 #
-# Rendered from A2MC_PFLOTRAN_MODULES in the site config; the full derivation lives in the
-# per-build environment script beside the PFLOTRAN checkout (pflotran_env_<commit>.sh), on
-# shared NERSC project space (such as /global/cfs/cdirs/<project>/<user>/).
+# Rendered from A2MC_MODEL_MODULES, which the site config binds from A2MC_PFLOTRAN_MODULES; the
+# full derivation lives in the per-build environment script beside the PFLOTRAN checkout
+# (pflotran_env_<commit>.sh), on shared NERSC project space (such as /global/cfs/cdirs/<project>/<user>/).
 {{MODULES}}
 
 export OMP_NUM_THREADS={{OMP_NUM_THREADS}}   # PFLOTRAN parallelism is MPI, not OpenMP

@@ -6,7 +6,7 @@ Writes detailed Markdown logs for each phase of the A2MC calibration workflow.
 Logs capture full AI reasoning, analyses, and results for knowledge extraction.
 
 Log Structure (site-specific, session-scoped when session_id set):
-    use_cases/{site}/memory/logs/
+    use_cases/<Model>_<Case>/memory/logs/
     └── {session_id}/
         ├── phase0_design/
         │   └── r02_20260116_143052_Morris_Design.md
@@ -36,7 +36,7 @@ Fallback formats (standalone usage, no session_id):
 
 Note:
     - A2MC development logs go to: memory/logs/ (at framework level)
-    - Phase execution logs go to: use_cases/{site}/memory/logs/ (site-specific)
+    - Phase execution logs go to: use_cases/<Model>_<Case>/memory/logs/ (site-specific)
 
 Templates:
     This logger uses patterns from templates/logging/:
@@ -525,7 +525,7 @@ class PhaseLogger:
         return "../../phase_results/phase3_diagnosis"
 
     def topic_artifact_dir(self, phase: int, descriptor: str, create: bool = True) -> Path:
-        """Offline per-topic artifact folder use_cases/{site}/memory/phase_results/{stem}/.
+        """Offline per-topic artifact folder use_cases/<Model>_<Case>/memory/phase_results/{stem}/.
 
         Shares the stem with the calibration log (topic_stem). Results go here; reusable
         diagnostic scripts go to phases/phase3_diagnosis/generated/ (docs/31).
@@ -1940,6 +1940,76 @@ class PhaseLogger:
 
         return self._write_log(5, title, content)
 
+    # ---- Phase-6 sections built from a caller's dict ----------------------------------------
+    #
+    # READ THE KNOWN KEYS, THEN RENDER WHATEVER ELSE WAS PASSED -- the remedy log_hypothesis's
+    # "Parameters to Modify" already applies. A section that reads a fixed vocabulary and drops
+    # every other key loses a caller's content silently, and a string iterated where a list is
+    # expected prints one character per item. A caller that passes only the known keys gets
+    # byte-identical output. Why: memory/dev_logs_adapterkit/20261128g_Phase_6_Log_Sections_Render_Every_Key_A_Payload_Passes.md
+
+    def _render_failed_approaches(self, failed_approaches: List[Dict]) -> str:
+        """The `## Failed Approaches (DO NOT REPEAT)` section. One string is one alternative."""
+        out = "\n---\n\n## Failed Approaches (DO NOT REPEAT)\n\n"
+        known = ('approach', 'why_failed', 'alternatives')
+        for fa in failed_approaches:
+            out += f"### {fa.get('approach', 'Unknown')}\n"
+            out += f"- **Why Failed:** {fa.get('why_failed', '')}\n"
+            alts = fa.get('alternatives')
+            if alts:
+                if isinstance(alts, str):
+                    alts = [alts]
+                out += f"- **Alternatives:** {', '.join(str(a) for a in alts)}\n"
+            rest = {k: v for k, v in fa.items() if k not in known and v not in (None, '')}
+            if rest:
+                out += self._format_dict_as_markdown(rest) + "\n"
+            out += "\n"
+        return out
+
+    def _render_convergence(self, ca: Dict) -> str:
+        """The `## Convergence Assessment` section: status, progress, criteria, recommendation,
+        then every other key. "unknown" is printed only when the dict carries nothing else."""
+        out = "\n---\n\n## Convergence Assessment\n\n"
+        known = ('status', 'progress', 'criteria', 'recommendation')
+        rest = {k: v for k, v in ca.items() if k not in known}
+        if ca.get('status') not in (None, '') or not rest:
+            out += f"**Current Status:** {ca.get('status', 'unknown')}\n\n"
+        if ca.get('progress'):
+            out += f"**Progress:**\n{ca['progress']}\n\n"
+        if ca.get('criteria'):
+            out += "| Criterion | Target | Current | Met |\n"
+            out += "|-----------|--------|---------|-----|\n"
+            for criterion, data in ca['criteria'].items():
+                target = data.get('target', '-')
+                current = data.get('current', '-')
+                met = '✓' if data.get('met', False) else '✗'
+                out += f"| {criterion} | {target} | {current} | {met} |\n"
+        if ca.get('recommendation'):
+            out += f"\n**RECOMMENDATION:** {ca['recommendation']}\n"
+        if rest:
+            out += self._format_dict_as_markdown(rest) + "\n"
+        return out
+
+    def _render_next_strategy(self, nis: Dict) -> str:
+        """The `## Next Iteration Strategy` section: the four known keys, then every other key."""
+        out = "\n---\n\n## Next Iteration Strategy\n\n"
+        if nis.get('focus'):
+            out += f"**Focus:** {nis['focus']}\n\n"
+        for key, label in (('priority_experiments', 'Priority Experiments'),
+                           ('parameters_to_hold', 'Parameters to Hold Fixed'),
+                           ('new_hypotheses', 'New Hypotheses to Explore')):
+            if nis.get(key):
+                out += f"**{label}:**\n"
+                for item in nis[key]:
+                    out += f"- {item}\n"
+                if key != 'new_hypotheses':
+                    out += "\n"
+        rest = {k: v for k, v in nis.items()
+                if k not in ('focus', 'priority_experiments', 'parameters_to_hold', 'new_hypotheses')}
+        if rest:
+            out += self._format_dict_as_markdown(rest) + "\n"
+        return out
+
     def log_refinement(self,
                        title: str,
                        hypothesis_status: str,
@@ -2051,20 +2121,7 @@ class PhaseLogger:
                 content += f"{self._format_dict_as_markdown(disc)}\n\n"
 
         if failed_approaches:
-            content += """
----
-
-## Failed Approaches (DO NOT REPEAT)
-
-"""
-            for fa in failed_approaches:
-                approach = fa.get('approach', 'Unknown')
-                why = fa.get('why_failed', '')
-                content += f"### {approach}\n"
-                content += f"- **Why Failed:** {why}\n"
-                if fa.get('alternatives'):
-                    content += f"- **Alternatives:** {', '.join(fa['alternatives'])}\n"
-                content += "\n"
+            content += self._render_failed_approaches(failed_approaches)
 
         # New template-based sections
 
@@ -2177,50 +2234,10 @@ class PhaseLogger:
 """
 
         if convergence_assessment:
-            content += """
----
-
-## Convergence Assessment
-
-"""
-            status = convergence_assessment.get('status', 'unknown')
-            content += f"**Current Status:** {status}\n\n"
-            if convergence_assessment.get('progress'):
-                content += f"**Progress:**\n{convergence_assessment['progress']}\n\n"
-            if convergence_assessment.get('criteria'):
-                content += "| Criterion | Target | Current | Met |\n"
-                content += "|-----------|--------|---------|-----|\n"
-                for criterion, data in convergence_assessment['criteria'].items():
-                    target = data.get('target', '-')
-                    current = data.get('current', '-')
-                    met = '✓' if data.get('met', False) else '✗'
-                    content += f"| {criterion} | {target} | {current} | {met} |\n"
-            if convergence_assessment.get('recommendation'):
-                content += f"\n**RECOMMENDATION:** {convergence_assessment['recommendation']}\n"
+            content += self._render_convergence(convergence_assessment)
 
         if next_iteration_strategy:
-            content += """
----
-
-## Next Iteration Strategy
-
-"""
-            if next_iteration_strategy.get('focus'):
-                content += f"**Focus:** {next_iteration_strategy['focus']}\n\n"
-            if next_iteration_strategy.get('priority_experiments'):
-                content += "**Priority Experiments:**\n"
-                for exp in next_iteration_strategy['priority_experiments']:
-                    content += f"- {exp}\n"
-                content += "\n"
-            if next_iteration_strategy.get('parameters_to_hold'):
-                content += "**Parameters to Hold Fixed:**\n"
-                for p in next_iteration_strategy['parameters_to_hold']:
-                    content += f"- {p}\n"
-                content += "\n"
-            if next_iteration_strategy.get('new_hypotheses'):
-                content += "**New Hypotheses to Explore:**\n"
-                for h in next_iteration_strategy['new_hypotheses']:
-                    content += f"- {h}\n"
+            content += self._render_next_strategy(next_iteration_strategy)
 
         if generalizability_assessment:
             content += f"""

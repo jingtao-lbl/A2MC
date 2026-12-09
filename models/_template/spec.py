@@ -141,4 +141,29 @@ TEMPLATE_SPEC = ModelSpec(
 
     # ---- Ensemble run harness (scripts/run_smoke_ensemble) ----
     run_length_control_label="",   # e.g. EcoSIM "forc_periods", FATES "STOP_N/STOP_OPTION"
+
+    # ---- Setup inputs (tools/setup_fingerprint.py) ----
+    # TODO(adapter-kit): the site-config variables whose values are a case's setup: each names a
+    # file or folder the model reads as its base inputs (a deck, a base namelist, a workspace, the
+    # base parameter files), or a plain value (a community type, run-stage arguments). Name a part
+    # of a folder as VAR/sub when the folder also holds run products. The model setup report's
+    # fingerprint hashes them, and a change makes the report stale before the next Phase 0.
+    # ecosys example: ("A2MC_ECOSYS_BASE_DIR", "A2MC_ECOSYS_RUNSCRIPT").
+    setup_inputs=("A2MC_TEMPLATE_BASE_DIR",),
+
+    # ---- Configuration concepts (models/base.py CONCEPT_ROLES) ----
+    # Each site config sets the shared A2MC_MODEL_<ROLE> from the variable named here, on the next
+    # line, and A2MC code reads only the shared name. Bind every concept your model has a variable
+    # for; move one it has none for to config_not_applicable, with the reason (PFLOTRAN and ATS
+    # declare BINARY_SHA256 there).
+    config_bindings={
+        "BINARY": "A2MC_TEMPLATE_BINARY",
+        "MODULES": "A2MC_TEMPLATE_MODULES",
+        "RUNTEMPLATE": "A2MC_TEMPLATE_RUNTEMPLATE",
+        "PRE_RUN_HOOK": "A2MC_TEMPLATE_PRE_RUN_HOOK",
+        "POST_RUN_HOOK": "A2MC_TEMPLATE_POST_RUN_HOOK",
+        "BINARY_SHA256": "A2MC_TEMPLATE_BINARY_SHA256",
+        "COMMIT": "A2MC_TEMPLATE_COMMIT",
+    },
+    config_not_applicable={},
 )

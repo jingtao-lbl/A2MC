@@ -1,0 +1,1638 @@
+{
+  "metadata_schema_version": 1,
+  "profile_name": "ats-88356cde",
+  "adapter": "ats",
+  "built_at": "2026-11-26T02:08:22.932950+00:00",
+  "model_commit_built": "88356cde248b3e6dacd53557271eb7bfb30c7ee3",
+  "wiki_subdir": "ats-codebase-wiki-88356cde",
+  "param_file": "docs/ats-knowledge-base/example_deck_88356cde/w1_hydrology_only.xml",
+  "output_cdl": "docs/ats-knowledge-base/ats_output_info_88356cde.cdl",
+  "curated_yaml": "models/ats/curated_seed.yaml",
+  "curated_yaml_status": "ai-draft",
+  "kb_commit": "88356cde248b3e6dacd53557271eb7bfb30c7ee3",
+  "index_update": {
+    "mode": "proportional",
+    "added": 6,
+    "text_changed": 33,
+    "metadata_changed": 0,
+    "deleted": 0,
+    "unchanged": 1131,
+    "duplicate_ids_skipped": 0
+  },
+  "stats": {
+    "chunk_count": 1170,
+    "graph_nodes": 374,
+    "graph_edges": 774
+  },
+  "build_history": [
+    {
+      "built_at": "2026-11-06T03:31:43.740983+00:00",
+      "kb_commit": "88356cde248b3e6dacd53557271eb7bfb30c7ee3",
+      "index": "added to the existing index",
+      "reason": "wire categories.key_outputs and the outputs-block driver labels into the graph; record the counts",
+      "initial_build": true
+    },
+    {
+      "built_at": "2026-11-06T16:01:27.903945+00:00",
+      "kb_commit": "88356cde248b3e6dacd53557271eb7bfb30c7ee3",
+      "index": "proportional",
+      "reason": "seed v0.3: one graph node per calibratable parameter, keyed by name with its deck addresses attached; structure and numerics leave the graph (PI, 2026-11-06)",
+      "added": {
+        "nodes": 30,
+        "edges": 165,
+        "chunk_sources": 0
+      },
+      "changed": {
+        "nodes": 0,
+        "edges": 0,
+        "chunk_sources": 38
+      },
+      "retired": {
+        "nodes": 153,
+        "edges": 273,
+        "chunk_sources": 0
+      },
+      "added_items": {
+        "nodes": [
+          "parameter:Beer's law extinction coefficient, longwave [-]",
+          "parameter:Beer's law extinction coefficient, shortwave [-]",
+          "parameter:Manning exponent",
+          "parameter:Manning's n [?]",
+          "parameter:Priestley-Taylor alpha of bare ground [-]",
+          "parameter:Priestley-Taylor alpha of canopy [-]",
+          "parameter:Priestley-Taylor alpha of snow [-]",
+          "parameter:Priestley-Taylor alpha of transpiration [-]",
+          "parameter:albedo of bare ground [-]",
+          "parameter:albedo of canopy [-]",
+          "parameter:base_porosity",
+          "parameter:capillary pressure at fully closed stomata [Pa]",
+          "parameter:capillary pressure at fully open stomata [Pa]",
+          "parameter:dessicated zone thickness [m]",
+          "parameter:emissivity of bare ground [-]",
+          "parameter:emissivity of canopy [-]",
+          "parameter:minimum rel perm cutoff",
+          "parameter:permeability",
+          "parameter:pore compressibility [Pa^-1]",
+          "parameter:residual saturation [-]",
+          "parameter:rooting depth max [m]",
+          "parameter:rooting profile alpha [-]",
+          "parameter:rooting profile beta [-]",
+          "parameter:snow melt rate [mm day^-1 C^-1]",
+          "parameter:snow transition depth [m]",
+          "parameter:surface-manning_coefficient",
+          "parameter:surface-porosity",
+          "parameter:surface-relative_permeability",
+          "parameter:van Genuchten alpha [Pa^-1]",
+          "parameter:van Genuchten n [-]"
+        ],
+        "edges": [
+          [
+            "category:evapotranspiration",
+            "contains",
+            "parameter:Priestley-Taylor alpha of bare ground [-]"
+          ],
+          [
+            "category:evapotranspiration",
+            "contains",
+            "parameter:Priestley-Taylor alpha of canopy [-]"
+          ],
+          [
+            "category:evapotranspiration",
+            "contains",
+            "parameter:Priestley-Taylor alpha of snow [-]"
+          ],
+          [
+            "category:evapotranspiration",
+            "contains",
+            "parameter:Priestley-Taylor alpha of transpiration [-]"
+          ],
+          [
+            "category:evapotranspiration",
+            "contains",
+            "parameter:dessicated zone thickness [m]"
+          ],
+          [
+            "category:permeability",
+            "contains",
+            "parameter:minimum rel perm cutoff"
+          ],
+          [
+            "category:permeability",
+            "contains",
+            "parameter:permeability"
+          ],
+          [
+            "category:permeability",
+            "contains",
+            "parameter:surface-relative_permeability"
+          ],
+          [
+            "category:plant_hydraulics",
+            "contains",
+            "parameter:capillary pressure at fully closed stomata [Pa]"
+          ],
+          [
+            "category:plant_hydraulics",
+            "contains",
+            "parameter:capillary pressure at fully open stomata [Pa]"
+          ],
+          [
+            "category:plant_hydraulics",
+            "contains",
+            "parameter:rooting depth max [m]"
+          ],
+          [
+            "category:plant_hydraulics",
+            "contains",
+            "parameter:rooting profile alpha [-]"
+          ],
+          [
+            "category:plant_hydraulics",
+            "contains",
+            "parameter:rooting profile beta [-]"
+          ],
+          [
+            "category:porosity",
+            "contains",
+            "parameter:base_porosity"
+          ],
+          [
+            "category:porosity",
+            "contains",
+            "parameter:pore compressibility [Pa^-1]"
+          ],
+          [
+            "category:porosity",
+            "contains",
+            "parameter:surface-porosity"
+          ],
+          [
+            "category:radiation",
+            "contains",
+            "parameter:Beer's law extinction coefficient, longwave [-]"
+          ],
+          [
+            "category:radiation",
+            "contains",
+            "parameter:Beer's law extinction coefficient, shortwave [-]"
+          ],
+          [
+            "category:radiation",
+            "contains",
+            "parameter:albedo of bare ground [-]"
+          ],
+          [
+            "category:radiation",
+            "contains",
+            "parameter:albedo of canopy [-]"
+          ],
+          [
+            "category:radiation",
+            "contains",
+            "parameter:emissivity of bare ground [-]"
+          ],
+          [
+            "category:radiation",
+            "contains",
+            "parameter:emissivity of canopy [-]"
+          ],
+          [
+            "category:snow",
+            "contains",
+            "parameter:snow melt rate [mm day^-1 C^-1]"
+          ],
+          [
+            "category:snow",
+            "contains",
+            "parameter:snow transition depth [m]"
+          ],
+          [
+            "category:surface_flow",
+            "contains",
+            "parameter:Manning exponent"
+          ],
+          [
+            "category:surface_flow",
+            "contains",
+            "parameter:Manning's n [?]"
+          ],
+          [
+            "category:surface_flow",
+            "contains",
+            "parameter:surface-manning_coefficient"
+          ],
+          [
+            "category:water_retention",
+            "contains",
+            "parameter:residual saturation [-]"
+          ],
+          [
+            "category:water_retention",
+            "contains",
+            "parameter:van Genuchten alpha [Pa^-1]"
+          ],
+          [
+            "category:water_retention",
+            "contains",
+            "parameter:van Genuchten n [-]"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, longwave [-]",
+            "affects",
+            "output:canopy-evaporation"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, longwave [-]",
+            "affects",
+            "output:snow-evaporation"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, longwave [-]",
+            "affects",
+            "output:surface-evaporation"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, longwave [-]",
+            "affects",
+            "output:surface-transpiration"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, longwave [-]",
+            "controls",
+            "mechanism:Surface_And_Canopy_Radiation"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, shortwave [-]",
+            "affects",
+            "output:canopy-evaporation"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, shortwave [-]",
+            "affects",
+            "output:snow-evaporation"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, shortwave [-]",
+            "affects",
+            "output:surface-evaporation"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, shortwave [-]",
+            "affects",
+            "output:surface-transpiration"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, shortwave [-]",
+            "controls",
+            "mechanism:Surface_And_Canopy_Radiation"
+          ],
+          [
+            "parameter:Manning exponent",
+            "affects",
+            "output:surface-ponded_depth"
+          ],
+          [
+            "parameter:Manning exponent",
+            "affects",
+            "output:surface-water_content"
+          ],
+          [
+            "parameter:Manning exponent",
+            "affects",
+            "output:surface-water_flux"
+          ],
+          [
+            "parameter:Manning exponent",
+            "controls",
+            "mechanism:Overland_Flow_Manning"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of bare ground [-]",
+            "affects",
+            "output:canopy-evaporation"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of bare ground [-]",
+            "affects",
+            "output:snow-evaporation"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of bare ground [-]",
+            "affects",
+            "output:surface-evaporation"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of bare ground [-]",
+            "affects",
+            "output:surface-total_evapotranspiration"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of bare ground [-]",
+            "affects",
+            "output:surface-transpiration"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of bare ground [-]",
+            "affects",
+            "output:surface-water_flux"
+          ]
+        ]
+      }
+    },
+    {
+      "built_at": "2026-11-06T17:08:31.094786+00:00",
+      "kb_commit": "88356cde248b3e6dacd53557271eb7bfb30c7ee3",
+      "index": "proportional",
+      "reason": "parameter names without their bracketed unit, which the node carries in units (PI, 2026-11-06)",
+      "added": {
+        "nodes": 23,
+        "edges": 130,
+        "chunk_sources": 0
+      },
+      "changed": {
+        "nodes": 0,
+        "edges": 0,
+        "chunk_sources": 29
+      },
+      "retired": {
+        "nodes": 23,
+        "edges": 130,
+        "chunk_sources": 0
+      },
+      "added_items": {
+        "nodes": [
+          "parameter:Beer's law extinction coefficient, longwave",
+          "parameter:Beer's law extinction coefficient, shortwave",
+          "parameter:Manning's n",
+          "parameter:Priestley-Taylor alpha of bare ground",
+          "parameter:Priestley-Taylor alpha of canopy",
+          "parameter:Priestley-Taylor alpha of snow",
+          "parameter:Priestley-Taylor alpha of transpiration",
+          "parameter:albedo of bare ground",
+          "parameter:albedo of canopy",
+          "parameter:capillary pressure at fully closed stomata",
+          "parameter:capillary pressure at fully open stomata",
+          "parameter:dessicated zone thickness",
+          "parameter:emissivity of bare ground",
+          "parameter:emissivity of canopy",
+          "parameter:pore compressibility",
+          "parameter:residual saturation",
+          "parameter:rooting depth max",
+          "parameter:rooting profile alpha",
+          "parameter:rooting profile beta",
+          "parameter:snow melt rate",
+          "parameter:snow transition depth",
+          "parameter:van Genuchten alpha",
+          "parameter:van Genuchten n"
+        ],
+        "edges": [
+          [
+            "category:evapotranspiration",
+            "contains",
+            "parameter:Priestley-Taylor alpha of bare ground"
+          ],
+          [
+            "category:evapotranspiration",
+            "contains",
+            "parameter:Priestley-Taylor alpha of canopy"
+          ],
+          [
+            "category:evapotranspiration",
+            "contains",
+            "parameter:Priestley-Taylor alpha of snow"
+          ],
+          [
+            "category:evapotranspiration",
+            "contains",
+            "parameter:Priestley-Taylor alpha of transpiration"
+          ],
+          [
+            "category:evapotranspiration",
+            "contains",
+            "parameter:dessicated zone thickness"
+          ],
+          [
+            "category:plant_hydraulics",
+            "contains",
+            "parameter:capillary pressure at fully closed stomata"
+          ],
+          [
+            "category:plant_hydraulics",
+            "contains",
+            "parameter:capillary pressure at fully open stomata"
+          ],
+          [
+            "category:plant_hydraulics",
+            "contains",
+            "parameter:rooting depth max"
+          ],
+          [
+            "category:plant_hydraulics",
+            "contains",
+            "parameter:rooting profile alpha"
+          ],
+          [
+            "category:plant_hydraulics",
+            "contains",
+            "parameter:rooting profile beta"
+          ],
+          [
+            "category:porosity",
+            "contains",
+            "parameter:pore compressibility"
+          ],
+          [
+            "category:radiation",
+            "contains",
+            "parameter:Beer's law extinction coefficient, longwave"
+          ],
+          [
+            "category:radiation",
+            "contains",
+            "parameter:Beer's law extinction coefficient, shortwave"
+          ],
+          [
+            "category:radiation",
+            "contains",
+            "parameter:albedo of bare ground"
+          ],
+          [
+            "category:radiation",
+            "contains",
+            "parameter:albedo of canopy"
+          ],
+          [
+            "category:radiation",
+            "contains",
+            "parameter:emissivity of bare ground"
+          ],
+          [
+            "category:radiation",
+            "contains",
+            "parameter:emissivity of canopy"
+          ],
+          [
+            "category:snow",
+            "contains",
+            "parameter:snow melt rate"
+          ],
+          [
+            "category:snow",
+            "contains",
+            "parameter:snow transition depth"
+          ],
+          [
+            "category:surface_flow",
+            "contains",
+            "parameter:Manning's n"
+          ],
+          [
+            "category:water_retention",
+            "contains",
+            "parameter:residual saturation"
+          ],
+          [
+            "category:water_retention",
+            "contains",
+            "parameter:van Genuchten alpha"
+          ],
+          [
+            "category:water_retention",
+            "contains",
+            "parameter:van Genuchten n"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, longwave",
+            "affects",
+            "output:canopy-evaporation"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, longwave",
+            "affects",
+            "output:snow-evaporation"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, longwave",
+            "affects",
+            "output:surface-evaporation"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, longwave",
+            "affects",
+            "output:surface-transpiration"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, longwave",
+            "controls",
+            "mechanism:Surface_And_Canopy_Radiation"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, shortwave",
+            "affects",
+            "output:canopy-evaporation"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, shortwave",
+            "affects",
+            "output:snow-evaporation"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, shortwave",
+            "affects",
+            "output:surface-evaporation"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, shortwave",
+            "affects",
+            "output:surface-transpiration"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, shortwave",
+            "controls",
+            "mechanism:Surface_And_Canopy_Radiation"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of bare ground",
+            "affects",
+            "output:canopy-evaporation"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of bare ground",
+            "affects",
+            "output:snow-evaporation"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of bare ground",
+            "affects",
+            "output:surface-evaporation"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of bare ground",
+            "affects",
+            "output:surface-total_evapotranspiration"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of bare ground",
+            "affects",
+            "output:surface-transpiration"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of bare ground",
+            "affects",
+            "output:surface-water_flux"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of bare ground",
+            "controls",
+            "mechanism:Priestley_Taylor_Evapotranspiration"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of canopy",
+            "affects",
+            "output:canopy-evaporation"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of canopy",
+            "affects",
+            "output:snow-evaporation"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of canopy",
+            "affects",
+            "output:surface-evaporation"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of canopy",
+            "affects",
+            "output:surface-total_evapotranspiration"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of canopy",
+            "affects",
+            "output:surface-transpiration"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of canopy",
+            "affects",
+            "output:surface-water_flux"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of canopy",
+            "controls",
+            "mechanism:Priestley_Taylor_Evapotranspiration"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of snow",
+            "affects",
+            "output:canopy-evaporation"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of snow",
+            "affects",
+            "output:snow-evaporation"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of snow",
+            "affects",
+            "output:surface-evaporation"
+          ]
+        ]
+      }
+    },
+    {
+      "built_at": "2026-11-06T17:35:51.169033+00:00",
+      "kb_commit": "88356cde248b3e6dacd53557271eb7bfb30c7ee3",
+      "index": "proportional",
+      "reason": "per-parameter seed in line with EcoSIM: own notes, source-verified direct and indirect outputs, related_to between co-acting parameters (PI, 2026-11-06)",
+      "added": {
+        "nodes": 0,
+        "edges": 147,
+        "chunk_sources": 0
+      },
+      "changed": {
+        "nodes": 2,
+        "edges": 48,
+        "chunk_sources": 62
+      },
+      "retired": {
+        "nodes": 0,
+        "edges": 22,
+        "chunk_sources": 0
+      },
+      "added_items": {
+        "edges": [
+          [
+            "parameter:Beer's law extinction coefficient, longwave",
+            "affects",
+            "output:canopy-potential_transpiration"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, longwave",
+            "affects",
+            "output:canopy-radiation_balance"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, longwave",
+            "affects",
+            "output:snow-water_content"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, longwave",
+            "affects",
+            "output:surface-potential_evaporation"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, longwave",
+            "affects",
+            "output:surface-total_evapotranspiration"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, longwave",
+            "affects",
+            "output:transpiration"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, longwave",
+            "affects",
+            "output:water_content"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, longwave",
+            "depends_on",
+            "parameter:Beer's law extinction coefficient, shortwave"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, longwave",
+            "depends_on",
+            "parameter:emissivity of bare ground"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, shortwave",
+            "affects",
+            "output:canopy-potential_transpiration"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, shortwave",
+            "affects",
+            "output:canopy-radiation_balance"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, shortwave",
+            "affects",
+            "output:snow-water_content"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, shortwave",
+            "affects",
+            "output:surface-potential_evaporation"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, shortwave",
+            "affects",
+            "output:surface-total_evapotranspiration"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, shortwave",
+            "affects",
+            "output:transpiration"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, shortwave",
+            "affects",
+            "output:water_content"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, shortwave",
+            "depends_on",
+            "parameter:Beer's law extinction coefficient, longwave"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, shortwave",
+            "depends_on",
+            "parameter:albedo of bare ground"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, shortwave",
+            "depends_on",
+            "parameter:albedo of canopy"
+          ],
+          [
+            "parameter:Manning exponent",
+            "affects",
+            "output:surface-overland_conductivity"
+          ],
+          [
+            "parameter:Manning exponent",
+            "affects",
+            "output:surface-surface_subsurface_flux"
+          ],
+          [
+            "parameter:Manning exponent",
+            "depends_on",
+            "parameter:surface-manning_coefficient"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of bare ground",
+            "affects",
+            "output:saturation_liquid"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of bare ground",
+            "affects",
+            "output:surface-potential_evaporation"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of bare ground",
+            "affects",
+            "output:water_content"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of bare ground",
+            "depends_on",
+            "parameter:Priestley-Taylor alpha of snow"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of bare ground",
+            "depends_on",
+            "parameter:dessicated zone thickness"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of canopy",
+            "depends_on",
+            "parameter:Priestley-Taylor alpha of transpiration"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of snow",
+            "affects",
+            "output:snow-water_content"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of snow",
+            "depends_on",
+            "parameter:Priestley-Taylor alpha of bare ground"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of transpiration",
+            "affects",
+            "output:canopy-potential_transpiration"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of transpiration",
+            "affects",
+            "output:saturation_liquid"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of transpiration",
+            "affects",
+            "output:transpiration"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of transpiration",
+            "affects",
+            "output:water_content"
+          ],
+          [
+            "parameter:Priestley-Taylor alpha of transpiration",
+            "depends_on",
+            "parameter:Priestley-Taylor alpha of canopy"
+          ],
+          [
+            "parameter:albedo of bare ground",
+            "affects",
+            "output:canopy-potential_transpiration"
+          ],
+          [
+            "parameter:albedo of bare ground",
+            "affects",
+            "output:canopy-radiation_balance"
+          ],
+          [
+            "parameter:albedo of bare ground",
+            "affects",
+            "output:surface-albedos"
+          ],
+          [
+            "parameter:albedo of bare ground",
+            "affects",
+            "output:surface-potential_evaporation"
+          ],
+          [
+            "parameter:albedo of bare ground",
+            "affects",
+            "output:surface-total_evapotranspiration"
+          ],
+          [
+            "parameter:albedo of bare ground",
+            "affects",
+            "output:transpiration"
+          ],
+          [
+            "parameter:albedo of bare ground",
+            "affects",
+            "output:water_content"
+          ],
+          [
+            "parameter:albedo of bare ground",
+            "depends_on",
+            "parameter:Beer's law extinction coefficient, shortwave"
+          ],
+          [
+            "parameter:albedo of bare ground",
+            "depends_on",
+            "parameter:emissivity of bare ground"
+          ],
+          [
+            "parameter:albedo of canopy",
+            "affects",
+            "output:canopy-potential_transpiration"
+          ],
+          [
+            "parameter:albedo of canopy",
+            "affects",
+            "output:canopy-radiation_balance"
+          ],
+          [
+            "parameter:albedo of canopy",
+            "affects",
+            "output:surface-total_evapotranspiration"
+          ],
+          [
+            "parameter:albedo of canopy",
+            "affects",
+            "output:transpiration"
+          ],
+          [
+            "parameter:albedo of canopy",
+            "affects",
+            "output:water_content"
+          ],
+          [
+            "parameter:albedo of canopy",
+            "depends_on",
+            "parameter:Beer's law extinction coefficient, shortwave"
+          ]
+        ]
+      }
+    },
+    {
+      "built_at": "2026-11-06T18:01:23.891129+00:00",
+      "kb_commit": "88356cde248b3e6dacd53557271eb7bfb30c7ee3",
+      "index": "proportional",
+      "reason": "every deck parameter in the graph with its role, tied to the mechanism it acts in; solver settings tied to their PK (PI, 2026-11-06)",
+      "added": {
+        "nodes": 84,
+        "edges": 366,
+        "chunk_sources": 29
+      },
+      "changed": {
+        "nodes": 30,
+        "edges": 0,
+        "chunk_sources": 174
+      },
+      "retired": {
+        "nodes": 0,
+        "edges": 0,
+        "chunk_sources": 0
+      },
+      "added_items": {
+        "nodes": [
+          "category:canopy_water",
+          "category:fluid_property",
+          "category:initial_and_boundary_conditions",
+          "category:numerics",
+          "category:phenology",
+          "category:prescribed_temperature",
+          "category:run_control",
+          "category:water_sources",
+          "mechanism:Canopy_Water_Balance",
+          "mechanism:Incident_Shortwave_On_Slopes",
+          "mechanism:Initial_State",
+          "mechanism:Leaf_On_Period",
+          "mechanism:Liquid_Properties_And_Reference_Pressure",
+          "mechanism:Outlet_Seepage_Face",
+          "mechanism:Prescribed_Temperatures",
+          "mechanism:Run_Control",
+          "mechanism:Snow_Water_Balance",
+          "mechanism:Surface_And_Subsurface_Water_Sources",
+          "mechanism:Time_Integration_canopy_water",
+          "mechanism:Time_Integration_snow",
+          "mechanism:Time_Integration_surface_subsurface_water",
+          "parameter:atmospheric_pressure initial condition",
+          "parameter:backtrack factor",
+          "parameter:backtrack lag",
+          "parameter:backtrack tolerance",
+          "parameter:boomer amg tolerance",
+          "parameter:canopy-drainage coefficient",
+          "parameter:canopy-evaporation coefficient",
+          "parameter:canopy-temperature constant shift",
+          "parameter:canopy_water initial condition",
+          "parameter:cap over atmospheric",
+          "parameter:count before increasing increase factor",
+          "parameter:cycle iterations",
+          "parameter:diverged tolerance",
+          "parameter:end time",
+          "parameter:error tolerance",
+          "parameter:growth wait after fail",
+          "parameter:initial timestep",
+          "parameter:latitude",
+          "parameter:leaf off time",
+          "parameter:leaf on time",
+          "parameter:limit iterations",
+          "parameter:mass_density_liquid",
+          "parameter:max backtrack steps",
+          "parameter:max iterations",
+          "parameter:max timestep",
+          "parameter:max timestep size",
+          "parameter:maximum number of iteration",
+          "parameter:min iterations",
+          "parameter:min timestep"
+        ],
+        "edges": [
+          [
+            "category:canopy_water",
+            "affects",
+            "output:canopy-evaporation"
+          ],
+          [
+            "category:canopy_water",
+            "affects",
+            "output:canopy-water_content"
+          ],
+          [
+            "category:canopy_water",
+            "contains",
+            "mechanism:Canopy_Water_Balance"
+          ],
+          [
+            "category:canopy_water",
+            "contains",
+            "parameter:canopy-drainage coefficient"
+          ],
+          [
+            "category:canopy_water",
+            "contains",
+            "parameter:canopy-evaporation coefficient"
+          ],
+          [
+            "category:evapotranspiration",
+            "contains",
+            "parameter:snow-evaporation limiter dof"
+          ],
+          [
+            "category:evapotranspiration",
+            "contains",
+            "parameter:snow-evaporation limiter number of dofs"
+          ],
+          [
+            "category:evapotranspiration",
+            "contains",
+            "parameter:surface-potential_evaporation limiter dof"
+          ],
+          [
+            "category:evapotranspiration",
+            "contains",
+            "parameter:surface-potential_evaporation limiter number of dofs"
+          ],
+          [
+            "category:fluid_property",
+            "affects",
+            "output:water_content"
+          ],
+          [
+            "category:fluid_property",
+            "affects",
+            "output:water_flux"
+          ],
+          [
+            "category:fluid_property",
+            "contains",
+            "mechanism:Liquid_Properties_And_Reference_Pressure"
+          ],
+          [
+            "category:fluid_property",
+            "contains",
+            "parameter:atmospheric_pressure initial condition"
+          ],
+          [
+            "category:fluid_property",
+            "contains",
+            "parameter:mass_density_liquid"
+          ],
+          [
+            "category:fluid_property",
+            "contains",
+            "parameter:molar_density_liquid"
+          ],
+          [
+            "category:fluid_property",
+            "contains",
+            "parameter:surface-mass_density_liquid"
+          ],
+          [
+            "category:fluid_property",
+            "contains",
+            "parameter:surface-molar_density_liquid"
+          ],
+          [
+            "category:fluid_property",
+            "contains",
+            "parameter:viscosity_liquid"
+          ],
+          [
+            "category:initial_and_boundary_conditions",
+            "affects",
+            "output:snow-water_content"
+          ],
+          [
+            "category:initial_and_boundary_conditions",
+            "affects",
+            "output:surface-water_flux"
+          ],
+          [
+            "category:initial_and_boundary_conditions",
+            "contains",
+            "mechanism:Initial_State"
+          ],
+          [
+            "category:initial_and_boundary_conditions",
+            "contains",
+            "mechanism:Outlet_Seepage_Face"
+          ],
+          [
+            "category:initial_and_boundary_conditions",
+            "contains",
+            "parameter:canopy_water initial condition"
+          ],
+          [
+            "category:initial_and_boundary_conditions",
+            "contains",
+            "parameter:overland_flow seepage face head"
+          ],
+          [
+            "category:initial_and_boundary_conditions",
+            "contains",
+            "parameter:snow initial condition"
+          ],
+          [
+            "category:numerics",
+            "contains",
+            "mechanism:Time_Integration_canopy_water"
+          ],
+          [
+            "category:numerics",
+            "contains",
+            "mechanism:Time_Integration_snow"
+          ],
+          [
+            "category:numerics",
+            "contains",
+            "mechanism:Time_Integration_surface_subsurface_water"
+          ],
+          [
+            "category:numerics",
+            "contains",
+            "parameter:backtrack factor"
+          ],
+          [
+            "category:numerics",
+            "contains",
+            "parameter:backtrack lag"
+          ],
+          [
+            "category:numerics",
+            "contains",
+            "parameter:backtrack tolerance"
+          ],
+          [
+            "category:numerics",
+            "contains",
+            "parameter:boomer amg tolerance"
+          ],
+          [
+            "category:numerics",
+            "contains",
+            "parameter:cap over atmospheric"
+          ],
+          [
+            "category:numerics",
+            "contains",
+            "parameter:count before increasing increase factor"
+          ],
+          [
+            "category:numerics",
+            "contains",
+            "parameter:cycle iterations"
+          ],
+          [
+            "category:numerics",
+            "contains",
+            "parameter:diverged tolerance"
+          ],
+          [
+            "category:numerics",
+            "contains",
+            "parameter:error tolerance"
+          ],
+          [
+            "category:numerics",
+            "contains",
+            "parameter:growth wait after fail"
+          ],
+          [
+            "category:numerics",
+            "contains",
+            "parameter:initial timestep"
+          ],
+          [
+            "category:numerics",
+            "contains",
+            "parameter:limit iterations"
+          ],
+          [
+            "category:numerics",
+            "contains",
+            "parameter:max backtrack steps"
+          ],
+          [
+            "category:numerics",
+            "contains",
+            "parameter:max iterations"
+          ],
+          [
+            "category:numerics",
+            "contains",
+            "parameter:max timestep"
+          ],
+          [
+            "category:numerics",
+            "contains",
+            "parameter:maximum number of iteration"
+          ],
+          [
+            "category:numerics",
+            "contains",
+            "parameter:min iterations"
+          ],
+          [
+            "category:numerics",
+            "contains",
+            "parameter:min timestep"
+          ],
+          [
+            "category:numerics",
+            "contains",
+            "parameter:nka lag iterations"
+          ],
+          [
+            "category:numerics",
+            "contains",
+            "parameter:nonlinear tolerance"
+          ],
+          [
+            "category:numerics",
+            "contains",
+            "parameter:smoother sweeps"
+          ],
+          [
+            "category:numerics",
+            "contains",
+            "parameter:strong threshold"
+          ]
+        ],
+        "chunk_sources": [
+          [
+            "curated:category:canopy_water",
+            "curated-category"
+          ],
+          [
+            "curated:category:canopy_water:parameters",
+            "curated-category"
+          ],
+          [
+            "curated:category:fluid_property",
+            "curated-category"
+          ],
+          [
+            "curated:category:fluid_property:parameters",
+            "curated-category"
+          ],
+          [
+            "curated:category:initial_and_boundary_conditions",
+            "curated-category"
+          ],
+          [
+            "curated:category:initial_and_boundary_conditions:parameters",
+            "curated-category"
+          ],
+          [
+            "curated:category:numerics",
+            "curated-category"
+          ],
+          [
+            "curated:category:numerics:parameters",
+            "curated-category"
+          ],
+          [
+            "curated:category:phenology",
+            "curated-category"
+          ],
+          [
+            "curated:category:phenology:parameters",
+            "curated-category"
+          ],
+          [
+            "curated:category:prescribed_temperature",
+            "curated-category"
+          ],
+          [
+            "curated:category:prescribed_temperature:parameters",
+            "curated-category"
+          ],
+          [
+            "curated:category:run_control",
+            "curated-category"
+          ],
+          [
+            "curated:category:run_control:parameters",
+            "curated-category"
+          ],
+          [
+            "curated:category:water_sources",
+            "curated-category"
+          ],
+          [
+            "curated:category:water_sources:parameters",
+            "curated-category"
+          ],
+          [
+            "curated:mechanism:Canopy_Water_Balance",
+            "curated-mechanism"
+          ],
+          [
+            "curated:mechanism:Incident_Shortwave_On_Slopes",
+            "curated-mechanism"
+          ],
+          [
+            "curated:mechanism:Initial_State",
+            "curated-mechanism"
+          ],
+          [
+            "curated:mechanism:Leaf_On_Period",
+            "curated-mechanism"
+          ],
+          [
+            "curated:mechanism:Liquid_Properties_And_Reference_Pressure",
+            "curated-mechanism"
+          ],
+          [
+            "curated:mechanism:Outlet_Seepage_Face",
+            "curated-mechanism"
+          ],
+          [
+            "curated:mechanism:Prescribed_Temperatures",
+            "curated-mechanism"
+          ],
+          [
+            "curated:mechanism:Run_Control",
+            "curated-mechanism"
+          ],
+          [
+            "curated:mechanism:Snow_Water_Balance",
+            "curated-mechanism"
+          ],
+          [
+            "curated:mechanism:Surface_And_Subsurface_Water_Sources",
+            "curated-mechanism"
+          ],
+          [
+            "curated:mechanism:Time_Integration_canopy_water",
+            "curated-mechanism"
+          ],
+          [
+            "curated:mechanism:Time_Integration_snow",
+            "curated-mechanism"
+          ],
+          [
+            "curated:mechanism:Time_Integration_surface_subsurface_water",
+            "curated-mechanism"
+          ]
+        ]
+      }
+    },
+    {
+      "built_at": "2026-11-06T18:33:01.247631+00:00",
+      "kb_commit": "88356cde248b3e6dacd53557271eb7bfb30c7ee3",
+      "index": "proportional",
+      "reason": "seed storage rules: a parameter reaching a water store reaches runoff; water content and saturation are one state",
+      "added": {
+        "nodes": 0,
+        "edges": 42,
+        "chunk_sources": 0
+      },
+      "changed": {
+        "nodes": 0,
+        "edges": 0,
+        "chunk_sources": 40
+      },
+      "retired": {
+        "nodes": 0,
+        "edges": 0,
+        "chunk_sources": 0
+      },
+      "added_items": {
+        "edges": [
+          [
+            "parameter:Beer's law extinction coefficient, longwave",
+            "affects",
+            "output:saturation_liquid"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, longwave",
+            "affects",
+            "output:surface-water_flux"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, shortwave",
+            "affects",
+            "output:saturation_liquid"
+          ],
+          [
+            "parameter:Beer's law extinction coefficient, shortwave",
+            "affects",
+            "output:surface-water_flux"
+          ],
+          [
+            "parameter:albedo of bare ground",
+            "affects",
+            "output:saturation_liquid"
+          ],
+          [
+            "parameter:albedo of bare ground",
+            "affects",
+            "output:surface-water_flux"
+          ],
+          [
+            "parameter:albedo of canopy",
+            "affects",
+            "output:saturation_liquid"
+          ],
+          [
+            "parameter:albedo of canopy",
+            "affects",
+            "output:surface-water_flux"
+          ],
+          [
+            "parameter:atmospheric_pressure initial condition",
+            "affects",
+            "output:surface-water_flux"
+          ],
+          [
+            "parameter:canopy-drainage coefficient",
+            "affects",
+            "output:surface-water_flux"
+          ],
+          [
+            "parameter:canopy-evaporation coefficient",
+            "affects",
+            "output:surface-water_flux"
+          ],
+          [
+            "parameter:canopy-temperature constant shift",
+            "affects",
+            "output:saturation_liquid"
+          ],
+          [
+            "parameter:canopy-temperature constant shift",
+            "affects",
+            "output:surface-water_flux"
+          ],
+          [
+            "parameter:canopy_water initial condition",
+            "affects",
+            "output:surface-water_flux"
+          ],
+          [
+            "parameter:capillary pressure at fully closed stomata",
+            "affects",
+            "output:surface-water_flux"
+          ],
+          [
+            "parameter:capillary pressure at fully open stomata",
+            "affects",
+            "output:surface-water_flux"
+          ],
+          [
+            "parameter:dessicated zone thickness",
+            "affects",
+            "output:surface-water_flux"
+          ],
+          [
+            "parameter:emissivity of bare ground",
+            "affects",
+            "output:saturation_liquid"
+          ],
+          [
+            "parameter:emissivity of bare ground",
+            "affects",
+            "output:surface-water_flux"
+          ],
+          [
+            "parameter:latitude",
+            "affects",
+            "output:saturation_liquid"
+          ],
+          [
+            "parameter:latitude",
+            "affects",
+            "output:surface-water_flux"
+          ],
+          [
+            "parameter:leaf off time",
+            "affects",
+            "output:surface-water_flux"
+          ],
+          [
+            "parameter:leaf on time",
+            "affects",
+            "output:surface-water_flux"
+          ],
+          [
+            "parameter:mass_density_liquid",
+            "affects",
+            "output:surface-water_flux"
+          ],
+          [
+            "parameter:minimum rel perm cutoff",
+            "affects",
+            "output:saturation_liquid"
+          ],
+          [
+            "parameter:molar_density_liquid",
+            "affects",
+            "output:surface-water_flux"
+          ],
+          [
+            "parameter:rooting depth max",
+            "affects",
+            "output:surface-water_flux"
+          ],
+          [
+            "parameter:rooting profile alpha",
+            "affects",
+            "output:surface-water_flux"
+          ],
+          [
+            "parameter:rooting profile beta",
+            "affects",
+            "output:surface-water_flux"
+          ],
+          [
+            "parameter:smoothing interval width",
+            "affects",
+            "output:surface-water_flux"
+          ],
+          [
+            "parameter:snow melt rate",
+            "affects",
+            "output:saturation_liquid"
+          ],
+          [
+            "parameter:snow-evaporation coefficient",
+            "affects",
+            "output:surface-water_flux"
+          ],
+          [
+            "parameter:snow-melt coefficient",
+            "affects",
+            "output:surface-water_flux"
+          ],
+          [
+            "parameter:snow-temperature shift",
+            "affects",
+            "output:surface-water_flux"
+          ],
+          [
+            "parameter:snow-temperature y0",
+            "affects",
+            "output:surface-water_flux"
+          ],
+          [
+            "parameter:surface-evaporation coefficient",
+            "affects",
+            "output:saturation_liquid"
+          ],
+          [
+            "parameter:surface-relative_permeability",
+            "affects",
+            "output:saturation_liquid"
+          ],
+          [
+            "parameter:surface-source_molar_density",
+            "affects",
+            "output:surface-water_flux"
+          ],
+          [
+            "parameter:surface-temperature y0",
+            "affects",
+            "output:saturation_liquid"
+          ],
+          [
+            "parameter:surface-temperature y0",
+            "affects",
+            "output:surface-water_flux"
+          ],
+          [
+            "parameter:transpiration coefficient",
+            "affects",
+            "output:surface-water_flux"
+          ],
+          [
+            "parameter:viscosity_liquid",
+            "affects",
+            "output:surface-water_flux"
+          ]
+        ]
+      }
+    },
+    {
+      "built_at": "2026-11-26T02:08:22.932950+00:00",
+      "kb_commit": "88356cde248b3e6dacd53557271eb7bfb30c7ee3",
+      "index": "proportional",
+      "reason": "seed: Leaf_On_Period reaches discharge, water content and saturation, with a source-cited note; wiki: parameter_keys.md documents leaf on time and leaf off time (ATS_HBEF round-1 gap kb_gaps_ats)",
+      "added": {
+        "nodes": 0,
+        "edges": 3,
+        "chunk_sources": 0
+      },
+      "changed": {
+        "nodes": 0,
+        "edges": 0,
+        "chunk_sources": 2
+      },
+      "retired": {
+        "nodes": 0,
+        "edges": 0,
+        "chunk_sources": 0
+      },
+      "added_items": {
+        "edges": [
+          [
+            "mechanism:Leaf_On_Period",
+            "affects",
+            "output:saturation_liquid"
+          ],
+          [
+            "mechanism:Leaf_On_Period",
+            "affects",
+            "output:surface-water_flux"
+          ],
+          [
+            "mechanism:Leaf_On_Period",
+            "affects",
+            "output:water_content"
+          ]
+        ]
+      }
+    }
+  ]
+}

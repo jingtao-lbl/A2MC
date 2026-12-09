@@ -22,7 +22,14 @@ two copies": the canonical *script* stays with its figures, the canonical script
 So: two `{stem}/` folders holding the same script name, with nothing of that name in the case's
 `scripts/`, means the template tier was skipped. That is decidable, which is what makes this a check.
 
-    python3 tools/check_case_script_tier.py [--site <Model>_<Case>] [--staged]
+THE SAME RULE ONE TIER UP. A case template that a SECOND case needs is the same failure between
+cases: each case keeps its own copy and the two drift. So the `scripts/` folders of the cases are
+compared too. A script present in two or more cases, by file name or with at least 80 % of its lines alike,
+is reported with where it belongs: the model's template, `use_cases/<Model>_template/scripts/`, when
+the cases share a model (the case folder's first token names it), and `tools/` when they do not.
+Once the model template holds a script of that name, a case's own copy is noted as superseded.
+
+    python3 tools/check_case_script_tier.py [--site <Model>_<Case>]
 
 EXIT 0 clean / 1 WARN. WARN not ERROR: whether two same-named scripts are genuinely the same tool is
 a judgement, and gating a commit on a judgement is how gates get bypassed wholesale. What it removes
@@ -34,6 +41,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+import difflib
 import hashlib
 import re
 import subprocess
@@ -50,6 +58,9 @@ REPO = Path(__file__).resolve().parent.parent
 TIER_RULE_EFFECTIVE = "20260822"
 
 STEM_DATE = re.compile(r"(\d{8})")
+
+#: how alike two differently named case templates must be to count as one script
+SIMILAR = 0.8
 
 
 #: Suffix a case uses to mark a stem copy as an UNADAPTED copy of its template, so a reader of the
@@ -156,13 +167,113 @@ def scan(site_filter=None):
     return findings, exempt
 
 
+def is_template_folder(site: str) -> bool:
+    return site == "TEMPLATE" or site.endswith("_template")
+
+
+def model_of(site: str, folders) -> tuple[str | None, str | None]:
+    """(model token, model template folder name) of a case folder. The folder's first token names the
+    model; the template is named only when `use_cases/<token>_template/` is among `folders`."""
+    token = site.split("_", 1)[0]
+    tpl = token + "_template"
+    return token, (tpl if tpl in folders else None)
+
+
+def scan_cases(site_filter=None, files=None, root: Path | None = None):
+    """-> (findings, notes). A finding is one script in the `scripts/` of two or more cases with no
+    higher template holding it; a note is a case copy the model template already supersedes."""
+    if isinstance(site_filter, str):
+        site_filter = {site_filter}
+    elif site_filter is not None:
+        site_filter = set(site_filter)
+    root = REPO if root is None else root
+    files = tracked_files() if files is None else files
+    folders = {f.split("/")[1] for f in files if f.startswith("use_cases/") and f.count("/") >= 2}
+    case_tpl: dict[str, dict[str, str]] = collections.defaultdict(dict)      # case -> {name: path}
+    model_tpl: dict[str, set[str]] = collections.defaultdict(set)            # template folder -> names
+    for rel in files:
+        parts = rel.split("/")
+        if len(parts) != 4 or parts[0] != "use_cases" or parts[2] != "scripts":
+            continue
+        if not rel.endswith((".py", ".sh")):
+            continue
+        if is_template_folder(parts[1]):
+            model_tpl[parts[1]].add(parts[3])
+        else:
+            case_tpl[parts[1]][parts[3]] = rel
+
+    def text(rel):
+        # compared LINE by line, blank lines and indentation aside: a character comparison of every
+        # pair of templates takes minutes on a case with dozens of them, and this runs at each commit
+        try:
+            return [l.strip() for l in (root / rel).read_text(errors="replace").splitlines() if l.strip()]
+        except OSError:
+            return []
+
+    # group by file name, then join two differently named scripts of different cases that are alike
+    groups: dict[str, set[tuple[str, str]]] = collections.defaultdict(set)
+    for site, names in case_tpl.items():
+        for name, rel in names.items():
+            groups[name].add((site, rel))
+    singles = [(n, next(iter(g))) for n, g in sorted(groups.items()) if len(g) == 1]
+    texts = {rel: text(rel) for _n, (_s, rel) in singles}
+    for i, (n1, (s1, r1)) in enumerate(singles):
+        if not groups[n1]:
+            continue
+        for n2, (s2, r2) in singles[i + 1:]:
+            if s1 == s2 or not groups[n2] or r1.rsplit(".", 1)[-1] != r2.rsplit(".", 1)[-1]:
+                continue
+            a, b = texts[r1], texts[r2]
+            if not a or not b or min(len(a), len(b)) < SIMILAR * max(len(a), len(b)):
+                continue                                 # too different in length to be 80 % alike
+            m = difflib.SequenceMatcher(None, a, b, autojunk=False)
+            if m.real_quick_ratio() >= SIMILAR and m.quick_ratio() >= SIMILAR and m.ratio() >= SIMILAR:
+                groups[n1].add((s2, r2))
+                groups[n2] = set()
+
+    findings, notes = [], []
+    for name, members in sorted(groups.items()):
+        sites = sorted({s for s, _ in members})
+        if not sites or (site_filter is not None and not site_filter.intersection(sites)):
+            continue
+        models = {s: model_of(s, folders) for s in sites}
+        tokens = {k for k, _ in models.values()}
+        tpls = {tf for _k, tf in models.values() if tf}
+        if len(sites) >= 2 and len(tokens) > 1:
+            findings.append(dict(name=name, members=sorted(members), level="tools/"))
+            continue
+        tf = next(iter(tpls)) if tpls else None
+        held = {n for _s, r in members for n in [r.rsplit("/", 1)[-1]]} & model_tpl.get(tf, set()) if tf else set()
+        if held:
+            for _s, rel in sorted(members):
+                notes.append(f"{rel}: superseded by use_cases/{tf}/scripts/{sorted(held)[0]}; its next "
+                             f"use copies from there")
+            continue
+        if len(sites) >= 2:
+            token = next(iter(tokens))
+            findings.append(dict(name=name, members=sorted(members),
+                                 level=f"use_cases/{tf or token + '_template'}/scripts/"))
+    return findings, notes
+
+
 def main(argv: list[str]) -> int:
-    ap = argparse.ArgumentParser(description=__doc__)
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--site", action="append", default=None, metavar="CASE",
                     help="restrict to this use case; repeatable. Omit to scan every case.")
     args = ap.parse_args(argv)
 
     findings, exempt = scan(args.site)
+    cross, notes = scan_cases(args.site)
+    if cross:
+        print(f"\n  [warn] check_case_script_tier: {len(cross)} script(s) in the scripts/ of two or more "
+              f"cases, with no higher template")
+        for f in cross:
+            print(f"    {f['name']}  ({len({s for s, _ in f['members']})} cases)")
+            for _s, rel in f["members"][:6]:
+                print(f"        {rel}")
+            print(f"      -> combine them into one generic script in {f['level']} (the `add-tool` skill)")
+    for n in notes:
+        print(f"  [note] {n}")
 
     if findings:
         scope = "" if not args.site else f" in {', '.join(sorted(args.site))}"
@@ -181,6 +292,8 @@ def main(argv: list[str]) -> int:
             print(f"    ({exempt} group(s) predate {TIER_RULE_EFFECTIVE} and are exempt.)")
         return 1
 
+    if cross:
+        return 1
     if exempt:
         print(f"  [note] {exempt} duplicated-script group(s) predate the rule "
               f"({TIER_RULE_EFFECTIVE}) and are exempt.")

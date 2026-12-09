@@ -7,19 +7,24 @@ serial Fortran binary invoked as ``ecosim.f90.x <runfile.nml>`` whose calibratio
 surface is the PFT input NetCDF (``ds_input__pft_test__*.nc``). There is no CIME.
 
 Run-config contract (keys read from the merged machine+site ``config`` dict, all
-optional with sensible fallbacks):
+optional with sensible fallbacks). The A2MC_MODEL_<ROLE> names are the shared concept names
+(models/base.py CONCEPT_ROLES): an EcoSIM site config sets each from its A2MC_ECOSIM_<ROLE>
+on the next line, and ``self.concept()`` refuses a mismatch:
 
-    A2MC_ECOSIM_BINARY        path to ecosim.f90.x            (required for a real run)
+    A2MC_MODEL_BINARY         path to ecosim.f90.x            (required for a real run)
     A2MC_ECOSIM_BASE_NAMELIST base EcoSIM runfile .nml to stage + repoint
-    A2MC_EXEC_MODE            'hpc' (default) or 'local'      — 'local' runs the cases as
+    A2MC_EXEC_MODE            'hpc' or 'local', REQUIRED      — set in a2mc_noncime_config.sh
+                              from the user's answer at setup. 'local' runs the cases as
                               background processes on this machine instead of sbatch-ing
-                              them, for a workstation with no scheduler. Purely additive:
-                              unset or 'hpc' reaches none of the local code.
+                              them, for a workstation with no scheduler; 'hpc' reaches none
+                              of the local code. Unset is refused, and so is 'local' on a
+                              machine with a scheduler, where it would run on a login node.
     A2MC_LOCAL_WORKERS        local mode only — how many cases run at once
                               (default: min(4, cpu_count))
-    A2MC_ECOSIM_RUNTEMPLATE   submit-script template          (default: this package's
+    A2MC_MODEL_RUNTEMPLATE    submit-script template          (default: this package's
                               hpc_standalone.sh.tmpl, or local_serial.sh.tmpl in local mode)
-    A2MC_OUTPUT_DIR           ensemble output root            (default: cwd/ecosim_runs)
+    A2MC_OUTPUT_DIR           ensemble output root            (required: see
+                              models.base.case_output_dir)
     A2MC_HPC_ACCOUNT          slurm account                   (default: m5199)
     A2MC_HPC_QUEUE            slurm qos                       (default: shared)
     A2MC_HPC_WALLTIME         slurm --time                    (default: 02:00:00)
@@ -46,7 +51,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from ..base import ModelBackend
+from ..base import ModelBackend, case_output_dir, exec_mode
 from .spec import ECOSIM_SPEC
 
 _PFT_AXES = ("npfts", "npft", "pft", "maxpfts")
@@ -68,14 +73,9 @@ def _truthy(v: Any) -> bool:
 
 
 
-def _exec_mode(config) -> str:
-    """'hpc' (default) or 'local'. Anything unset behaves exactly as before this existed."""
-    m = str(config.get("A2MC_EXEC_MODE", "") or "hpc").strip().lower()
-    if m not in ("hpc", "local"):
-        raise ValueError(
-            "A2MC_EXEC_MODE=%r is not recognised; use 'hpc' (the default, sbatch) or "
-            "'local' (background processes on this machine)." % m)
-    return m
+# 'hpc' or 'local', required: the shared reader in models/base.py, under the name this module's
+# callers and tests already use.
+_exec_mode = exec_mode
 
 
 def _local_workers(config) -> int:
@@ -169,6 +169,142 @@ class EcoSIMBackend(ModelBackend):
         """The pft_mgmt tokens this backend can write -- the SAME map `write_parameter_file`
         consumes, so a name the router accepts is a name the writer accepts."""
         return set(_PFT_MGMT_TOKENS)
+
+    # ---- Parameter-list rows ----
+
+    @staticmethod
+    def _nc_values(path, name):
+        """(values as a float array with fill as NaN, dimensions, units, long_name), or None
+        when the file has no variable of that name."""
+        import netCDF4 as nc
+        import numpy as np
+        with nc.Dataset(Path(path)) as ds:
+            if name not in ds.variables:
+                return None
+            var = ds.variables[name]
+            if var.dtype.kind not in "fiu":
+                raise LookupError(f"'{name}' in {Path(path).name} is not numeric")
+            arr = np.ma.filled(np.ma.asarray(var[:], dtype=float), np.nan)
+            return (arr, tuple(var.dimensions), str(getattr(var, "units", "") or ""),
+                    str(getattr(var, "long_name", "") or ""))
+
+    @staticmethod
+    def _one_value(arr, what) -> float:
+        """The single number an array holds, or refuse: several equal elements are one number."""
+        import numpy as np
+        flat = np.asarray(arr, dtype=float).ravel()
+        if flat.size == 0 or not np.all(np.isfinite(flat)):
+            raise ValueError(f"{what} holds no finite number")
+        if not np.all(flat == flat[0]):
+            raise ValueError(f"{what} holds {flat.size} values that differ")
+        return float(flat[0])
+
+    def list_rows_for_seed_parameter(self, seed_name, seed_meta, files, groups=None):
+        """The rows of a seed parameter on whichever of the four surfaces holds it.
+
+        The plant file and the microbial file are probed by variable name, the soil and site
+        file likewise; the management surface is declared, since its one parameter is a token
+        inside a character array. A name found on more than one supplied surface is refused.
+
+        * a scalar: one row with no group;
+        * a one-dimensional variable (a plant type on the plant file, a pool slot on the
+          microbial file): one row per slot, ``pft`` the 1-based slot. ``groups`` restricts the
+          plant file's rows to the listed plant types and leaves the other surfaces alone;
+        * an array of two or more dimensions on the plant or microbial file: one row in
+          ``multiplier`` mode with value 1, a factor applied to the whole array, the only
+          handle one sampled column has on it;
+        * a layered soil variable: one row per soil layer whose value is the same in every
+          topographic unit.
+        """
+        import numpy as np
+        hits = []
+        for surface in ("primary", "tertiary", "quaternary"):
+            if files.get(surface) is None:
+                continue
+            found = self._nc_values(files[surface], seed_name)
+            if found is not None:
+                hits.append((surface,) + found)
+        on_management = seed_name in _PFT_MGMT_TOKENS
+        if on_management and files.get("secondary") is not None:
+            hits.append(("secondary", None, (), "", ""))
+        if not hits:
+            if on_management:
+                raise LookupError("on the management surface, and no secondary file was supplied")
+            given = [s for s in ("primary", "tertiary", "quaternary") if files.get(s) is not None]
+            raise LookupError(f"in none of the supplied files ({', '.join(given) or 'none'})")
+        if len(hits) > 1:
+            raise LookupError(f"on more than one surface ({', '.join(h[0] for h in hits)})")
+        surface, arr, dims, units, long_name = hits[0]
+        base = {"name": seed_name, "surface": surface, "units": units,
+                "description": long_name, "nc_dim": ",".join(dims)}
+
+        if surface == "secondary":
+            value = self.read_secondary_param(files["secondary"], seed_name)
+            return [dict(base, pft="1", value=value,
+                         description="token of the management file's planting record")]
+
+        if surface == "quaternary":
+            if arr.ndim == 1:
+                try:
+                    return [dict(base, pft="", value=self._one_value(arr, seed_name))]
+                except ValueError as e:
+                    raise LookupError(str(e))
+            if arr.ndim != 2:
+                raise LookupError(f"dimensioned {dims}, neither per-unit nor layered")
+            rows = []
+            for layer in range(arr.shape[1]):
+                try:
+                    rows.append(dict(base, pft=str(layer + 1),
+                                     value=self._one_value(arr[:, layer], seed_name)))
+                except ValueError:
+                    continue
+            if not rows:
+                raise LookupError("no soil layer holds one finite value across topographic units")
+            return rows
+
+        if arr.ndim == 0:
+            return [dict(base, pft="", value=float(arr))]
+        if arr.ndim == 1:
+            slots = list(range(1, arr.shape[0] + 1))
+            if groups and surface == "primary":
+                slots = [int(g) for g in groups]
+                bad = [s for s in slots if not 1 <= s <= arr.shape[0]]
+                if bad:
+                    raise LookupError(f"group(s) {bad} outside 1..{arr.shape[0]}")
+            rows = [dict(base, pft=str(s), value=float(arr[s - 1])) for s in slots
+                    if np.isfinite(arr[s - 1])]
+            if not rows:
+                raise LookupError("no slot holds a finite number")
+            return rows
+        return [dict(base, pft="", value=1.0, mode="multiplier", units="-",
+                     description=f"factor applied to the whole {seed_name} array "
+                                 f"({' x '.join(str(n) for n in arr.shape)}); {long_name}")]
+
+    def read_list_value(self, param_file, canonical_id, surface="primary"):
+        """The value a canonical id addresses on one of the four surfaces, as the writers index it:
+        slot along the first axis on the plant and microbial files, soil layer along the second
+        on the soil and site file, the planting record's token on the management file."""
+        if surface == "secondary":
+            return float(self.read_secondary_param(param_file, canonical_id))
+        if surface not in ("primary", "tertiary", "quaternary"):
+            raise ValueError("EcoSIM parameter surfaces are 'primary' | 'secondary' | 'tertiary' | "
+                             f"'quaternary', got '{surface}'")
+        whole = self._nc_values(param_file, canonical_id)
+        if whole is not None:
+            return self._one_value(whole[0], canonical_id)
+        m = _MOD_PFT_RE.match(canonical_id)
+        found = self._nc_values(param_file, m.group("name")) if m else None
+        if found is None:
+            raise KeyError(f"'{canonical_id}' is not in {Path(param_file).name}")
+        arr, dims = found[0], found[1]
+        idx0 = int(m.group("pft")) - 1
+        axis = 1 if surface == "quaternary" else 0
+        if arr.ndim <= axis:
+            raise KeyError(f"'{canonical_id}': {m.group('name')} is dimensioned {dims} and has no "
+                           f"axis for the suffix")
+        if not 0 <= idx0 < arr.shape[axis]:
+            raise KeyError(f"'{canonical_id}': index {idx0 + 1} outside 1..{arr.shape[axis]}")
+        return self._one_value(arr[:, idx0] if axis == 1 else arr[idx0], canonical_id)
 
     def write_parameter_file(
         self,
@@ -431,8 +567,10 @@ class EcoSIMBackend(ModelBackend):
         the ``spec.tertiary_namelist_var`` line (``micpar_file_in``) repointed at
         it the same way.
         """
-        out_root = Path(config.get("A2MC_OUTPUT_DIR") or (Path.cwd() / "ecosim_runs"))
-        case_dir = out_root / case_name
+        # Read the run mode first, so a mode this machine refuses (local where there is a
+        # scheduler) stops before anything is made.
+        mode = _exec_mode(config)
+        case_dir = case_output_dir(config, case_name)
         case_dir.mkdir(parents=True, exist_ok=True)
 
         # Stage the PFT param file into the case dir so the run is self-contained.
@@ -549,13 +687,12 @@ class EcoSIMBackend(ModelBackend):
             )
 
         # Render the submit script from the runtemplate.
-        # An explicit A2MC_ECOSIM_RUNTEMPLATE still wins; otherwise the default follows the
-        # execution mode. The HPC template stays the default, so an unset A2MC_EXEC_MODE
-        # behaves exactly as it always has.
-        _default_tmpl = ("local_serial.sh.tmpl" if _exec_mode(config) == "local"
+        # An explicit A2MC_MODEL_RUNTEMPLATE still wins; otherwise the template follows the
+        # execution mode, read above before anything was made.
+        _default_tmpl = ("local_serial.sh.tmpl" if mode == "local"
                          else "hpc_standalone.sh.tmpl")
         tmpl_path = Path(
-            config.get("A2MC_ECOSIM_RUNTEMPLATE")
+            self.concept(config, "RUNTEMPLATE")
             or (Path(__file__).parent / "runtemplates" / _default_tmpl)
         )
         submit = case_dir / "submit.sh"
@@ -603,11 +740,11 @@ class EcoSIMBackend(ModelBackend):
             "WALLTIME": config.get("A2MC_HPC_WALLTIME", "02:00:00"),
             "OUTPUT_DIR": str(case_dir),
             "OMP_NUM_THREADS": config.get("A2MC_OMP_NUM_THREADS", "1"),
-            "MODEL_BINARY": config.get("A2MC_ECOSIM_BINARY", "ecosim.f90.x"),
+            "MODEL_BINARY": self.concept(config, "BINARY", "ecosim.f90.x"),
             "RUN_CMD": str(runfile),
-            "MODULES": config.get("A2MC_ECOSIM_MODULES", "# no module load required at runtime"),
-            "PRE_RUN_HOOK": config.get("A2MC_ECOSIM_PRE_RUN_HOOK", "# (none)"),
-            "POST_RUN_HOOK": config.get("A2MC_ECOSIM_POST_RUN_HOOK", "# (none)"),
+            "MODULES": self.concept(config, "MODULES", "# no module load required at runtime"),
+            "PRE_RUN_HOOK": self.concept(config, "PRE_RUN_HOOK", "# (none)"),
+            "POST_RUN_HOOK": self.concept(config, "POST_RUN_HOOK", "# (none)"),
         }
         out = tmpl
         for k, v in subs.items():
@@ -631,17 +768,22 @@ class EcoSIMBackend(ModelBackend):
         if mode == "hpc" and not dry and not shutil.which("sbatch"):
             raise RuntimeError(
                 "no `sbatch` on PATH, so the HPC submit path cannot run.\n"
-                "  To run on this machine instead:  export A2MC_EXEC_MODE=local\n"
+                "  On a cluster: make its scheduler commands available first (some clusters\n"
+                "    need a module loaded); never switch to local mode there.\n"
+                "  On a workstation with no scheduler, such as a Mac: set\n"
+                "    A2MC_EXEC_MODE=local in a2mc_noncime_config.sh.\n"
                 "  To stage without running:        export A2MC_DRY_RUN=1\n"
                 "Refusing rather than silently staging: a dry run writes plausible job ids "
                 "and launches nothing, which reads exactly like success.")
 
         if mode == "local" and not dry:
+            if not case_paths:
+                return []   # nothing to run, and no case directory to put the dispatcher's files in
             for cp in case_paths:
                 if not (Path(cp) / "submit.sh").exists():
                     raise FileNotFoundError(f"no submit.sh in case {cp}")
             workers = _local_workers(config)
-            root = Path(case_paths[0]).resolve().parent if case_paths else Path.cwd()
+            root = Path(case_paths[0]).resolve().parent
             pid = _dispatch_local(case_paths, workers, root)
             job_ids = []
             for i, cp in enumerate(case_paths):
@@ -917,7 +1059,15 @@ class EcoSIMBackend(ModelBackend):
         var = target["variable"]
         vlist = list(var) if isinstance(var, (list, tuple)) else [var]
 
-        if how == "sum_pft_peak":
+        if how in ("sum_pft_peak", "sum_pft_season_mean"):
+            # The two share the sum below and differ only in its last step:
+            #   sum_pft_peak         each scored year's PEAK, then the mean over the years, for an
+            #                        observation that is itself a multi-year mean of annual peaks
+            #   sum_pft_season_mean  each scored year's MEAN over the records in `season_months`,
+            #                        then the mean over the years, so a dated observation is
+            #                        matched to the simulated months it was taken in: a July 2016
+            #                        harvest is `window_years: [2016, 2016]`, `season_months:
+            #                        [7, 7]`, the analog of ELM's July 2016 monthly history record.
             # Σ over PFTs of one-or-more per-PFT vars → the PER-YEAR peak, then MEAN over the
             # window YEARS. The obs is "peak standing biomass, control MEAN 2012-2022" = a year-mean
             # of annual (August) peaks, NOT a single window maximum (which over-scores any config with
@@ -928,15 +1078,70 @@ class EcoSIMBackend(ModelBackend):
             # a transient spike — a latent bug that only showed once a peaky config was scored, since a
             # flat reference has max ≈ mean; verified on D4: mean-of-annual-peaks 595.7 == R1's 596,
             # vs the old window-max 813). `window` here is a YEAR range [lo, hi] (like `annual`).
-            total = None
-            for v in vlist:
-                a = mask(extracted[v])
-                if a.ndim < 2:
-                    raise ValueError(f"sum_pft_peak expects (time, pft), got {v} ndim={a.ndim}")
-                per_t = np.nansum(a, axis=1)          # EcoSIM flat PFT axis
-                total = per_t if total is None else total + per_t
+            #
+            # Two optional keys narrow and difference the sum, both applied per record BEFORE the
+            # per-year peak, so the peak is taken of the quantity the observation measures:
+            #   pfts:     1-based plant-type slots to sum (default: every slot). A slot outside
+            #             the variable's PFT axis raises, naming the variable.
+            #   subtract: a name or list of names, each summed over the SAME slots and subtracted
+            #             from the total (EcoSIM_Kougarok's fine roots: Root_C_pft - RootST_C_pft
+            #             over slots 1-3, since Root_C_pft includes the root storage pool).
+            # A target without either key sums every slot of `variable`, exactly as before.
+            slots = target.get("pfts")
+            if slots is not None:
+                if (not isinstance(slots, (list, tuple)) or not slots
+                        or not all(isinstance(s, (int, np.integer)) and not isinstance(s, bool)
+                                   for s in slots)
+                        or len(set(int(s) for s in slots)) != len(slots)):
+                    raise ValueError(f"{how}: `pfts` must be a non-empty list of distinct "
+                                     f"1-based integer slots, got {slots!r}")
+                slots = [int(s) for s in slots]
+            sub = target.get("subtract")
+            sub_list = [] if not sub else (list(sub) if isinstance(sub, (list, tuple)) else [sub])
+
+            def _slot_sum(names):
+                tot = None
+                for v in names:
+                    a = mask(extracted[v])
+                    if a.ndim < 2:
+                        raise ValueError(f"{how} expects (time, pft), got {v} ndim={a.ndim}")
+                    if slots is not None:
+                        bad = [s for s in slots if not 1 <= s <= a.shape[1]]
+                        if bad:
+                            raise ValueError(f"{how}: `pfts` slot(s) {bad} outside "
+                                             f"1..{a.shape[1]} for variable '{v}'")
+                        a = a[:, [s - 1 for s in slots]]
+                    per_t = np.nansum(a, axis=1)          # EcoSIM flat PFT axis
+                    tot = per_t if tot is None else tot + per_t
+                return tot
+
+            total = _slot_sum(vlist)
+            if sub_list:
+                total = total - _slot_sum(sub_list)
             n = len(total)
             blocks = _year_blocks(n)
+            if how == "sum_pft_season_mean":
+                # Matched to a date, so nothing is defaulted: no calendar, no years or no months is
+                # an error, never a fallback (fixed 365-record blocks would shift a month by days).
+                from tools.calendar_blocks import growing_season_day_slice
+                if blocks is None:
+                    raise ValueError("sum_pft_season_mean needs the run's start year (target "
+                                     "'start_year') to place the daily records in calendar months")
+                if not target.get("window_years"):
+                    raise ValueError("sum_pft_season_mean needs `window_years`, the observation's "
+                                     "year or years")
+                sm = target.get("season_months")
+                if (not isinstance(sm, (list, tuple)) or len(sm) != 2
+                        or not all(isinstance(m, (int, np.integer)) and not isinstance(m, bool)
+                                   and 1 <= m <= 12 for m in sm)
+                        or sm[0] > sm[1]):
+                    raise ValueError(f"sum_pft_season_mean needs `season_months: [first, last]`, "
+                                     f"months 1-12 in order, got {sm!r}")
+                per_year = []
+                for (yr, lo, _hi) in blocks:
+                    d0, d1 = growing_season_day_slice(yr, (int(sm[0]), int(sm[1])))   # [d0, d1)
+                    per_year.append(float(np.nanmean(total[lo + d0: lo + d1])))
+                return float(np.nanmean(_select_years(np.array(per_year), blocks, how)))
             if blocks is not None:                               # real calendar years (leap-aware)
                 yr_peak = np.array([np.nanmax(total[lo:hi]) for _, lo, hi in blocks])
                 yr_peak = _select_years(yr_peak, blocks, "sum_pft_peak")

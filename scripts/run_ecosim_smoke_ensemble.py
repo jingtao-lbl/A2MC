@@ -19,12 +19,12 @@ import re
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-REPRO = Path("~/ecosim_repro")
-BIN = "~/EcoSIM/build/Linux-x86_64-double-Release/bin/ecosim.f90.x"
+REPRO = Path("/global/cfs/cdirs/m5199/jingtao/ecosim_repro")
+BIN = "/global/cfs/cdirs/m5199/jingtao/EcoSIM/build/Linux-x86_64-double-Release/bin/ecosim.f90.x"
 BASE_NML = REPRO / "run_test1_ex1.nml"
 BASE_PFT = REPRO / "inputs" / "ds_input__pft_test__ex1.nc"
 BOUNDS = REPO / "models/ecosim/reference_bounds/ecosim_biocon_param_list.csv"
-RUN_ROOT = "~/ecosim_smoke_runs"
+RUN_ROOT = "/global/cfs/cdirs/m5199/jingtao/ecosim_smoke_runs"
 
 
 def main() -> int:
@@ -47,7 +47,7 @@ def main() -> int:
     # Pre-submit gate: the input PFT file must have every var the binary reads
     # (else the run ENDRUNs mid-read — the IEBTYP version mismatch, 20260712b).
     from tools.ecosim_check_input_compat import binary_reads, file_vars
-    ECOSIM_SRC = "~/EcoSIM"
+    ECOSIM_SRC = "/global/cfs/cdirs/m5199/jingtao/EcoSIM"
     missing = sorted(binary_reads(Path(ECOSIM_SRC)) - file_vars(BASE_PFT))
     if missing and not args.force:
         print(f"ABORT: input PFT file is missing {len(missing)} vars the binary reads "
@@ -61,12 +61,17 @@ def main() -> int:
 
     cfg = {
         "A2MC_OUTPUT_DIR": RUN_ROOT,
-        "A2MC_ECOSIM_BINARY": BIN,
+        "A2MC_MODEL": "ecosim",
+        # A config built in code sets the shared concept names (models/base.py CONCEPT_ROLES).
+        "A2MC_MODEL_BINARY": BIN,
         "A2MC_ECOSIM_BASE_NAMELIST": str(BASE_NML),
         "A2MC_HPC_ACCOUNT": "m5199",
         "A2MC_HPC_QUEUE": "shared",
         "A2MC_HPC_WALLTIME": "00:30:00",
-        "A2MC_ECOSIM_MODULES": "# runtime: system libs only",
+        # This smoke test exists to exercise the scheduler path, so it runs in hpc mode by
+        # design; the backend refuses an unset mode.
+        "A2MC_EXEC_MODE": "hpc",
+        "A2MC_MODEL_MODULES": "# runtime: system libs only",
         "A2MC_DRY_RUN": "1" if args.dry_run else "",
     }
 

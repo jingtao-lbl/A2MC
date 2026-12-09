@@ -52,6 +52,10 @@ sorts at or after GRAPH_SECTION_FROM, this WARNs when: no markdown in the folder
 file name contains `mechanism_graph`; the folder has no `graph_gap_candidates.yaml` (an empty
 `candidates: []` is the way to say no gap was found); or that file fails `tools/graph_gaps.py check`.
 Not retroactive: the rule took effect after the first report it would have covered was written.
+A gap promoted and built is not a failure: the graph then holds the staged edge, and `check` accepts
+it when the candidate's promoted copy in `models/<model>/graph_gap_candidates.yaml` names it in
+`promoted_from` and carries `in_graph` (`graph_gaps.promoted_copies`). Run on the staging file,
+`graph_gaps.py check` lists which of its candidates those are.
 
 Exit 0 always unless the anti-silent-pass guard trips (2). Warnings are printed and counted.
 
@@ -152,7 +156,7 @@ def audit(case: Path):
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("cases", nargs="*", type=Path,
-                    help="case directories; default is every use_cases/<Case>/ with phase logs")
+                    help="case directories; default is every use_cases/<Model>_<Case>/ with phase logs")
     ap.add_argument("--strict", action="store_true",
                     help="treat a missing cycle report as an ERROR rather than a warning")
     a = ap.parse_args(argv)

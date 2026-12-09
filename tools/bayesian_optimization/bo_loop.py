@@ -2,34 +2,41 @@
 
 WHAT THIS DOES. It loads a completed ensemble (the design matrix, the extracted Y matrix and the
 parameter list the design was sampled from), labels every row from the Y matrix's `status`
-column, fits the search surrogate (`S1Surrogate` with a GP per target on the viable rows, an RF
-viability classifier on every labelled row, `calibration_fraction=0`) and asks
+column and the case's viability declaration, fits the search surrogate (`S1Surrogate` with a GP
+per target on the valid rows, an RF viability classifier on the valid and collapsed rows when the
+declaration fits one, `calibration_fraction=0`) and asks
 `acquisition.propose_batch` for q parameter sets. It writes them in the matrix format
 `scripts/materialize_adapter_ensemble.py` reads, with a per-pick table, a metadata record and the
 exact invocation, and stops. Nothing is materialised or submitted. `--dry-run` is required:
-running the proposals, refitting and deciding when to stop is the closed loop of stage S4.
+running the proposals, refitting and deciding when to stop is the closed loop of stage S4
+(`bo_closed_loop.py`), which calls this step once per batch.
 
 HOW A ROW IS LABELLED. Case `i` is design row `X[i - 1]`; the baseline case has no design row and
-is dropped (the convention of `bo_replay.build_pool`).
+is dropped (the convention of `bo_replay.build_pool`). Every other row is labelled by the case's
+viability declaration (`models/surrogate/viability.py`; `--viability`, by default the case's
+`config/viability.yaml`):
 
-    status                                 label
-    COMPLETED, every target value finite   viable when every --viable-if rule holds, else nonviable
-    COMPLETED, a target value non-finite   completed_nonfinite: dropped from the fit, counted
-    FAILED                                 failed: non-viable
-    RUNNING                                failed when the case is in --failed-cases or
-                                           --ensemble-drained is given; otherwise REFUSING
-    PENDING, UNKNOWN, SCORE_ERROR:*        excluded: counted, never labelled failed
-    no status column, or any other status  REFUSING
+    valid       COMPLETED, the collapse rule does not hold, every scored target finite and within
+                its physical limits: trains the GPs and the classifier (as viable)
+    collapsed   COMPLETED, and the declared collapse rule holds on its state column: trains the
+                classifier only (as not viable)
+    unresolved  did not finish (RUNNING, PENDING, UNKNOWN, TIMEOUT and the like), crashed (FAILED),
+                failed to score (SCORE_ERROR:*), or a scored target outside its physical limits or
+                not finite: REFUSING, naming each run's class and the route that resolves it
 
-`--failed-cases` only ever relabels a RUNNING row. A case it lists that is COMPLETED stays an
-observation, since a relaunched case can complete after the failure census was taken.
+A run that did not finish or crashed is fixed and rerun, and trains nothing. A status the rule
+does not know is refused, not guessed at.
 
-WHAT THE FIT SEES. The classifier trains on the viable, nonviable and failed rows; the GPs on
-the viable rows, with `V` as the subsample priority so the best rows are never dropped. Every row
-with a design row, whatever its label, is passed to `propose_batch` as an observed position, so
-no case that exists in the ensemble is proposed again. The one exception is a cold start without
-a surrogate whose labelled rows hold both classes: `propose_batch` then fits its own classifier
-on the rows it is given, so the unlabelled rows are withheld and a pick on one is dropped after.
+WHAT THE FIT SEES. The classifier trains on the valid and collapsed rows when the declaration fits
+one (`viability.classifier_policy`). A case declaring `rule: none` fits none and P(viable) is 1; a
+case with fewer collapsed runs than its declared minimum fits none either, and P(viable) is
+reported as unknown (NaN), so the acquisition ranks on expected improvement alone. The GPs train
+on the valid rows, with `V` as the subsample priority so the best rows are never dropped. Every row
+with a design row is passed to `propose_batch` as an observed position, so no case in the ensemble
+is proposed again. In a cold start without a surrogate, `propose_batch` fits its own classifier on
+the rows it is given whenever both labels occur among them, so the collapsed rows are given as not
+viable only when the declaration fits a classifier; otherwise every row is given as viable, a
+collapsed row's V is NaN so it cannot be the incumbent, and it still repels the maximin picks.
 
 EXIT CODES
 
@@ -83,20 +90,16 @@ if str(REPO) not in sys.path:
 
 from tools.bayesian_optimization.acquisition import (  # noqa: E402
     Proposal, min_distance, native_to_unit, propose_batch, score_candidates, sobol_candidates)
-from tools.bayesian_optimization.bo_replay import parse_viable_if  # noqa: E402
 from tools.bayesian_optimization.objective import (  # noqa: E402
     Target, load_targets, violation_matrix)
 
 
-#: Statuses that exclude a row from every label: it produced no result and is not a failure.
-EXCLUDED_STATUSES = ("PENDING", "UNKNOWN")
-SCORE_ERROR_PREFIX = "SCORE_ERROR:"
+#: Row labels, in the order `proposal_meta.json` lists them. An unresolved row is refused, so it
+#: never reaches the record.
+LABELS = ("valid", "collapsed", "baseline")
 
-#: Row labels, in the order `proposal_meta.json` lists them.
-LABELS = ("viable", "nonviable", "failed", "completed_nonfinite", "excluded", "baseline")
-
-#: Labels whose rows train the surrogate.
-FIT_LABELS = ("viable", "nonviable", "failed")
+#: Labels whose rows train the surrogate: the classifier on both, the GPs on `valid` only.
+FIT_LABELS = ("valid", "collapsed")
 
 #: Exit codes for the proposal statuses that are not a full batch.
 STATUS_EXIT = {"cold_start": 3, "degenerate": 4, "no_viable_probability": 5,
@@ -162,6 +165,16 @@ def read_param_list(path) -> Tuple[List[str], np.ndarray, np.ndarray]:
     return list(names), np.asarray(lower, dtype=float), np.asarray(upper, dtype=float)
 
 
+def read_param_scales(path, names: Sequence[str]) -> np.ndarray:
+    """True where the parameter list marks a row `scale: log10`, through the sampler's own reader."""
+    from scripts.create_adapter_parameter_sample import parse_param_scales
+
+    try:
+        return np.asarray(parse_param_scales(path, list(names)), dtype=bool)
+    except (OSError, ValueError) as exc:
+        raise _refuse(f"cannot read the parameter list's scale column {path}: {exc}")
+
+
 def check_salib_problem(path, names: Sequence[str], lower, upper) -> None:
     """The round's SALib problem file must declare the parameter list's names and bounds."""
     from phases.phase1_exploration.morris_sensitivity_analysis import (
@@ -202,9 +215,10 @@ def read_x_matrix(path, names: Sequence[str], lower, upper) -> np.ndarray:
     return X
 
 
-def read_y_matrix(path, target_names: Sequence[str]
-                  ) -> Tuple[np.ndarray, List[str], np.ndarray]:
-    """(cases, status, Y) with Y's columns in `target_names` order; non-numbers read as NaN."""
+def read_y_matrix(path, target_names: Sequence[str], state_col: Optional[str] = None
+                  ) -> Tuple[np.ndarray, List[str], np.ndarray, Optional[np.ndarray]]:
+    """(cases, status, Y, state) with Y's columns in `target_names` order; non-numbers read as NaN.
+    `state` is the collapse rule's state column, or None for a case declaring `rule: none`."""
     p = pathlib.Path(path)
     if not p.is_file():
         raise _refuse(f"the Y matrix {path} does not exist")
@@ -221,6 +235,9 @@ def read_y_matrix(path, target_names: Sequence[str]
     missing = [n for n in target_names if n not in fields]
     if missing:
         raise _refuse(f"{path} has no column for target(s) {missing} (columns: {fields})")
+    if state_col and state_col not in fields:
+        raise _refuse(f"{path} has no `{state_col}` column, the state the case's collapse rule reads "
+                      f"(columns: {fields}); extract it beside the targets")
     if not rows:
         raise _refuse(f"{path} has no rows")
 
@@ -239,118 +256,31 @@ def read_y_matrix(path, target_names: Sequence[str]
         raise _refuse(f"{path} lists case(s) {uniq[counts > 1][:5].tolist()} more than once")
     status = [(r.get("status") or "").strip() for r in rows]
     Y = np.array([[_num(r.get(n)) for n in target_names] for r in rows], dtype=float)
-    return cases, status, Y
-
-
-def read_failed_cases(path) -> set:
-    """Case numbers from a CSV with a `case` column."""
-    p = pathlib.Path(path)
-    if not p.is_file():
-        raise _refuse(f"--failed-cases {path} does not exist")
-    with p.open(newline="") as fh:
-        reader = csv.DictReader(fh)
-        fields = [f.strip() for f in (reader.fieldnames or [])]
-        if "case" not in fields:
-            raise _refuse(f"--failed-cases {path} has no `case` column (columns: {fields})")
-        try:
-            return {int(r["case"]) for r in ({(k or "").strip(): v for k, v in row.items()}
-                                             for row in reader)}
-        except (TypeError, ValueError):
-            raise _refuse(f"--failed-cases {path}: every `case` must be an integer")
-
-
-def parse_rules(exprs: Optional[Sequence[str]], finite_only: bool,
-                target_names: Sequence[str]) -> List[Tuple[str, str, float]]:
-    """Parse every --viable-if rule, then check every rule's target name, before any is applied.
-
-    One of `--viable-if` and `--viable-if-finite-only` is required. Without a rule every finite
-    row counts as viable, so a dead run with a finite output would train the GPs.
-    """
-    exprs = list(exprs or [])
-    if exprs and finite_only:
-        raise _refuse("give --viable-if rules or --viable-if-finite-only, not both")
-    if not exprs and not finite_only:
-        raise _refuse("no viability rule. Give at least one --viable-if (for example "
-                      "'NPP>1'), or --viable-if-finite-only to count every COMPLETED row with "
-                      "finite targets as viable.")
-    rules = []
-    for e in exprs:
-        try:
-            r = parse_viable_if(e)
-        except ValueError:
-            raise _refuse(f"--viable-if {e!r}: the threshold is not a number") from None
-        if r is None:
-            raise _refuse(f"--viable-if {e!r} is empty")
-        if not math.isfinite(r[2]):
-            raise _refuse(f"--viable-if {e!r}: the threshold is not a finite number, so the rule "
-                          f"would hold for every finite row or for none")
-        rules.append(r)
-    unknown = [r[0] for r in rules if r[0] not in target_names]
-    if unknown:
-        raise _refuse(f"--viable-if names {unknown}, which are not among the --only targets "
-                      f"{list(target_names)}; no rule has been applied.")
-    return rules
-
-
-def apply_rules(Y: np.ndarray, target_names: Sequence[str],
-                rules: Sequence[Tuple[str, str, float]]) -> np.ndarray:
-    """(n,) bool: every rule holds (ANDed). A non-finite value fails every rule."""
-    ok = np.ones(len(Y), dtype=bool)
-    names = list(target_names)
-    for name, op, thr in rules:
-        col = Y[:, names.index(name)]
-        with np.errstate(invalid="ignore"):
-            ok &= {">": col > thr, ">=": col >= thr, "<": col < thr, "<=": col <= thr}[op]
-    return ok
+    state = np.array([_num(r.get(state_col)) for r in rows], dtype=float) if state_col else None
+    return cases, status, Y, state
 
 
 def label_rows(cases: np.ndarray, status: Sequence[str], Y: np.ndarray,
-               target_names: Sequence[str], rules: Sequence[Tuple[str, str, float]],
-               failed_cases: Optional[set], ensemble_drained: bool,
-               baseline_case: int) -> Tuple[np.ndarray, str]:
-    """(labels, corroboration): one of `LABELS` per row, by the table in the module docstring.
-
-    `corroboration` names what relabelled RUNNING rows as failed: "ensemble_drained",
-    "failed_cases", or "" when no RUNNING row was relabelled.
-    """
-    n = len(cases)
-    finite = np.all(np.isfinite(Y), axis=1)
-    passes = apply_rules(Y, target_names, rules)
-    labels = np.empty(n, dtype=object)
-    unknown, uncorroborated, corroboration = [], [], ""
-    for i in range(n):
-        s = status[i]
-        known = (s in ("COMPLETED", "FAILED", "RUNNING") or s in EXCLUDED_STATUSES
-                 or s.startswith(SCORE_ERROR_PREFIX))
-        if not known:
-            unknown.append((int(cases[i]), s))
-            continue
-        if cases[i] == baseline_case:
-            labels[i] = "baseline"
-        elif s == "COMPLETED":
-            labels[i] = ("viable" if passes[i] else "nonviable") if finite[i] \
-                else "completed_nonfinite"
-        elif s == "FAILED":
-            labels[i] = "failed"
-        elif s == "RUNNING":
-            if ensemble_drained:
-                labels[i], corroboration = "failed", "ensemble_drained"
-            elif failed_cases is not None and int(cases[i]) in failed_cases:
-                labels[i], corroboration = "failed", "failed_cases"
-            else:
-                uncorroborated.append(int(cases[i]))
-        else:
-            labels[i] = "excluded"
-    if unknown:
-        raise _refuse(f"{len(unknown)} row(s) carry a status that is not COMPLETED, FAILED, "
-                      f"RUNNING, PENDING, UNKNOWN or SCORE_ERROR:* (first (case, status): "
-                      f"{unknown[:5]}); an unrecognised status is not guessed at.")
-    if uncorroborated:
-        raise _refuse(f"{len(uncorroborated)} RUNNING row(s) (first cases "
-                      f"{uncorroborated[:5]}) are neither in --failed-cases nor covered by "
-                      f"--ensemble-drained. RUNNING means still going or died part-way, and the "
-                      f"two cannot be told apart from the Y matrix; say which with one of them.")
-    return labels, corroboration
+               target_names: Sequence[str], decl, state: Optional[np.ndarray],
+               baseline_case: int) -> Tuple[np.ndarray, Dict[str, Any]]:
+    """(labels, labelling): `valid`, `collapsed` or `baseline` per row, by the module docstring's
+    table. REFUSING while any row other than the baseline is unresolved, naming each run's class
+    and route (`models/surrogate/viability.py`)."""
+    from models.surrogate.viability import (DeclarationError, label_runs, refuse_unresolved,
+                                            state_column)
+    rest = np.flatnonzero(cases != baseline_case)
+    st = state_column(decl)
+    ids = [int(c) for c in cases[rest]]
+    try:
+        lab = label_runs([status[i] for i in rest],
+                         {n: Y[rest, j] for j, n in enumerate(target_names)}, decl,
+                         {st: state[rest]} if st else None, cases=ids)
+        refuse_unresolved(lab, ids, "a surrogate is fitted and a batch proposed")
+    except DeclarationError as exc:
+        raise _refuse(str(exc)) from None
+    labels = np.full(len(cases), "baseline", dtype=object)
+    labels[rest] = lab["labels"]
+    return labels, lab
 
 
 def read_round_config(path) -> Dict[str, Any]:
@@ -442,32 +372,15 @@ def build_spec(names, lower, upper, targets: Sequence[Target], model_name: str,
 
 
 def fit_surrogate(spec, X, Y, viable, V, n_restarts: int, max_points: int, keep_best: int,
-                  subsample_seed: int, seed: int):
+                  subsample_seed: int, seed: int, viability_unknown: bool = False):
     from models.surrogate.learners import GPLearner
     from models.surrogate.tiers import S1Surrogate
 
     model = S1Surrogate(spec, learner=GPLearner(n_restarts=n_restarts, max_points=max_points,
                                                 random_state=subsample_seed),
                         classifier="rf", calibration_fraction=0, random_state=seed)
-    return model.fit(X, Y, viable, priority=V, keep_best=keep_best)
-
-
-def drop_picks_near(proposal: Proposal, U_anchor: np.ndarray,
-                    min_separation: float) -> Tuple[Proposal, int]:
-    """Remove every pick within `min_separation` (unit-cube L-inf) of an anchor row."""
-    if len(proposal.unit) == 0 or len(U_anchor) == 0:
-        return proposal, 0
-    near = min_distance(proposal.unit, U_anchor, "linf") <= min_separation
-    n_near = int(near.sum())
-    if not n_near:
-        return proposal, 0
-    keep = ~near
-    changed = {f: getattr(proposal, f)[keep] for f in _PER_PICK}
-    notes = list(proposal.notes) + [
-        f"{n_near} pick(s) dropped: within {min_separation:g} of a case that has a design row "
-        f"but no label (excluded or COMPLETED with a non-finite target)."]
-    return dataclasses.replace(proposal, shortfall=proposal.shortfall + n_near, notes=notes,
-                               **changed), n_near
+    return model.fit(X, Y, viable, priority=V, keep_best=keep_best,
+                     viability_unknown=viability_unknown)
 
 
 def exit_code(status: str, shortfall: int, provenance_complete: bool) -> int:
@@ -605,11 +518,15 @@ def write_table(path, proposal: Proposal, names, targets) -> None:
 
 def _classifier_record(model) -> Dict[str, Any]:
     clf = getattr(model, "_clf", None)
+    status = getattr(model, "viability_status_", "none")
     rec: Dict[str, Any] = {"registry_name": "rf", "p_viable_is": P_VIABLE_IS,
-                           "fitted": clf is not None}
+                           "fitted": clf is not None, "status": status}
     if clf is None:
-        rec["note"] = ("no classifier was fitted: every labelled row is viable, so P(viable) is 1 "
-                       "at every candidate")
+        rec["note"] = ("no classifier was fitted: the collapsed runs are fewer than the case's "
+                       "declared minimum, so P(viable) is unknown (NaN) and the acquisition ranks "
+                       "on expected improvement alone" if status == "unknown" else
+                       "no classifier was fitted: no row collapsed, so P(viable) is 1 at every "
+                       "candidate")
         return rec
     rec["estimator"] = type(clf).__name__
     rec["settings"] = {k: v for k, v in sorted(clf.get_params().items())
@@ -731,14 +648,9 @@ def main(argv=None) -> int:
     ap.add_argument("--targets", default=os.environ.get("A2MC_VALIDATION_TARGETS"),
                     help="targets.yaml (default: $A2MC_VALIDATION_TARGETS)")
     ap.add_argument("--only", required=True, help="comma-separated target names")
-    ap.add_argument("--viable-if", action="append",
-                    help="repeatable, ANDed; e.g. 'NPP>1' -- what counts as a run that lived")
-    ap.add_argument("--viable-if-finite-only", action="store_true",
-                    help="count every COMPLETED row with finite targets as viable")
+    ap.add_argument("--viability", default=None,
+                    help="the case's viability declaration (default: <case>/config/viability.yaml)")
     ap.add_argument("--baseline-case", type=int, default=0)
-    ap.add_argument("--failed-cases", help="CSV with a `case` column; relabels RUNNING rows")
-    ap.add_argument("--ensemble-drained", action="store_true",
-                    help="every RUNNING row is a run that died")
     ap.add_argument("--round-config", help="the round's config script, recorded as text")
     ap.add_argument("--training-binary", help="archive label of the binary behind the Y matrix")
     ap.add_argument("--binary-manifest", help="binary archive manifest that resolves the label")
@@ -780,18 +692,37 @@ def main(argv=None) -> int:
                       "resolves the label to its sha256")
 
     only = [s.strip() for s in a.only.split(",") if s.strip()]
-    rules = parse_rules(a.viable_if, a.viable_if_finite_only, only)
     targets = load_targets(a.targets, only)
     tnames = [t.name for t in targets]
+    from models.surrogate.viability import (DeclarationError, case_dir_of, default_declaration,
+                                            load_declaration, require_declaration, scored_targets,
+                                            state_column)
+    try:
+        vpath = default_declaration(a.viability, a.targets)
+        decl = load_declaration(vpath)
+        require_declaration(decl, scored_targets(a.targets), case_dir_of(vpath))
+    except DeclarationError as exc:
+        raise _refuse(str(exc)) from None
 
     names, lower, upper = read_param_list(a.param_list)
     if a.salib_problem:
         check_salib_problem(a.salib_problem, names, lower, upper)
     X = read_x_matrix(a.x_matrix, names, lower, upper)
-    cases, status, Y = read_y_matrix(a.y_matrix, tnames)
-    failed_cases = read_failed_cases(a.failed_cases) if a.failed_cases else None
-    labels, corroboration = label_rows(cases, status, Y, tnames, rules, failed_cases,
-                                       a.ensemble_drained, a.baseline_case)
+    # THE SEARCH RUNS IN THE SPACE THE ROUND WAS SAMPLED IN. A parameter-list row marked
+    # `scale: log10` was drawn uniformly in log10(value) (scripts/create_adapter_parameter_sample.py),
+    # so its design column, its bounds, the GP's inputs and the candidate scan all move to log10
+    # here, and only the written proposals return to parameter values. Searching it linearly
+    # would put most candidates where the ensemble has fewest points.
+    is_log = read_param_scales(a.param_list, names)
+    native_lower, native_upper = lower.copy(), upper.copy()
+    if is_log.any():
+        X = X.copy()
+        X[:, is_log] = np.log10(X[:, is_log])
+        lower = np.where(is_log, np.log10(np.where(is_log, lower, 1.0)), lower)
+        upper = np.where(is_log, np.log10(np.where(is_log, upper, 1.0)), upper)
+    cases, status, Y, state = read_y_matrix(a.y_matrix, tnames, state_column(decl))
+    labels, lab = label_rows(cases, status, Y, tnames, decl, state, a.baseline_case)
+    policy = lab["classifier"]["policy"]
 
     known = labels != "baseline"
     idx = cases[known] - 1
@@ -805,15 +736,16 @@ def main(argv=None) -> int:
     round_cfg = read_round_config(a.round_config) if a.round_config else None
     binary = resolve_binary(a.training_binary, a.binary_manifest) if a.training_binary else None
 
-    # Every case with a design row is an observed POSITION, whatever its label, so no case that
-    # already exists in the ensemble can be proposed again. Only the fit labels carry a result.
+    # Every case with a design row is an observed POSITION, so no case that already exists in the
+    # ensemble can be proposed again. Only a valid row carries a result the GPs may learn; a
+    # collapsed row teaches the classifier, and its V is NaN so it can never be the incumbent.
     kcases, klabels = cases[known], labels[known]
     X_known = X[idx]
     V_all, _, _ = violation_matrix(Y, tnames, targets)
-    V_known = np.where(np.isin(klabels, ("viable", "nonviable")), V_all[known], np.nan)
-    Y_known = np.where(np.isin(klabels, ("viable", "nonviable"))[:, None], Y[known], np.nan)
+    V_known = np.where(klabels == "valid", V_all[known], np.nan)
+    Y_known = np.where((klabels == "valid")[:, None], Y[known], np.nan)
     fit = np.isin(klabels, FIT_LABELS)
-    viable_known = klabels == "viable"
+    viable_known = klabels == "valid"
     n_viable = int(viable_known.sum())
 
     model_name = binary["model"] if binary and binary.get("model") else _targets_model(a.targets)
@@ -829,57 +761,38 @@ def main(argv=None) -> int:
         try:
             model = fit_surrogate(spec, X_known[fit], Y_known[fit], viable_known[fit],
                                   V_known[fit], a.n_restarts, max_points, a.keep_best,
-                                  a.subsample_seed, a.seed)
+                                  a.subsample_seed, a.seed,
+                                  viability_unknown=policy == "unknown")
         except ValueError as exc:
             raise _refuse(f"the surrogate fit refused its inputs: {exc}")
         t_fit = time.perf_counter() - t0
 
     # Without a surrogate, propose_batch fits its own viability classifier on the rows it is
-    # given, with viable_obs as the labels, whenever both labels occur among them. A row with a
-    # design row but no label must never become one of those labels.
-    #   - The labelled rows share one class (or there are none): the unlabelled rows are given
-    #     that class. No second class appears, so no classifier is fitted, and every known
-    #     position still anchors the maximin. Their V is NaN, so none can be the incumbent.
-    #   - The labelled rows hold both classes: a classifier is fitted whatever the unlabelled rows
-    #     are given, so they are withheld from propose_batch, and so from the maximin anchors; a
-    #     pick within MIN_SEPARATION of one is dropped afterwards.
-    # With a surrogate, propose_batch fits no classifier and every known row is passed as is.
-    unlabelled = ~fit
-    viable_obs = viable_known.copy()
-    withhold, unlabelled_handling = False, "none"
-    if unlabelled.any():
-        unlabelled_handling = "observed_positions"
-        classes = np.unique(viable_known[fit])
-        if model is None and len(classes) == 2:
-            withhold, unlabelled_handling = True, "withheld"
-        elif model is None:
-            cls = bool(classes[0]) if len(classes) else False
-            viable_obs[unlabelled] = cls
-            unlabelled_handling = f"given_the_labelled_class:{'viable' if cls else 'nonviable'}"
-    obs = fit if withhold else np.ones(len(kcases), dtype=bool)
+    # given whenever both labels occur among them. The collapsed rows are given as not viable only
+    # when the declaration fits a classifier; otherwise every row is given as viable, and a
+    # collapsed row, whose V is NaN, still repels the maximin picks without teaching anything.
+    viable_obs = (viable_known if model is not None or policy == "fit"
+                  else np.ones(len(kcases), dtype=bool))
     t0 = time.perf_counter()
     try:
-        proposal = propose_batch(model, targets, lower, upper, X_known[obs], V_known[obs],
-                                 viable_obs[obs], a.q, n_cand=a.n_cand, seed=a.seed,
-                                 min_separation=MIN_SEPARATION)
+        proposal = propose_batch(model, targets, lower, upper, X_known, V_known, viable_obs, a.q,
+                                 n_cand=a.n_cand, seed=a.seed, min_separation=MIN_SEPARATION)
     except ValueError as exc:
         raise _refuse(f"propose_batch refused its inputs: {exc}")
-    n_dropped = 0
-    if withhold:
-        proposal, n_dropped = drop_picks_near(
-            proposal, native_to_unit(X_known[unlabelled], lower, upper), MIN_SEPARATION)
-        proposal = dataclasses.replace(proposal, notes=list(proposal.notes) + [
-            f"{int(unlabelled.sum())} case(s) with a design row but no label were withheld from "
-            f"the cold-start classifier, and so from the maximin anchors; only a pick within "
-            f"{MIN_SEPARATION:g} of one is dropped."])
     t_propose = time.perf_counter() - t0
 
     U_known = native_to_unit(X_known, lower, upper)
     U_scan = sobol_candidates(len(names), a.n_cand, a.seed)
     plaus = plausibility(proposal, U_scan, U_known, model, targets, lower, upper, a.seed)
-    obs_cases = kcases[obs]
+    obs_cases = kcases
     V_star_case = (None if proposal.V_star_index is None
                    else int(obs_cases[proposal.V_star_index]))
+
+    search_unit = np.array(proposal.unit, dtype=float)
+    if is_log.any() and len(proposal.native):
+        nat = np.array(proposal.native, dtype=float)
+        nat[:, is_log] = 10.0 ** nat[:, is_log]
+        proposal = dataclasses.replace(proposal, native=nat)
 
     missing_prov = [k for k, v in (("round_config", round_cfg), ("training_binary", binary))
                     if v is None]
@@ -908,15 +821,14 @@ def main(argv=None) -> int:
             "classifier": _classifier_record(model),
             "spec_provenance": dataclasses.asdict(spec.provenance)}
 
-    counts = {lab: int(np.sum(labels == lab)) for lab in LABELS}
+    counts = {k: int(np.sum(labels == k)) for k in LABELS}
     status_counts: Dict[str, int] = {}
-    for s in status:
-        status_counts[s] = status_counts.get(s, 0) + 1
-    failed_from = {s: int(sum(1 for st, lab in zip(status, labels)
-                              if st == s and lab == "failed")) for s in ("FAILED", "RUNNING")}
+    for st in status:
+        status_counts[st] = status_counts.get(st, 0) + 1
 
+    # A case with no declaration file runs on the default (viability.py), so there is no file to hash.
     inputs = {"x_matrix": a.x_matrix, "y_matrix": a.y_matrix, "param_list": a.param_list,
-              "targets": a.targets, "failed_cases": a.failed_cases,
+              "targets": a.targets, "viability": None if decl.get("_default") else str(vpath),
               "salib_problem": a.salib_problem, "round_config": a.round_config,
               "binary_manifest": a.binary_manifest}
     meta: Dict[str, Any] = {
@@ -924,25 +836,27 @@ def main(argv=None) -> int:
         "outcome": OUTCOMES[code], "exit_code": code,
         "proposal_status": proposal.status, "batching": proposal.batching,
         "q": a.q, "n_proposed": n_proposed, "shortfall": proposal.shortfall,
-        "n_dropped_near_unlabelled": n_dropped,
-        "unlabelled_rows": {"n": int(unlabelled.sum()), "handling": unlabelled_handling},
         "counts": proposal.counts, "r_sep": proposal.r_sep, "min_separation": MIN_SEPARATION,
         "V_star": {"value": proposal.V_star, "case": V_star_case},
         "inputs": {k: (None if v is None else {"path": v, "sha256": sha256_file(v)})
                    for k, v in inputs.items()},
         "targets": [{"name": t.name, "observed": t.observed, "uncertainty": t.uncertainty,
                      "lo": t.lo, "hi": t.hi} for t in targets],
-        "parameters": [{"name": n, "lower": lo, "upper": hi}
-                       for n, lo, hi in zip(names, lower, upper)],
-        "viability": {"rules": list(a.viable_if or []),
-                      "parsed": [list(r) for r in rules],
-                      "finite_only": bool(a.viable_if_finite_only), "combined": "AND"},
+        "parameters": [{"name": n, "lower": lo, "upper": hi,
+                        "scale": "log10" if g else "linear"}
+                       for n, lo, hi, g in zip(names, native_lower, native_upper, is_log)],
+        "search_space": {"log10": [n for n, g in zip(names, is_log) if g],
+                         "unit": search_unit,
+                         "note": "the GP, the candidate scan and `unit` are in the sampled space "
+                                 "(log10 for the columns listed); proposal_matrix.txt and the "
+                                 "table hold parameter values"},
+        "viability": {"declaration": None if decl.get("_default") else str(vpath),
+                      "default": bool(decl.get("_default")), "collapse": decl.get("collapse"),
+                      "physical_limits": decl.get("physical_limits") or {},
+                      "classifier": lab["classifier"]},
         "status_counts": dict(sorted(status_counts.items())),
         "labels": {"counts": counts,
-                   "failed_from_status": failed_from,
-                   "running_corroboration": corroboration or None,
-                   "cases": {lab: sorted(int(c) for c in cases[labels == lab])
-                             for lab in LABELS}},
+                   "cases": {k: sorted(int(c) for c in cases[labels == k]) for k in LABELS}},
         "n_viable": n_viable,
         "surrogate": surrogate,
         "cold_start_classifier": _cold_start_classifier_record(proposal),
@@ -1000,9 +914,9 @@ def _fmt(x, spec=".4g") -> str:
 
 def _print_summary(meta, proposal: Proposal, targets, out) -> None:
     lc = meta["labels"]["counts"]
-    print(f"\nrows: {lc['viable']} viable, {lc['nonviable']} nonviable, {lc['failed']} failed, "
-          f"{lc['completed_nonfinite']} completed with a non-finite target, {lc['excluded']} "
-          f"excluded, {lc['baseline']} baseline")
+    pol = meta["viability"]["classifier"]
+    print(f"\nrows: {lc['valid']} valid, {lc['collapsed']} collapsed by the case's declared rule, "
+          f"{lc['baseline']} baseline; viability classifier: {pol['policy']} ({pol['why']})")
     print(f"V* = {_fmt(meta['V_star']['value'])} (case {meta['V_star']['case']})")
     sv = meta["surrogate"]
     if sv is not None:

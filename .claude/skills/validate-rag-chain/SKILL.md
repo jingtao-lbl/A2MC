@@ -37,7 +37,7 @@ A one-line YAML tweak doesn't need the full sweep — re-run only the affected l
 | model | validator |
 |---|---|
 | **ELM / FATES** | `tools/codebase_wiki_validator.py` (below) |
-| **EcoSIM, PFLOTRAN** | `tools/validate_wiki_vs_source.py --model <m> --wiki <dir> --source "$A2MC_MODEL_PATH" --output <report>`, which takes the citation grammar (source extensions, routine declarations, module files) from `models/<m>/spec.py` |
+| **EcoSIM, PFLOTRAN** | `tools/validate_wiki_vs_source.py --model <m> --wiki <dir> --source "$A2MC_MODEL_PATH" --output <report>`, which takes the citation grammar (source extensions, routine declarations, module files) from `models/<m>/spec.py`; then the model's own series, `tools/validate_ecosim_wiki.py` or `tools/validate_pflotran_wiki.py`, with the same `--wiki` and `--source`: every page pins the wiki's commit, and the names a user types are in the source (EcoSIM: the namelist members of a `member` table and every `_col`, `_pft`, `_vr` name; PFLOTRAN: every backticked upper-case deck card). `--source` is a checkout AT the wiki's commit; for a wiki patched to a later commit, a checkout at the patched commit and `--commit <base>,<patched>` |
 | **ATS** | `tools/validate_wiki_vs_source.py --model ats`, then `tools/validate_ats_wiki.py --wiki <dir> --source <src>`: ATS documents its own source only, so this classifies the Amanzi symbols the generic check cannot find, and verifies the deck factory keys the wiki prints |
 
 The wiki directory is the profile's `model_wiki_subdir` (adapters) or `fates_wiki_subdir` / `elm_wiki_subdir` (FATES) in `rag/milestones.json`, and the source must be at the commit the knowledge base describes (`kb` in `python tools/kb_profile.py --model <m> --list`). Every validation step below routes by model the same way. Every knowledge-base BUILD step's tool for every model, in one table: [[reference_per_model_kb_build_tools]].
@@ -64,7 +64,7 @@ fake. Get to Yellow/Green here before Step 2.
 "Are the curated relationships consistent with the wiki + param file + output CDL at this
 commit?" **Skip if Step 1 is Red.**
 
-The command below is FATES's. For an adapter model add `--model <m>` and pass the files its milestone names: `curated_yaml_path`, and `param_file` and `output_cdl` under `knowledge_base_dir` (EcoSIM: Green on all five dimensions, 2026-10-15). PFLOTRAN's milestone carries neither a parameter file (its parameters live in the input deck) nor an output CDL, so this validator does not apply to it; Step 2b's citation checker is its seed gate. `tools/validate_curated_yaml.py --model <m> --version <profile> --param-file <surface>` then checks the same seed against the model's real parameter and output surfaces through its spec, rather than against the wiki (EcoSIM: once per parameter surface).
+The command below is FATES's. For an adapter model add `--model <m>` and pass the files its milestone names: `curated_yaml_path`, and `param_file` and `output_cdl` under `knowledge_base_dir` (EcoSIM: Green on all five dimensions, 2026-10-15). PFLOTRAN's milestone carries neither a parameter file (its parameters live in the input deck) nor an output CDL, so this validator does not apply to it; Step 2b's citation checker is its seed gate. For ATS it judges parameters and outputs only: its mechanism and code-reference dimensions expect FATES's `File::routine`, and the ATS seed's `[src: path:N]` citations are judged by Step 2b's checker instead. `tools/validate_curated_yaml.py --model <m> --version <profile> --param-file <surface>` then checks the same seed against the model's real parameter and output surfaces through its spec, rather than against the wiki (EcoSIM: once per parameter surface).
 
 ```bash
 python tools/yaml_wiki_validator.py \
@@ -90,6 +90,11 @@ These read one model's own artifacts, so each exists for one model only ([[feedb
 |---|---|---|
 | EcoSIM | `tools/check_ecosim_seed_citations.py` | every `file:line` and routine the curated seed cites resolves at the profile's knowledge-base commit |
 | PFLOTRAN | `tools/check_pflotran_seed_citations.py` | every citation in the PFLOTRAN seed points at something that exists, in the source or the input deck |
+| ATS | `tools/check_ats_seed_citations.py` | every `[src: path:N]` citation resolves at the profile's commit and a quoted key sits within three lines of it (S1, S2); every deck address the seed lists is an instance of the parameter listing it, every calibratable address of the example deck is listed, and each default matches the deck (S3, S4); every `doc_reference` is a wiki page (S5); no citation points into a factory family the deck does not build (S6) |
+| DVM-DOS-TEM | `tools/check_dvmdostem_seed_citations.py` | every citation in the curated seed resolves, and each parameter's reader line is the line that reads its label |
+| ecosys | `tools/check_ecosys_seed_citations.py` | every `f77src/...:NNN` citation resolves (S1); each parameter's `code_location` cites the line the field map says reads it (S2); every parameter is a field of the plant-type, soil, site or topography file and every output a registry column (S3); a parameter declared inert is named by nothing (S4) |
+| PFLOTRAN, ATS | `tools/check_pflotran_tested_params_in_kb.py` / `tools/check_ats_tested_params_in_kb.py --param-list <a case's parameter list>` | every parameter a case calibrates is set by the knowledge base's example deck, is a graph node with a mechanism and a route to an output, and has a cited seed entry and a wiki page; the seed's citations resolve at the profile's commit |
+| DVM-DOS-TEM, ecosys | `tools/check_dvmdostem_tested_params_in_kb.py` / `tools/check_ecosys_tested_params_in_kb.py --param-list <a case's parameter list>` | every parameter a case calibrates is placed in an input file by the knowledge base (DVM-DOS-TEM's parameter-file copy, ecosys's field map), is a graph node with a mechanism and a route to an output, and has a cited seed entry and a wiki page; the seed's citations resolve at the profile's commit |
 | EcoSIM | `tools/check_ecosim_tested_params_in_kb.py --param-list <a case's parameter list>` | every parameter a case calibrates is read on the live path at that commit, reaches a mechanism and an output in the graph, has a source-cited seed entry and wiki row, and the generated reference pages are current (checks S1–W2) |
 | FATES | none on this line | |
 
@@ -118,27 +123,23 @@ in Step 1/2.
 
 The three validators above check the *source→wiki→YAML→graph* chain; they do **not** catch a whole
 knowledge base silently missing from the **vector index** (the 2026-07-05/06 ELM-wiki-absent bug — the
-retriever answered FATES-only with no error). After a rebuild, run the one for your model:
+retriever answered FATES-only with no error). After a build, run the one for your model:
 
 | model | run this |
 |---|---|
 | **ELM / FATES** | `python tools/check_rag_coverage.py --profile <profile>`  (docs/33 §3c) — plus `tools/check_rag_queries.py` for content |
-| **EcoSIM** | `python tools/check_ecosim_rag_queries.py` (`ecosim-cb243228` today; `ecosim-2dea74d9` is legacy) |
-| **PFLOTRAN** | `python tools/check_ecosim_rag_queries.py --model pflotran` (`pflotran-157a26f7`) |
+| **EcoSIM** | `python tools/check_model_rag_queries.py` (`ecosim-cb243228` today; `ecosim-2dea74d9` is legacy) — plus `tools/check_rag_coverage.py --profile <profile>` |
+| **PFLOTRAN** | `python tools/check_model_rag_queries.py --model pflotran` (`pflotran-157a26f7`) — plus `tools/check_rag_coverage.py --profile <profile>` |
+| **ATS** | `python tools/check_model_rag_queries.py --model ats` (`ats-88356cde`) — plus `tools/check_rag_coverage.py --profile <profile>` |
 
 Neither needs a written profile name: each resolves the profile for the checkout's commit through `tools/kb_profile.py`, and with no checkout the model's single live profile. Pass `--profile <p>` only to check a specific registered one, such as a legacy profile. After the commit, `python tools/check_rag_index_committed.py` asserts every profile's COMMITTED index matches its committed `expected_counts` (the pre-commit hook runs it with `--staged`).
 
-**`check_ecosim_rag_queries.py` is model-GENERIC despite its filename**, which is kept for
-back-compat: it reads the per-profile `collection` from `rag/golden_queries.yaml` and queries that
+**`check_model_rag_queries.py` serves every adapter model**: it reads the per-profile `collection` from `rag/golden_queries.yaml` and queries that
 vector store directly, so it needs none of the FATES retriever plumbing and works for any registered
 profile. It carries **both** guards in one run — a count-regression check against
 `rag/milestones.json` and the golden-query content assertions, plus graph node floors.
 
-**Do not read "FATES-only script" as "adapter models are unchecked."** `check_rag_coverage.py` reads
-`rag/canary_queries.yaml`, which lists only the two `api-*` profiles, so on an adapter profile it
-falls through to the default `fates_knowledge` collection and exits 1 — a missing config block, not a
-missing capability. Measured 2026-09-06: reading that failure as an absence of coverage produced a
-wrong conclusion in a dev log, corrected the same day.
+`check_rag_coverage.py` covers every profile: it reads the collection from the profile's milestone, and `rag/canary_queries.yaml` carries a block for each live adapter profile. An adapter update runs both checkers on its staged copy before anything in `rag/` changes (`rebuild-rag` Step 1b), so running them here checks what was committed.
 
 ### Step 4b — the curated-seed coverage gate (`validate_seed_coverage.py`)
 
@@ -157,7 +158,7 @@ mechanism reaches.
 **Model-agnostic, verified on all three shapes** rather than assumed: `models/ecosim/curated_seed.yaml`
 (PASS 10/10, 44/44), `models/pflotran/curated_seed.yaml` (FAIL, 4 unreachable) and
 `rag/data/curated_relationships_api-43-1.yaml` (FAIL, unreachable parameters plus an orphan
-mechanism). Read `rag/metadata/<profile>.json` for which file to pass — adapters keep it at
+mechanism), and since 2026-11-06 `models/ats/curated_seed.yaml` (PASS, 30 of 30 reachable, 2 inert). Read `rag/metadata/<profile>.json` for which file to pass — adapters keep it at
 `models/<model>/curated_seed.yaml`, only the FATES profiles use `rag/data/`.
 
 ## Verdict scheme & triage
@@ -184,7 +185,7 @@ Whole pass ~half a working day for a coupled pair; re-runs after fixes are secon
   `rebuild-rag` → `inject-knowledge`/curated YAML → **validate**. Recipes V1 (patch wiki
   fabrications), V2 (curated-YAML drift after a bump), V3 (suspected regression) in the
   roadmap.
-- **After a model-source change lands**, `model-evolution` step 8 calls this skill between the rebuild and the record in `docs/<model>-knowledge-base/README.md`.
+- **After a model-source change lands**, `model-evolution` step 8 calls this skill between the knowledge-base update and the record in `docs/<model>-knowledge-base/README.md`.
 - Not yet covered (deferred): param-file↔source consistency (EcoSIM has it, Step 2b), end-to-end retrieval smoke
   tests beyond the golden queries. If you build either, follow the `tools/<name>_validator.py` convention and add a
   section to the roadmap.

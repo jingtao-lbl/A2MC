@@ -14,6 +14,7 @@
 # HOW IT STAYS TRUE: tests/test_surrogate_suite_registry.py fails when a test file imports the
 # surrogate module or one of its tools and is not listed here, and when a listed file is missing.
 # Adding a test file to the tree is therefore enough to be told to add it here.
+tests/test_acceptance_fails_closed.py
 tests/test_bo_acquisition.py
 tests/test_bo_loop.py
 tests/test_check_surrogate_gate.py
@@ -28,6 +29,8 @@ tests/test_promote_surrogate.py
 tests/test_s2_trajectory_tier.py
 tests/test_s3_knowledge_guided_tier.py
 tests/test_spatiotemporal_emulators.py
+tests/test_surrogate_build_loop_end_to_end.py
+tests/test_surrogate_diagnose.py
 tests/test_surrogate_environment.py
 tests/test_surrogate_low_severity_fixes.py
 tests/test_surrogate_module.py
@@ -37,3 +40,5 @@ tests/test_surrogate_search_hooks.py
 tests/test_surrogate_sobol_indices.py
 tests/test_surrogate_splits.py
 tests/test_surrogate_tier_registry.py
+tests/test_surrogate_viability.py
+tests/test_trajectory_acceptance.py

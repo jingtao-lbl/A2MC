@@ -1,0 +1,29 @@
+# __PROJECT__: what this project registers outside its own folder
+
+A committed inventory of every registration this project depends on that lives **outside** `__PROJECT__/`, so a restore after a bad sync or a lost clone setting is a diff against this file rather than an archaeology of git history. `scripts/check_setup.py` reads it: every hook under `__PROJECT__/.claude/hooks/` must be named here, and must be registered.
+
+Keep it current in the same commit as the change it records.
+
+## Agent hooks, registered in the repository root's `.claude/settings.json`
+
+| hook | event | matcher | command |
+|---|---|---|---|
+| `session-start.py` | SessionStart | (any) | `python3 "${CLAUDE_PROJECT_DIR}/__PROJECT__/.claude/hooks/session-start.py"` |
+| `remind-session-log.py` | PostToolUse | Bash | `python3 "${CLAUDE_PROJECT_DIR}/__PROJECT__/.claude/hooks/remind-session-log.py"` |
+
+The command names the hook through `${CLAUDE_PROJECT_DIR}/__PROJECT__/`, which is what tells the framework sync's settings merge that the entry is this project's and must be kept.
+
+## Per clone, set once by each person
+
+| setting | value | set by |
+|---|---|---|
+| `core.hooksPath` | `__PROJECT__/.githooks` | `git config core.hooksPath __PROJECT__/.githooks` |
+| harness memory bucket | symlink to `__PROJECT__/.claude_memory/` | `bash __PROJECT__/scripts/setup_memory.sh --wire` |
+| identity | a roster id in `__PROJECT__/.me` (gitignored), or `$<PROJECT>_USER` | `echo <id> > __PROJECT__/.me` |
+
+## Ignore rules, in `__PROJECT__/.gitignore`
+
+| entry | why |
+|---|---|
+| `.me` | one person's identity, per clone |
+| `.claude/hooks/.last_log_debt_reminder` | the reminder hook's once-per-HEAD stamp |

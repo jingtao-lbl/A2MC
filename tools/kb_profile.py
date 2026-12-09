@@ -85,6 +85,53 @@ def chain(ms: dict) -> list[str]:
     return [c for c in [base_commit(ms)] + [p["commit"] for p in (ms.get("patches") or [])] if c]
 
 
+def config_checkouts(repo: Path = REPO) -> list[str]:
+    """Every literal absolute path a tracked site config assigns (`NAME="/abs/path"`), in file order.
+
+    These are the only record of where a model checkout lives on a machine; a value built from a
+    variable (`$HOME/...`, `${A2MC_MODEL_PATH:-...}`) or a template placeholder (`<PATH_...>`) is not
+    a path and is skipped. Read from the git index, so an untracked config does not count."""
+    import re
+    r = subprocess.run(["git", "-C", str(repo), "ls-files", "-z", "--", "use_cases/*/config/*.sh"],
+                       capture_output=True, text=True)
+    assign = re.compile(r'^\s*(?:export\s+)?[A-Za-z_]\w*="(/[^"$<>]+)"')
+    out: list[str] = []
+    for rel in sorted(p for p in r.stdout.split("\0") if p):
+        try:
+            text = (repo / rel).read_text(errors="replace")
+        except OSError:
+            continue
+        for line in text.splitlines():
+            m = assign.match(line)
+            if m and m.group(1).rstrip("/") not in out:
+                out.append(m.group(1).rstrip("/"))
+    return out
+
+
+def find_checkout(ms: dict, model_path=None, repo: Path = REPO) -> tuple[str | None, list[str]]:
+    """(checkout, candidates tried): the first clone that HOLDS the profile's knowledge-base commit.
+
+    Tried in order: `model_path`, `$A2MC_MODEL_PATH`, then every checkout root among
+    `config_checkouts()`. A tool that reads the model's source at the profile's commit (through
+    `git show <commit>:<path>`) needs only a clone that has that commit, whatever it has checked out;
+    and which clone `$A2MC_MODEL_PATH` names depends on which site config was sourced last. Holding
+    the commit is the identity test, so a clone on another branch or another model's checkout is
+    never chosen."""
+    commit = kb_commit(ms)
+    tried: list[str] = []
+    for cand in [model_path, os.environ.get("A2MC_MODEL_PATH")] + config_checkouts(repo):
+        cand = str(cand).rstrip("/") if cand else ""
+        if not cand or cand in tried:
+            continue
+        tried.append(cand)
+        if not commit or not (Path(cand) / ".git").exists():
+            continue
+        if subprocess.run(["git", "-C", cand, "cat-file", "-e", f"{commit}^{{commit}}"],
+                          capture_output=True).returncode == 0:
+            return cand, tried
+    return None, tried
+
+
 def profiles(model: str, repo: Path = REPO) -> list[str]:
     return [k for k, v in registry(repo).items() if model_of(v) == model]
 

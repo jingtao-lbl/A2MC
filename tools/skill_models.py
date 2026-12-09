@@ -31,7 +31,7 @@ SKILLS = ROOT / ".claude" / "skills"
 # The models a project can ask for. `elm` is here because a knowledge base carries that name even
 # though no skill declares it today; leaving it out would make a future `--models elm` silently
 # match nothing.
-MODELS = ("fates", "elm", "ecosim", "pflotran", "ats")
+MODELS = ("fates", "elm", "ecosim", "pflotran", "ats", "dvmdostem")
 
 _SCOPE = re.compile(r"^\s*scope:\s*\[([^\]]*)\]", re.M)
 _FATES = re.compile(r"^\s*requires_fates:\s*true", re.M)

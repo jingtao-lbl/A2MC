@@ -49,6 +49,9 @@ def _detach_state(state):
 class SpatioTemporalEmulator(SurrogateModel):
     """theta + drivers(t) [+ static fields] -> fields over time. See the module docstring."""
 
+    #: Windows never start blind here: the recurrent state is carried across chunks, and prediction runs the whole record in one pass.
+    STARTS_WINDOWS_BLIND = False
+
     def __init__(self, spec: SurrogateSpec, grid_shape: Sequence[int], driver_names: Sequence[str],
                  arch: str = "convlstm", input_field_names: Sequence[str] = (), width: int = 16,
                  layers: int = 1, modes: int = 6, kernel: int = 3,

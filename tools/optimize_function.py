@@ -34,7 +34,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from pathlib import Path
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Tuple, Union
 import json
 
 # Import cost functions from the new module
@@ -110,6 +110,10 @@ class Target:
     # scores against directly, rather than a single scalar `observed` value. PFLOTRAN's
     # `outflow_flux` is the first user: a two-column [day, mm/h] measured hydrograph.
     observed_series_file: Optional[str] = None
+    # The target's spec as written in targets.yaml. A backend whose own reduce reads fields
+    # this dataclass does not carry lists them in `TARGET_FIELDS`, and screening passes those
+    # keys, and only those, from here (phases/phase2_screening/screen_ensemble.py).
+    extra: Optional[Dict[str, Any]] = None
 
     @property
     def n_points(self) -> int:
@@ -496,11 +500,15 @@ def save_optimization_results(
             f.write(f"  Targets satisfied: {result.n_satisfied[idx]}/{n_targets}\n\n")
 
             for name, target in result.targets.items():
-                sim = simulated[name][idx]
+                # simulated[name][idx] is a per-point array (length 1 for a snapshot): the scalar
+                # for a snapshot, the point-mean for a time series, as in the results file above.
+                # Formatting the array itself raises, and `.2f` prints a small value as 0.00.
+                sim_pts = np.asarray(simulated[name][idx], dtype=float).ravel()
+                sim = float(sim_pts[0]) if sim_pts.size == 1 else float(np.nanmean(sim_pts))
                 obs = target.observed
                 err = result.individual_errors[name][idx]
                 ok = "✓" if target.min_acceptable <= sim <= target.max_acceptable else "✗"
-                f.write(f"    {name:25s}: RE={err:6.3f}, Sim={sim:8.2f}, Obs={obs:8.2f} {ok}\n")
+                f.write(f"    {name:25s}: RE={err:6.3f}, Sim={sim:10.4g}, Obs={obs:10.4g} {ok}\n")
             f.write("\n")
 
     print(f"✓ Saved: {summary_file}")
@@ -512,6 +520,38 @@ def save_optimization_results(
         plot_file = output_dir / f"{prefix}_statistics.png"
         _plot_optimization_statistics(result, plot_file)
         print(f"✓ Saved: {plot_file}")
+
+
+def _label_satisfied_axis(ax, counts, n_targets: int, n_total: int):
+    """Ticks and bar labels for a targets-satisfied histogram, readable for 6 targets or 60.
+
+    With a handful of targets every bar gets its `k/N` tick and a count-and-percent label, as
+    before. With many, the axis is cut to the range that holds cases, the ticks are thinned to
+    about ten plain numbers, and only non-empty bars are labelled with their count: the per-bar
+    labels of 53 bars overlap each other and the panel title.
+    """
+    ax.grid(True, alpha=0.3, axis='y')
+    few = n_targets <= 12
+    if few:
+        ax.set_xticks(np.arange(n_targets + 1))
+        ax.set_xticklabels([f'{i}/{n_targets}' for i in range(n_targets + 1)])
+    else:
+        filled = np.flatnonzero(counts)
+        lo, hi = (int(filled.min()), int(filled.max())) if filled.size else (0, n_targets)
+        ax.set_xlim(lo - 1.5, hi + 1.5)
+        step = max(1, int(np.ceil((hi - lo + 1) / 10)))
+        ax.set_xticks(np.arange(lo, hi + 1, step))
+    top = float(max(counts)) if len(counts) else 0.0
+    for i, count in enumerate(counts):
+        if count <= 0:
+            continue
+        if few:
+            pct = count / n_total * 100
+            ax.text(i, count + top * 0.01, f'{count}\n({pct:.1f}%)',
+                    ha='center', va='bottom', fontsize=10, fontweight='bold')
+        else:
+            ax.text(i, count + top * 0.01, f'{count}', ha='center', va='bottom', fontsize=8)
+    ax.set_ylim(0, top * 1.15 if top else 1)
 
 
 def _plot_optimization_statistics(result: OptimizationResult, output_file: Path):
@@ -547,14 +587,7 @@ def _plot_optimization_statistics(result: OptimizationResult, output_file: Path)
     ax.set_xlabel(f'Targets Satisfied (of {n_targets})', fontsize=14, fontweight='bold')
     ax.set_ylabel('Frequency', fontsize=14)
     ax.set_title(f'Target Satisfaction (All {n_sets} Sets)', fontsize=14, fontweight='bold')
-    ax.set_xticks(x_pos)
-    ax.set_xticklabels([f'{i}/{n_targets}' for i in range(n_targets + 1)])
-    ax.grid(True, alpha=0.3, axis='y')
-
-    for i, count in enumerate(counts):
-        pct = count / n_sets * 100
-        ax.text(i, count + n_sets*0.01, f'{count}\n({pct:.1f}%)',
-               ha='center', va='bottom', fontsize=10, fontweight='bold')
+    _label_satisfied_axis(ax, counts, n_targets, n_sets)
 
     # 3. Cost vs rank (top 500)
     ax = axes[1, 0]
@@ -580,15 +613,7 @@ def _plot_optimization_statistics(result: OptimizationResult, output_file: Path)
     ax.set_xlabel(f'Targets Satisfied (of {n_targets})', fontsize=14, fontweight='bold')
     ax.set_ylabel('Frequency', fontsize=14)
     ax.set_title(f'Target Satisfaction (Top {n_top} Sets)', fontsize=14, fontweight='bold')
-    ax.set_xticks(x_pos)
-    ax.set_xticklabels([f'{i}/{n_targets}' for i in range(n_targets + 1)])
-    ax.grid(True, alpha=0.3, axis='y')
-
-    for i, count in enumerate(counts):
-        if count > 0:
-            pct = count / n_top * 100
-            ax.text(i, count + 0.5, f'{count}\n({pct:.0f}%)',
-                   ha='center', va='bottom', fontsize=10, fontweight='bold')
+    _label_satisfied_axis(ax, counts, n_targets, n_top)
 
     plt.tight_layout()
     plt.savefig(output_file, dpi=300, bbox_inches='tight')
@@ -597,4 +622,4 @@ def _plot_optimization_statistics(result: OptimizationResult, output_file: Path)
 
 # A site-specific runnable example (load this site's targets + Morris ensemble outputs and
 # rank them) belongs with the use case, not in this generic library — see
-# `use_cases/<site>/validation/load_targets.py` and the `phase2-screening` skill.
+# `use_cases/<Model>_<Case>/validation/load_targets.py` and the `phase2-screening` skill.

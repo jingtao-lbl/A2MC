@@ -77,8 +77,18 @@ def read_rows(path: pathlib.Path):
     return list(reader), [(c or "").strip() for c in (reader.fieldnames or [])], grandfathered
 
 
+#: The columns that, with the name, identify one row of a list: one parameter of one plant type,
+#: organ or mineral. Keying on the name alone collapses the rows of a per-type parameter into one.
+_AXIS_COLUMNS = ("pft", "organ")
+
+
+def _row_key(r, nc, cols):
+    """(name, axis values...) for one row; the axis columns are those the list has, read as opaque text."""
+    return ((r.get(nc) or "").strip(),) + tuple((r.get(c) or "").strip() for c in _AXIS_COLUMNS if c in cols)
+
+
 def _prior_round_values(path: pathlib.Path):
-    """{param_name: bound_source} from round N-1's list, or {} if there is no previous round."""
+    """{row key: bound_source} from round N-1's list, or {} if there is no previous round."""
     m = _ROUND.search(path.name)
     if not m:
         return {}
@@ -92,7 +102,7 @@ def _prior_round_values(path: pathlib.Path):
     nc = _name_column(cols)
     if not nc or "bound_source" not in cols:
         return {}
-    return {(r.get(nc) or "").strip(): (r.get("bound_source") or "").strip() for r in rows}
+    return {_row_key(r, nc, cols): (r.get("bound_source") or "").strip() for r in rows}
 
 
 def check(path: pathlib.Path, repo: pathlib.Path):
@@ -127,8 +137,8 @@ def check(path: pathlib.Path, repo: pathlib.Path):
             continue
         if bs.startswith(BOUND_SOURCE_NEEDS_CITATION) and not _CITATION.search(bs):        # B4
             nocite.append((nm, bs))
-        if bs.startswith("provisional:") and prior.get(nm) == bs:                          # B5
-            stale.append(nm)
+        if bs.startswith("provisional:") and prior.get(_row_key(r, name_col, cols)) == bs:  # B5
+            stale.append("_".join(k for k in _row_key(r, name_col, cols) if k))
 
     def _ex(pairs, n=3):
         """First n (name, value) pairs, values truncated -- for a one-line error message."""

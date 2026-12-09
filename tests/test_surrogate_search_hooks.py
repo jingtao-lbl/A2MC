@@ -96,12 +96,13 @@ def test_calibration_fraction_bounds_and_the_minimum_rows_without_a_split():
         with pytest.raises(ValueError, match=r"\[0, 1\)"):
             S1Surrogate(_spec(), calibration_fraction=bad)
     X, Y, _ = _data(40)
+    alive = np.flatnonzero(np.isfinite(Y).all(axis=1))     # a valid row has finite targets
     one = np.zeros(40, bool)
-    one[0] = True
+    one[alive[0]] = True
     with pytest.raises(ValueError, match=">= 2"):
         S1Surrogate(_spec(), learner=_gp(), calibration_fraction=0.0).fit(X, Y, one)
     three = np.zeros(40, bool)
-    three[:3] = True
+    three[alive[:3]] = True
     with pytest.raises(ValueError, match=">= 4"):
         S1Surrogate(_spec(), learner=_gp(), calibration_fraction=0.3).fit(X, Y, three)
     two = np.zeros(40, bool)

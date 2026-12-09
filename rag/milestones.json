@@ -110,18 +110,18 @@
       "param_files_extra": [
         "docs/ecosim-knowledge-base/param_surfaces_cb243228/MicrobePars.20260211.nc",
         "docs/ecosim-knowledge-base/param_surfaces_cb243228/biocrust_hillslope_grid_20261001.nc",
-        "Offline/EcoSIM_sample_files/input/MicrobePars_SB1_b1_SPOSC_base.nc",
-        "Offline/EcoSIM_sample_files/input/ds_input__pft_test__ex1__evolved_api2dea74d9.nc"
+        "docs/ecosim-knowledge-base/param_surfaces_cb243228/MicrobePars_SB1_b1_SPOSC_base.nc",
+        "docs/ecosim-knowledge-base/param_surfaces_cb243228/ds_input__pft_test__ex1__evolved_api2dea74d9.nc"
       ],
-      "param_files_extra_note": "The first three surfaces are files the model repository itself tracks at this commit, COMMITTED here (PI, 2026-10-15) so the profile rebuilds from this repository: byte copies of `git -C $A2MC_MODEL_PATH show cb243228:input_data/ecosim_pftpar_20260915.nc`, `...:input_data/MicrobePars.20260211.nc` and `...:examples/inputs/biocrust_hillslope/biocrust_hillslope_grid_20261001.nc`. The grid example is the one of the 18 tracked example grid files that carries all 104 names the source reads from the grid file (readimod.F90), including fAeroScalar, which the others lack. They supply names, descriptions, units and dimensions only; no run reads them, and which file a RUN reads comes from the site config. The last two are the 2dea74d9 profile's gitignored surfaces under Offline/, kept as FALLBACKS only (parse_param_surfaces merges first-file-wins): the shipped microbial file lacks SPOSC, which cb243228 reads only if present (NitroPars.F90:363-364), and the shipped plant file lacks RSRA, which cb243228 reads only in the uncalled ReadPlantTraitsNC (PlantInfoMod.F90:625), so the builder marks RSRA file_backed=false. Their name set equals the union of EcoSIM_Lusignan R2b's two parameter files (209 names; 207 from the shipped files, RSRA and SPOSC from the fallbacks).",
+      "param_files_extra_note": "The first three surfaces are files the model repository itself tracks at this commit, COMMITTED here (PI, 2026-10-15) so the profile rebuilds from this repository: byte copies of `git -C $A2MC_MODEL_PATH show cb243228:input_data/ecosim_pftpar_20260915.nc`, `...:input_data/MicrobePars.20260211.nc` and `...:examples/inputs/biocrust_hillslope/biocrust_hillslope_grid_20261001.nc`. The grid example is the one of the 18 tracked example grid files that carries all 104 names the source reads from the grid file (readimod.F90), including fAeroScalar, which the others lack. They supply names, descriptions, units and dimensions only; no run reads them, and which file a RUN reads comes from the site config. The last two are the 2dea74d9 profile's surfaces, byte copies of the files it kept under the gitignored Offline/, committed here beside the other three (PI, 2026-10-28) so that no build of this profile depends on Offline/. They are FALLBACKS only (parse_param_surfaces merges first-file-wins): the shipped microbial file lacks SPOSC, which cb243228 reads only if present (NitroPars.F90:363-364), and the shipped plant file lacks RSRA, which cb243228 reads only in the uncalled ReadPlantTraitsNC (PlantInfoMod.F90:625), so the builder marks RSRA file_backed=false. Their name set equals the union of EcoSIM_Lusignan R2b's two parameter files (209 names; 207 from the shipped files, RSRA and SPOSC from the fallbacks).",
       "param_file_categories": {
         "docs/ecosim-knowledge-base/param_surfaces_cb243228/biocrust_hillslope_grid_20261001.nc": "soil_and_site"
       },
       "param_file_categories_note": "Default graph category for a surface's variables that the curated seed does not categorise (curated category wins, then this, then the parser's long_name keyword guess).",
       "expected_counts": {
-        "documents": 3138,
+        "documents": 3162,
         "nodes": 1028,
-        "edges": 1474
+        "edges": 1476
       },
       "canonical": false,
       "legacy": false,
@@ -143,6 +143,39 @@
           "new_source_files": [],
           "citations_reanchored": 104,
           "citations_flagged": 7
+        },
+        {
+          "commit": "9136415cc5dffdcd6cde0d32c5ab287e047bef81",
+          "parent": "0340d71b1058e41cbcf303b3dff30c42a4277fe1",
+          "date": "2026-10-20",
+          "summary": "layer-NK root and litter accounting behind the default-off switch root_accounting_to_nk",
+          "source_files": [
+            "drivers/ecosim/EcoSIMAPI.F90",
+            "f90src/Modelconfig/EcoSIMCtrlMod.F90",
+            "f90src/Plant_bgc/ExtractsMod.F90",
+            "f90src/Plant_bgc/GrosubsMod.F90",
+            "f90src/Plant_bgc/LitterFallMod.F90",
+            "f90src/Plant_bgc/PlantBalMod.F90",
+            "f90src/Plant_bgc/PlantDisturbByTillageMod.F90",
+            "f90src/Plant_bgc/PlantDisturbsMod.F90"
+          ],
+          "new_source_files": [],
+          "citations_reanchored": 659,
+          "citations_flagged": 49
+        },
+        {
+          "commit": "32f5f8c9843857b50788125248c5389ad364abe5",
+          "parent": "9136415cc5dffdcd6cde0d32c5ab287e047bef81",
+          "date": "2026-10-20",
+          "summary": "the canopy water-potential floor: default-off switch bound_canopy_psi floors the canopy water potential update at PSIHY (UptakesMod.F90), adopted by EcoSIM_Lusignan R2 from experiment cycle 6",
+          "source_files": [
+            "drivers/ecosim/EcoSIMAPI.F90",
+            "f90src/Modelconfig/EcoSIMCtrlMod.F90",
+            "f90src/Plant_bgc/UptakesMod.F90"
+          ],
+          "new_source_files": [],
+          "citations_reanchored": 522,
+          "citations_flagged": 14
         }
       ]
     },
@@ -154,11 +187,11 @@
       "knowledge_base_dir": "docs/pflotran-knowledge-base",
       "model_wiki_subdir": "pflotran-codebase-wiki-157a26f7",
       "output_cdl": null,
-      "param_file": null,
+      "param_file": "docs/pflotran-knowledge-base/example_deck_157a26f7/pflotran.in",
       "expected_counts": {
-        "documents": 1374,
-        "nodes": null,
-        "edges": null
+        "documents": 1375,
+        "nodes": 378,
+        "edges": 216
       },
       "canonical": false,
       "legacy": false,
@@ -166,8 +199,83 @@
       "published_at": "2026-07-31",
       "curated_yaml_path": "models/pflotran/curated_seed.yaml",
       "upstream_url": "https://bitbucket.org/pflotran/pflotran/commits/157a26f73e4c939a22ffe6eb60155fb9a3d36ff9",
-      "notes": "Second adapter-kit non-FATES milestone; uses the generic adapter/model_commit_built/model_wiki_subdir schema. Wiki is VALIDATED GREEN (2392/2392 citations, 123/123 routines; docs/a2mc_reference/wiki_source_validation_pflotran_157a26f7.md). param_file/output_cdl are NULL BY NATURE, not pending: PFLOTRAN's parameter surface is a text card deck and its outputs are fixed-width text + Tecplot, and both are PER-CASE files living outside this repo (the miniLEO bundle is 99 MB and belongs to the team's own repository). The build reads them via A2MC_PFLOTRAN_DECK / A2MC_PFLOTRAN_REFERENCE_MAS when present, and degrades to a curated-only graph when absent. curated_yaml_path now points at the v0.2 seed (2026-08-01): source-verified, adversarially re-verified by a 4-agent fan-out whose 13 hard errors are fixed, 231 resolving citations. NOT YET PI-REVIEWED -- promote curated_yaml_status to 'human' only after that review. Pinned to the team's build commit, NOT upstream master, which is 523 commits / a major version ahead (dev log 20260731c).",
+      "notes": "Second adapter-kit non-FATES milestone; uses the generic adapter/model_commit_built/model_wiki_subdir schema. Wiki is VALIDATED GREEN (2392/2392 citations, 123/123 routines; docs/a2mc_reference/wiki_source_validation_pflotran_157a26f7.md). param_file is an example input deck committed in the knowledge base (docs/pflotran-knowledge-base/example_deck_157a26f7/pflotran.in, the miniLEO case contributed by Jianwen Du; PI, 2026-10-28): PFLOTRAN's parameter surface is a per-case text card deck, and the builder reads this copy for each parameter node's deck addresses so every clone builds the same graph. output_cdl stays null: the outputs are fixed-width text + Tecplot, and the builder reads the committed registry docs/pflotran-knowledge-base/pflotran_output_info_157a26f7.json when no case tape is set (the two are identical, 332 columns). curated_yaml_path now points at the v0.2 seed (2026-08-01): source-verified, adversarially re-verified by a 4-agent fan-out whose 13 hard errors are fixed, 231 resolving citations. NOT YET PI-REVIEWED -- promote curated_yaml_status to 'human' only after that review. Pinned to the team's build commit, NOT upstream master, which is 523 commits / a major version ahead (dev log 20260731c).",
       "collection_name": "pflotran_knowledge"
+    },
+    "ats-88356cde": {
+      "description": "ATS at commit 88356cde (ats-1.5.0-41-g88356cde), built inside Amanzi 0fabde95e: the build the Hubbard Brook Watershed 1 study ran",
+      "adapter": "ats",
+      "model_commit_built": "88356cde248b3e6dacd53557271eb7bfb30c7ee3",
+      "amanzi_commit": "0fabde95e",
+      "param_file_format": "deck",
+      "knowledge_base_dir": "docs/ats-knowledge-base",
+      "model_wiki_subdir": "ats-codebase-wiki-88356cde",
+      "output_cdl": "docs/ats-knowledge-base/ats_output_info_88356cde.cdl",
+      "param_file": "docs/ats-knowledge-base/example_deck_88356cde/w1_hydrology_only.xml",
+      "expected_counts": {
+        "documents": 1170,
+        "nodes": 374,
+        "edges": 774
+      },
+      "canonical": false,
+      "legacy": false,
+      "available_locally": true,
+      "published_at": "2026-11-05",
+      "curated_yaml_path": "models/ats/curated_seed.yaml",
+      "curated_yaml_status": "ai-draft",
+      "upstream_url": "https://github.com/amanzi/ats/tree/88356cde248b3e6dacd53557271eb7bfb30c7ee3",
+      "notes": "Third adapter-kit non-FATES milestone, generic adapter/model_commit_built/model_wiki_subdir schema. Wiki carried from 42b0e940 by scripts/repin_ats_wiki.py and VALIDATED GREEN at 88356cde (416/416 citations, 152/152 routines; docs/ats-knowledge-base/wiki_source_validation_88356cde.md; tools/validate_ats_wiki.py PASS). param_file is the knowledge base's example deck, the hydrology-only derivation of the Hubbard Brook W1 deck (Shaheen et al., Zenodo doi 10.5281/zenodo.18793099, CC-BY 4.0): ATS parameters are keyed by their ParameterList address in a deck, so the graph is built from one real deck. output_cdl and param_file are repo-relative (scripts/build_ats_rag.py reads them so). The curated seed v0.2 is AI-DRAFT, source-verified at 88356cde (tools/check_ats_seed_citations.py), NOT YET PI-REVIEWED -- promote curated_yaml_status to 'human' only after that review. Pinned to the study's build, 15 commits before ats-1.6.0 (dev log 20261105d).",
+      "collection_name": "ats_knowledge"
+    },
+    "dvmdostem-a0d37bcb": {
+      "description": "DVM-DOS-TEM develop at commit a0d37bcb (v0.8.4-76-ga0d37bcb), the commit the first build on Perlmutter was made from",
+      "adapter": "dvmdostem",
+      "model_commit_built": "a0d37bcb002c0ab74eecf46f1124a26d446bea27",
+      "model_branch": "develop",
+      "param_file_format": "cmt_txt",
+      "knowledge_base_dir": "docs/dvmdostem-knowledge-base",
+      "model_wiki_subdir": "dvmdostem-codebase-wiki-a0d37bcb",
+      "output_cdl": "docs/dvmdostem-knowledge-base/dvmdostem_output_info_a0d37bcb.json",
+      "param_file": "docs/dvmdostem-knowledge-base/parameters_a0d37bcb",
+      "expected_counts": {
+        "documents": 3312,
+        "nodes": 370,
+        "edges": 2365
+      },
+      "canonical": false,
+      "legacy": false,
+      "available_locally": true,
+      "published_at": "2026-11-19",
+      "curated_yaml_path": "models/dvmdostem/curated_seed.yaml",
+      "curated_yaml_status": "ai-draft",
+      "upstream_url": "https://github.com/uaf-arctic-eco-modeling/dvm-dos-tem/tree/a0d37bcb002c0ab74eecf46f1124a26d446bea27",
+      "collection_name": "dvmdostem_knowledge",
+      "notes": "First DVM-DOS-TEM profile. param_file is a folder: a byte copy of the model's parameters/cmt_*.txt at the commit (8 files, one block per community type), read for the parameter labels. output_cdl is the JSON registry of config/output_spec.csv (131 variables), since a run writes one NetCDF file per variable and there is no CDL. The curated seed is v0.1, an AI draft not reviewed by the PI or the model's developers, covering the carbon and nitrogen cycle only (cmt_calparbgc, cmt_bgcvegetation, cmt_bgcsoil, part of cmt_dimvegetation); parameters of the other files are graph nodes with no curated relation."
+    },
+    "ecosys-8e15619": {
+      "description": "ecosys master at commit 8e15619 (v1.1-9-g8e15619), the commit the August 2026 Perlmutter build was made from",
+      "adapter": "ecosys",
+      "model_commit_built": "8e15619314a09668ccac0b515783b023cdb6dab6",
+      "model_branch": "master",
+      "param_file_format": "list_directed_text",
+      "knowledge_base_dir": "docs/ecosys-knowledge-base",
+      "model_wiki_subdir": "ecosys-codebase-wiki-8e15619",
+      "output_cdl": "docs/ecosys-knowledge-base/ecosys_output_info_8e15619.yaml",
+      "param_file": "docs/ecosys-knowledge-base/ecosys_input_fields_8e15619.yaml",
+      "canonical": false,
+      "legacy": false,
+      "available_locally": true,
+      "published_at": "2026-11-27",
+      "curated_yaml_path": "models/ecosys/curated_seed.yaml",
+      "curated_yaml_status": "ai-draft",
+      "upstream_url": "https://github.com/jinyun1tang/ECOSYS/tree/8e15619314a09668ccac0b515783b023cdb6dab6",
+      "collection_name": "ecosys_knowledge",
+      "notes": "First ecosys profile. ecosys reads every input file by position, so param_file is the field map of the plant-type, soil, site, topography, weather, options, management and output-control files (each field's variable, type, units and reading line), not a parameter file; a byte copy of the shipped sample inputs at the commit is beside it in sample_inputs_8e15619/. output_cdl is the registry of the output-control tapes and their columns, since a run writes text files with no CDL. The curated seed is v0.1, an AI draft not reviewed by the PI or the model's developers.",
+      "expected_counts": {
+        "documents": 4275,
+        "nodes": 832,
+        "edges": 18855
+      }
     }
   }
 }

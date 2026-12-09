@@ -13,6 +13,7 @@ which is the whole reason it became a script. These lock what it must do:
     output, because the cleanup globbed `*_template_*` after the rename
   * a failed scaffold leaves nothing behind
 """
+import json
 import pathlib
 import re
 
@@ -107,6 +108,8 @@ def test_case_named_template_does_not_delete_itself(fake_repo):
     assert cfg.is_file(), "the scaffold deleted its own output"
     assert (dest / "config/calibration_rounds.yaml").is_file()
     assert not (dest / "config/fates_template_config.sh").exists()
+    # `<Prefix>_template/` is a template folder, not a case: it gets no board, because it ships
+    assert not (dest / "CASE_STATE.json").exists() and not (dest / "TODO.md").exists()
 
 
 def test_content_is_this_models_template(fake_repo):
@@ -230,6 +233,44 @@ def test_a_case_seed_does_not_carry_its_history_or_state(fake_repo):
     assert not (dest / "memory/logs/r1.md").exists()
     assert not (dest / "reports/r1").exists()
     assert not (dest / "research_plan.md").exists()
+
+
+# --- the case board ---------------------------------------------------------------
+
+def test_a_new_case_gets_its_own_board(fake_repo):
+    """Every new case starts with its board and view, written by tools/case_state.py init: the
+    setup stage, the setup tasks and both gates. A model's first case is copied from the shared
+    TEMPLATE, which carries no board, so the board cannot come from a template file."""
+    from tools import case_state
+    dest = create("ecosim", "Toolik", root=fake_repo)
+    d = json.loads((dest / "CASE_STATE.json").read_text())
+    assert (d["case"], d["model"], d["stage"]) == ("EcoSIM_Toolik", "ecosim", "setup")
+    assert [g["id"] for g in d["gates"]] == ["G1", "G2"] and len(d["tasks"]) == 8
+    assert (dest / "TODO.md").read_text() == case_state.render(d, dest, fake_repo)
+    assert case_state.check(d, dest, fake_repo) == []
+
+
+def test_a_seed_cases_board_is_not_copied(fake_repo):
+    """A seed's board lists ANOTHER case's open items; the new case gets a fresh one."""
+    from tools import case_state
+    src = create("fates", "Kougarok", root=fake_repo)
+    case_state.main(["add", "--case", src.name, "--subject", "the seed case's own item"], repo=fake_repo)
+    dest = create("fates", "Toolik", seed=src.name, root=fake_repo)
+    d = json.loads((dest / "CASE_STATE.json").read_text())
+    assert d["case"] == dest.name
+    assert "the seed case's own item" not in json.dumps(d)
+    assert "the seed case's own item" not in (dest / "TODO.md").read_text()
+
+
+def test_a_board_that_cannot_be_written_leaves_no_case(fake_repo, monkeypatch):
+    from tools import case_state
+
+    def refuse(argv, repo):
+        raise SystemExit("REFUSED: simulated")
+    monkeypatch.setattr(case_state, "main", refuse)
+    with pytest.raises(SystemExit, match="case board was not written"):
+        create("ecosim", "Toolik", root=fake_repo)
+    assert not (fake_repo / "use_cases/EcoSIM_Toolik").exists()
 
 
 def test_failed_scaffold_leaves_nothing_behind(fake_repo):
@@ -368,6 +409,8 @@ def test_authored_template_dirs_actually_scaffold(tmp_path):
         assert cfg.is_file(), f"{model}: scaffold produced no {cfg.name}"
         leftover = sorted(p.name for p in (dest / "config").glob("*_template_config.sh"))
         assert not leftover, f"{model}: template config left behind: {leftover}"
+        assert (dest / "CASE_STATE.json").is_file() and (dest / "TODO.md").is_file(), (
+            f"{model}: a case made from its authored template got no board")
         checked += 1
     assert checked, "no authored *_template dir found -- did they get deleted?"
 

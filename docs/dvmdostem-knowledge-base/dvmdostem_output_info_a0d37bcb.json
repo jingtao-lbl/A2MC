@@ -1,0 +1,3706 @@
+{
+ "registry_schema_version": 1,
+ "model": "dvmdostem",
+ "model_commit": "a0d37bcb002c0ab74eecf46f1124a26d446bea27",
+ "generated": "2026-11-18",
+ "source_file": "config/output_spec.csv",
+ "scope_note": "MODEL-scoped: the model's own table of what it can write, at this commit. What a case writes is its own copy of the table with variables switched on.",
+ "format_note": "A run writes one NetCDF file per variable, <Name>_<yearly|monthly|daily>_<stage>.nc, stage one of pr, eq, sp, tr, sc. A column state is invalid, available, on or forced.",
+ "n_variables": 131,
+ "variables": [
+  {
+   "name": "ALD",
+   "description": "Soil active layer depth",
+   "units": "m",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "invalid",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "thermal",
+   "long_name": "Soil active layer depth [m]; written yearly"
+  },
+  {
+   "name": "AVLN",
+   "description": "Soil available nitrogen",
+   "units": "g/m2",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "available"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "Layers"
+   ],
+   "dimensions": [
+    "time",
+    "layer",
+    "y",
+    "x"
+   ],
+   "dimension_level": "layer",
+   "category": "nitrogen",
+   "long_name": "Soil available nitrogen [g/m2]; written yearly, monthly by layers"
+  },
+  {
+   "name": "BURNAIR2SOILN",
+   "description": "Nitrogen deposit from fire emission",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "fire",
+   "long_name": "Nitrogen deposit from fire emission [g/m2/time]; written yearly, monthly"
+  },
+  {
+   "name": "BURNSOIL2AIRC",
+   "description": "Burned soil carbon emissions",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "fire",
+   "long_name": "Burned soil carbon emissions [g/m2/time]; written yearly, monthly"
+  },
+  {
+   "name": "BURNSOIL2AIRN",
+   "description": "Burned soil nitrogen emissions",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "fire",
+   "long_name": "Burned soil nitrogen emissions [g/m2/time]; written yearly, monthly"
+  },
+  {
+   "name": "BURNTHICK",
+   "description": "Soil depth of burn",
+   "units": "m",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "fire",
+   "long_name": "Soil depth of burn [m]; written yearly, monthly"
+  },
+  {
+   "name": "BURNVEG2AIRC",
+   "description": "Burned vegetation carbon emissions",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "fire",
+   "long_name": "Burned vegetation carbon emissions [g/m2/time]; written yearly, monthly"
+  },
+  {
+   "name": "BURNVEG2AIRN",
+   "description": "Burned vegetation nitrogen emissions",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "fire",
+   "long_name": "Burned vegetation nitrogen emissions [g/m2/time]; written yearly, monthly"
+  },
+  {
+   "name": "BURNVEG2DEADC",
+   "description": "Burned vegetation carbon to standing dead",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "fire",
+   "long_name": "Burned vegetation carbon to standing dead [g/m2/time]; written yearly, monthly"
+  },
+  {
+   "name": "BURNVEG2DEADN",
+   "description": "Burned vegetation nitrogen to standing dead",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "fire",
+   "long_name": "Burned vegetation nitrogen to standing dead [g/m2/time]; written yearly, monthly"
+  },
+  {
+   "name": "BURNVEG2SOILABVC",
+   "description": "Burned aboveground vegetation carbon flux into the soil surface",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "fire",
+   "long_name": "Burned aboveground vegetation carbon flux into the soil surface [g/m2/time]; written yearly, monthly"
+  },
+  {
+   "name": "BURNVEG2SOILABVN",
+   "description": "Burned aboveground vegetation nitrogen flux into the soil surface",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "fire",
+   "long_name": "Burned aboveground vegetation nitrogen flux into the soil surface [g/m2/time]; written yearly, monthly"
+  },
+  {
+   "name": "BURNVEG2SOILBLWC",
+   "description": "Burned below-ground (root) vegetation carbon flux into the soil column",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "fire",
+   "long_name": "Burned below-ground (root) vegetation carbon flux into the soil column [g/m2/time]; written yearly, monthly"
+  },
+  {
+   "name": "BURNVEG2SOILBLWN",
+   "description": "Burned below-ground (root) vegetation nitrogen flux into the soil column",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "fire",
+   "long_name": "Burned below-ground (root) vegetation nitrogen flux into the soil column [g/m2/time]; written yearly, monthly"
+  },
+  {
+   "name": "CMTNUM",
+   "description": "Community Type Number",
+   "units": "m",
+   "data_type": "int",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "invalid",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "structure",
+   "long_name": "Community Type Number [m]; written yearly"
+  },
+  {
+   "name": "DEADC",
+   "description": "Standing dead carbon",
+   "units": "g/m2",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "fire",
+   "long_name": "Standing dead carbon [g/m2]; written yearly, monthly"
+  },
+  {
+   "name": "DEADN",
+   "description": "Standing dead nitrogen",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "fire",
+   "long_name": "Standing dead nitrogen [g/m2/time]; written yearly, monthly"
+  },
+  {
+   "name": "DEEPC",
+   "description": "Amorphous (humic) horizon carbon",
+   "units": "g/m2",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "carbon_pool",
+   "long_name": "Amorphous (humic) horizon carbon [g/m2]; written yearly, monthly"
+  },
+  {
+   "name": "DEEPDZ",
+   "description": "Amorphous (humic) horizon thickness",
+   "units": "m",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "invalid",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "structure",
+   "long_name": "Amorphous (humic) horizon thickness [m]; written yearly"
+  },
+  {
+   "name": "DRIVINGNIRR",
+   "description": "[FOR DEBUGGING]Near-infrared radiation driving input",
+   "units": "W/m2",
+   "data_type": "float",
+   "states": {
+    "Yearly": "invalid",
+    "Monthly": "invalid",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "daily"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "forcing",
+   "long_name": "[FOR DEBUGGING]Near-infrared radiation driving input [W/m2]; written daily"
+  },
+  {
+   "name": "DRIVINGRAINFALL",
+   "description": "[FOR DEBUGGING]Rain driving input after precipitation partitioning",
+   "units": "mm",
+   "data_type": "float",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly",
+    "daily"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "forcing",
+   "long_name": "[FOR DEBUGGING]Rain driving input after precipitation partitioning [mm]; written yearly, monthly, daily"
+  },
+  {
+   "name": "DRIVINGSNOWFALL",
+   "description": "[FOR DEBUGGING]Snow driving input after precipitation partitioning",
+   "units": "mm",
+   "data_type": "float",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly",
+    "daily"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "forcing",
+   "long_name": "[FOR DEBUGGING]Snow driving input after precipitation partitioning [mm]; written yearly, monthly, daily"
+  },
+  {
+   "name": "DRIVINGTAIR",
+   "description": "[FOR DEBUGGING]Air temperature driving input",
+   "units": "degree_C",
+   "data_type": "float",
+   "states": {
+    "Yearly": "invalid",
+    "Monthly": "invalid",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "daily"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "forcing",
+   "long_name": "[FOR DEBUGGING]Air temperature driving input [degree_C]; written daily"
+  },
+  {
+   "name": "DRIVINGVAPO",
+   "description": "[FOR DEBUGGING]Vapor pressure driving input",
+   "units": "hPa",
+   "data_type": "float",
+   "states": {
+    "Yearly": "invalid",
+    "Monthly": "invalid",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "daily"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "forcing",
+   "long_name": "[FOR DEBUGGING]Vapor pressure driving input [hPa]; written daily"
+  },
+  {
+   "name": "DWDC",
+   "description": "Dead woody debris carbon",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "fire",
+   "long_name": "Dead woody debris carbon [g/m2/time]; written yearly, monthly"
+  },
+  {
+   "name": "DWDN",
+   "description": "Dead woody debris nitrogen",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "fire",
+   "long_name": "Dead woody debris nitrogen [g/m2/time]; written yearly, monthly"
+  },
+  {
+   "name": "EET",
+   "description": "Estimated evapotranspiration",
+   "units": "mm/m2/time",
+   "data_type": "",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly",
+    "daily"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "water",
+   "long_name": "Estimated evapotranspiration [mm/m2/time]; written yearly, monthly, daily"
+  },
+  {
+   "name": "FRONTSDEPTH",
+   "description": "Freezing and thawing front depths",
+   "units": "mm",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "available"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly",
+    "daily"
+   ],
+   "axes": [
+    "Layers"
+   ],
+   "dimensions": [
+    "time",
+    "layer",
+    "y",
+    "x"
+   ],
+   "dimension_level": "layer",
+   "category": "thermal",
+   "long_name": "Freezing and thawing front depths [mm]; written yearly, monthly, daily by layers"
+  },
+  {
+   "name": "FRONTSTYPE",
+   "description": "1:freezing -1:thawing",
+   "units": "",
+   "data_type": "int",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "available"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly",
+    "daily"
+   ],
+   "axes": [
+    "Layers"
+   ],
+   "dimensions": [
+    "time",
+    "layer",
+    "y",
+    "x"
+   ],
+   "dimension_level": "layer",
+   "category": "thermal",
+   "long_name": "1:freezing -1:thawing [no units stated]; written yearly, monthly, daily by layers"
+  },
+  {
+   "name": "GPP",
+   "description": "Gross primary productivity (positive value)",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "on",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "available",
+    "Compartments": "available",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "PFT",
+    "Compartments"
+   ],
+   "dimensions": [
+    "time",
+    "pftpart",
+    "pft",
+    "y",
+    "x"
+   ],
+   "dimension_level": "pft_compartment",
+   "category": "carbon_flux",
+   "long_name": "Gross primary productivity (positive value) [g/m2/time]; written yearly, monthly by pft, compartments"
+  },
+  {
+   "name": "GROWEND",
+   "description": "Growing season end day",
+   "units": "DOY",
+   "data_type": "int",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "invalid",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "structure",
+   "long_name": "Growing season end day [DOY]; written yearly"
+  },
+  {
+   "name": "GROWSTART",
+   "description": "Growing season start day",
+   "units": "DOY",
+   "data_type": "int",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "invalid",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "structure",
+   "long_name": "Growing season start day [DOY]; written yearly"
+  },
+  {
+   "name": "HKDEEP",
+   "description": "Hydraulic conductivity in amorphous (humic) horizon",
+   "units": "mm/day",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly",
+    "daily"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "thermal",
+   "long_name": "Hydraulic conductivity in amorphous (humic) horizon [mm/day]; written yearly, monthly, daily"
+  },
+  {
+   "name": "HKLAYER",
+   "description": "Hydraulic conductivity by layer",
+   "units": "mm/day",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "forced"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "Layers"
+   ],
+   "dimensions": [
+    "time",
+    "layer",
+    "y",
+    "x"
+   ],
+   "dimension_level": "layer",
+   "category": "thermal",
+   "long_name": "Hydraulic conductivity by layer [mm/day]; written yearly, monthly by layers"
+  },
+  {
+   "name": "HKMINEA",
+   "description": "Hydraulic conductivity for mineral zone A",
+   "units": "mm/day",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly",
+    "daily"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "thermal",
+   "long_name": "Hydraulic conductivity for mineral zone A [mm/day]; written yearly, monthly, daily"
+  },
+  {
+   "name": "HKMINEB",
+   "description": "Hydraulic conductivity for mineral zone B",
+   "units": "mm/day",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly",
+    "daily"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "thermal",
+   "long_name": "Hydraulic conductivity for mineral zone B [mm/day]; written yearly, monthly, daily"
+  },
+  {
+   "name": "HKMINEC",
+   "description": "Hydraulic conductivity for mineral zone C",
+   "units": "mm/day",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly",
+    "daily"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "thermal",
+   "long_name": "Hydraulic conductivity for mineral zone C [mm/day]; written yearly, monthly, daily"
+  },
+  {
+   "name": "HKSHLW",
+   "description": "Hydraulic conductivity in fibric horizon",
+   "units": "mm/day",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly",
+    "daily"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "thermal",
+   "long_name": "Hydraulic conductivity in fibric horizon [mm/day]; written yearly, monthly, daily"
+  },
+  {
+   "name": "INGPP",
+   "description": "Gross primary productivity without nitrogen limitation",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "available",
+    "Compartments": "available",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "PFT",
+    "Compartments"
+   ],
+   "dimensions": [
+    "time",
+    "pftpart",
+    "pft",
+    "y",
+    "x"
+   ],
+   "dimension_level": "pft_compartment",
+   "category": "carbon_flux",
+   "long_name": "Gross primary productivity without nitrogen limitation [g/m2/time]; written yearly, monthly by pft, compartments"
+  },
+  {
+   "name": "INNPP",
+   "description": "Net primary productivity without nitrogen limitation",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "available",
+    "Compartments": "available",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "PFT",
+    "Compartments"
+   ],
+   "dimensions": [
+    "time",
+    "pftpart",
+    "pft",
+    "y",
+    "x"
+   ],
+   "dimension_level": "pft_compartment",
+   "category": "carbon_flux",
+   "long_name": "Net primary productivity without nitrogen limitation [g/m2/time]; written yearly, monthly by pft, compartments"
+  },
+  {
+   "name": "INNUPTAKE",
+   "description": "Nitrogen uptake without limitation",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "available",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "PFT"
+   ],
+   "dimensions": [
+    "time",
+    "pft",
+    "y",
+    "x"
+   ],
+   "dimension_level": "pft",
+   "category": "nitrogen",
+   "long_name": "Nitrogen uptake without limitation [g/m2/time]; written yearly, monthly by pft"
+  },
+  {
+   "name": "IWCLAYER",
+   "description": "Ice water content by layer",
+   "units": "m3/m3",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "forced"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "Layers"
+   ],
+   "dimensions": [
+    "time",
+    "layer",
+    "y",
+    "x"
+   ],
+   "dimension_level": "layer",
+   "category": "water",
+   "long_name": "Ice water content by layer [m3/m3]; written yearly, monthly by layers"
+  },
+  {
+   "name": "LAI",
+   "description": "Leaf area index",
+   "units": "m2/m2",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "available",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "PFT"
+   ],
+   "dimensions": [
+    "time",
+    "pft",
+    "y",
+    "x"
+   ],
+   "dimension_level": "pft",
+   "category": "structure",
+   "long_name": "Leaf area index [m2/m2]; written yearly, monthly by pft"
+  },
+  {
+   "name": "LAYERDEPTH",
+   "description": "Depth from soil surface to top of layer",
+   "units": "m",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "forced"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "Layers"
+   ],
+   "dimensions": [
+    "time",
+    "layer",
+    "y",
+    "x"
+   ],
+   "dimension_level": "layer",
+   "category": "structure",
+   "long_name": "Depth from soil surface to top of layer [m]; written yearly, monthly by layers"
+  },
+  {
+   "name": "LAYERDZ",
+   "description": "Soil layer thickness",
+   "units": "m",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "forced"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "Layers"
+   ],
+   "dimensions": [
+    "time",
+    "layer",
+    "y",
+    "x"
+   ],
+   "dimension_level": "layer",
+   "category": "structure",
+   "long_name": "Soil layer thickness [m]; written yearly, monthly by layers"
+  },
+  {
+   "name": "LAYERTYPE",
+   "description": "0:moss 1:shlw 2:deep 3:mineral",
+   "units": "",
+   "data_type": "int",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "forced"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "Layers"
+   ],
+   "dimensions": [
+    "time",
+    "layer",
+    "y",
+    "x"
+   ],
+   "dimension_level": "layer",
+   "category": "structure",
+   "long_name": "0:moss 1:shlw 2:deep 3:mineral [no units stated]; written yearly, monthly by layers"
+  },
+  {
+   "name": "LFNVC",
+   "description": "Carbon litterfall from non-vascular plant functional types",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "carbon_pool",
+   "long_name": "Carbon litterfall from non-vascular plant functional types [g/m2/time]; written yearly, monthly"
+  },
+  {
+   "name": "LFNVN",
+   "description": "Nitrogen litterfall from non-vascular plant functional types",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "nitrogen",
+   "long_name": "Nitrogen litterfall from non-vascular plant functional types [g/m2/time]; written yearly, monthly"
+  },
+  {
+   "name": "LFVC",
+   "description": "Carbon litterfall from vascular plant functional types",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "available",
+    "Compartments": "available",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "PFT",
+    "Compartments"
+   ],
+   "dimensions": [
+    "time",
+    "pftpart",
+    "pft",
+    "y",
+    "x"
+   ],
+   "dimension_level": "pft_compartment",
+   "category": "carbon_pool",
+   "long_name": "Carbon litterfall from vascular plant functional types [g/m2/time]; written yearly, monthly by pft, compartments"
+  },
+  {
+   "name": "LFVN",
+   "description": "Nitrogen litterfall from vascular plant functional types",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "available",
+    "Compartments": "available",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "PFT",
+    "Compartments"
+   ],
+   "dimensions": [
+    "time",
+    "pftpart",
+    "pft",
+    "y",
+    "x"
+   ],
+   "dimension_level": "pft_compartment",
+   "category": "nitrogen",
+   "long_name": "Nitrogen litterfall from vascular plant functional types [g/m2/time]; written yearly, monthly by pft, compartments"
+  },
+  {
+   "name": "LWCLAYER",
+   "description": "Liquid water content by layer",
+   "units": "m3/m3",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "forced"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "Layers"
+   ],
+   "dimensions": [
+    "time",
+    "layer",
+    "y",
+    "x"
+   ],
+   "dimension_level": "layer",
+   "category": "water",
+   "long_name": "Liquid water content by layer [m3/m3]; written yearly, monthly by layers"
+  },
+  {
+   "name": "MINEC",
+   "description": "Mineral horizon carbon",
+   "units": "g/m2",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "carbon_pool",
+   "long_name": "Mineral horizon carbon [g/m2]; written yearly, monthly"
+  },
+  {
+   "name": "MOSSDZ",
+   "description": "Moss thickness",
+   "units": "m",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "invalid",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "structure",
+   "long_name": "Moss thickness [m]; written yearly"
+  },
+  {
+   "name": "NDRAIN",
+   "description": "[UNIMPLEMENTED]Available nitrogen loss from drainage",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "invalid",
+    "Monthly": "invalid",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "nitrogen",
+   "long_name": "[UNIMPLEMENTED]Available nitrogen loss from drainage [g/m2/time]; written no time step"
+  },
+  {
+   "name": "NETNMIN",
+   "description": "Net soil nitrogen mineralization",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "available"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "Layers"
+   ],
+   "dimensions": [
+    "time",
+    "layer",
+    "y",
+    "x"
+   ],
+   "dimension_level": "layer",
+   "category": "nitrogen",
+   "long_name": "Net soil nitrogen mineralization [g/m2/time]; written yearly, monthly by layers"
+  },
+  {
+   "name": "NIMMOB",
+   "description": "Soil nitrogen immobilization",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "available"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "Layers"
+   ],
+   "dimensions": [
+    "time",
+    "layer",
+    "y",
+    "x"
+   ],
+   "dimension_level": "layer",
+   "category": "nitrogen",
+   "long_name": "Soil nitrogen immobilization [g/m2/time]; written yearly, monthly by layers"
+  },
+  {
+   "name": "NINPUT",
+   "description": "Soil nitrogen inputs",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "nitrogen",
+   "long_name": "Soil nitrogen inputs [g/m2/time]; written yearly, monthly"
+  },
+  {
+   "name": "NLOST",
+   "description": "Soil nitrogen losses",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "nitrogen",
+   "long_name": "Soil nitrogen losses [g/m2/time]; written yearly, monthly"
+  },
+  {
+   "name": "NPP",
+   "description": "Net primary productivity",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "available",
+    "Compartments": "available",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "PFT",
+    "Compartments"
+   ],
+   "dimensions": [
+    "time",
+    "pftpart",
+    "pft",
+    "y",
+    "x"
+   ],
+   "dimension_level": "pft_compartment",
+   "category": "carbon_flux",
+   "long_name": "Net primary productivity [g/m2/time]; written yearly, monthly by pft, compartments"
+  },
+  {
+   "name": "NRESORPTION",
+   "description": "Nitrogen resorption",
+   "units": "??",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "available",
+    "Compartments": "available",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "PFT",
+    "Compartments"
+   ],
+   "dimensions": [
+    "time",
+    "pftpart",
+    "pft",
+    "y",
+    "x"
+   ],
+   "dimension_level": "pft_compartment",
+   "category": "nitrogen",
+   "long_name": "Nitrogen resorption [??]; written yearly, monthly by pft, compartments"
+  },
+  {
+   "name": "NUPTAKELAB",
+   "description": "Labile nitrogen uptake by vegetation",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "available",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "PFT"
+   ],
+   "dimensions": [
+    "time",
+    "pft",
+    "y",
+    "x"
+   ],
+   "dimension_level": "pft",
+   "category": "nitrogen",
+   "long_name": "Labile nitrogen uptake by vegetation [g/m2/time]; written yearly, monthly by pft"
+  },
+  {
+   "name": "NUPTAKEST",
+   "description": "Structural nitrogen uptake by vegetation",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "available",
+    "Compartments": "available",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "PFT",
+    "Compartments"
+   ],
+   "dimensions": [
+    "time",
+    "pftpart",
+    "pft",
+    "y",
+    "x"
+   ],
+   "dimension_level": "pft_compartment",
+   "category": "nitrogen",
+   "long_name": "Structural nitrogen uptake by vegetation [g/m2/time]; written yearly, monthly by pft, compartments"
+  },
+  {
+   "name": "ORGN",
+   "description": "Soil organic nitrogen",
+   "units": "g/m2",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "available"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "Layers"
+   ],
+   "dimensions": [
+    "time",
+    "layer",
+    "y",
+    "x"
+   ],
+   "dimension_level": "layer",
+   "category": "nitrogen",
+   "long_name": "Soil organic nitrogen [g/m2]; written yearly, monthly by layers"
+  },
+  {
+   "name": "PERCOLATION",
+   "description": "Water percolation by layer",
+   "units": "",
+   "data_type": "double",
+   "states": {
+    "Yearly": "invalid",
+    "Monthly": "invalid",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "forced"
+   },
+   "time_steps": [
+    "daily"
+   ],
+   "axes": [
+    "Layers"
+   ],
+   "dimensions": [
+    "time",
+    "layer",
+    "y",
+    "x"
+   ],
+   "dimension_level": "layer",
+   "category": "water",
+   "long_name": "Water percolation by layer [no units stated]; written daily by layers"
+  },
+  {
+   "name": "PERMAFROST",
+   "description": "Soil continuously frozen for two or more years 1:true 0:false",
+   "units": "",
+   "data_type": "int",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "invalid",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "thermal",
+   "long_name": "Soil continuously frozen for two or more years 1:true 0:false [no units stated]; written yearly"
+  },
+  {
+   "name": "PET",
+   "description": "Potential evapotranspiration",
+   "units": "mm/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly",
+    "daily"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "water",
+   "long_name": "Potential evapotranspiration [mm/m2/time]; written yearly, monthly, daily"
+  },
+  {
+   "name": "QDRAINAGE",
+   "description": "Total drainage",
+   "units": "mm/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "water",
+   "long_name": "Total drainage [mm/time]; written yearly, monthly"
+  },
+  {
+   "name": "QDRAINLAYER",
+   "description": "Drainage per soil layer",
+   "units": "mm/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "invalid",
+    "Monthly": "invalid",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "forced"
+   },
+   "time_steps": [
+    "daily"
+   ],
+   "axes": [
+    "Layers"
+   ],
+   "dimensions": [
+    "time",
+    "layer",
+    "y",
+    "x"
+   ],
+   "dimension_level": "layer",
+   "category": "water",
+   "long_name": "Drainage per soil layer [mm/time]; written daily by layers"
+  },
+  {
+   "name": "QINFILTRATION",
+   "description": "Infiltration into the soil column",
+   "units": "mm/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "water",
+   "long_name": "Infiltration into the soil column [mm/time]; written yearly, monthly"
+  },
+  {
+   "name": "QRUNOFF",
+   "description": "Runoff loss from overland flow",
+   "units": "mm/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "water",
+   "long_name": "Runoff loss from overland flow [mm/time]; written yearly, monthly"
+  },
+  {
+   "name": "RAINFALL",
+   "description": "Total rainfall",
+   "units": "mm",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "water",
+   "long_name": "Total rainfall [mm]; written yearly, monthly"
+  },
+  {
+   "name": "RECO",
+   "description": "Summed ecosystem respiration",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "carbon_flux",
+   "long_name": "Summed ecosystem respiration [g/m2/time]; written yearly, monthly"
+  },
+  {
+   "name": "RG",
+   "description": "Growth respiration",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "available",
+    "Compartments": "available",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "PFT",
+    "Compartments"
+   ],
+   "dimensions": [
+    "time",
+    "pftpart",
+    "pft",
+    "y",
+    "x"
+   ],
+   "dimension_level": "pft_compartment",
+   "category": "carbon_flux",
+   "long_name": "Growth respiration [g/m2/time]; written yearly, monthly by pft, compartments"
+  },
+  {
+   "name": "RHDWD",
+   "description": "Dead woody debris heterotrophic respiration",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "carbon_flux",
+   "long_name": "Dead woody debris heterotrophic respiration [g/m2/time]; written yearly, monthly"
+  },
+  {
+   "name": "RHSOM",
+   "description": "Heterotrophic respiration",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "available"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "Layers"
+   ],
+   "dimensions": [
+    "time",
+    "layer",
+    "y",
+    "x"
+   ],
+   "dimension_level": "layer",
+   "category": "carbon_flux",
+   "long_name": "Heterotrophic respiration [g/m2/time]; written yearly, monthly by layers"
+  },
+  {
+   "name": "RM",
+   "description": "Maintenance respiration",
+   "units": "g/m2/time",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "available",
+    "Compartments": "available",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "PFT",
+    "Compartments"
+   ],
+   "dimensions": [
+    "time",
+    "pftpart",
+    "pft",
+    "y",
+    "x"
+   ],
+   "dimension_level": "pft_compartment",
+   "category": "carbon_flux",
+   "long_name": "Maintenance respiration [g/m2/time]; written yearly, monthly by pft, compartments"
+  },
+  {
+   "name": "ROLB",
+   "description": "[CAUTION]Relative organic horizon burned ratio C",
+   "units": "g/g",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "fire",
+   "long_name": "[CAUTION]Relative organic horizon burned ratio C [g/g]; written yearly, monthly"
+  },
+  {
+   "name": "ROOTWATERUPTAKE",
+   "description": "Water uptake by roots per layer",
+   "units": "",
+   "data_type": "double",
+   "states": {
+    "Yearly": "invalid",
+    "Monthly": "invalid",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "forced"
+   },
+   "time_steps": [
+    "daily"
+   ],
+   "axes": [
+    "Layers"
+   ],
+   "dimensions": [
+    "time",
+    "layer",
+    "y",
+    "x"
+   ],
+   "dimension_level": "layer",
+   "category": "structure",
+   "long_name": "Water uptake by roots per layer [no units stated]; written daily by layers"
+  },
+  {
+   "name": "SHLWC",
+   "description": "Fibric horizon carbon",
+   "units": "g/m2",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "carbon_pool",
+   "long_name": "Fibric horizon carbon [g/m2]; written yearly, monthly"
+  },
+  {
+   "name": "SHLWDZ",
+   "description": "Fibric horizon thickness",
+   "units": "m",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "invalid",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "structure",
+   "long_name": "Fibric horizon thickness [m]; written yearly"
+  },
+  {
+   "name": "SNOWEND",
+   "description": "Day of year of last snow fall",
+   "units": "DOY",
+   "data_type": "int",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "invalid",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "water",
+   "long_name": "Day of year of last snow fall [DOY]; written yearly"
+  },
+  {
+   "name": "SNOWFALL",
+   "description": "Total snowfall",
+   "units": "mm",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "water",
+   "long_name": "Total snowfall [mm]; written yearly, monthly"
+  },
+  {
+   "name": "SNOWLAYERDZ",
+   "description": "Snow pack thickness by layer",
+   "units": "m",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "forced"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "Layers"
+   ],
+   "dimensions": [
+    "time",
+    "layer",
+    "y",
+    "x"
+   ],
+   "dimension_level": "layer",
+   "category": "water",
+   "long_name": "Snow pack thickness by layer [m]; written yearly, monthly by layers"
+  },
+  {
+   "name": "SNOWLAYERTEMP",
+   "description": "Snow temperature by layer",
+   "units": "degree_C",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "forced"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "Layers"
+   ],
+   "dimensions": [
+    "time",
+    "layer",
+    "y",
+    "x"
+   ],
+   "dimension_level": "layer",
+   "category": "water",
+   "long_name": "Snow temperature by layer [degree_C]; written yearly, monthly by layers"
+  },
+  {
+   "name": "SNOWSTART",
+   "description": "Day of year of first snow fall",
+   "units": "DOY",
+   "data_type": "int",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "invalid",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "water",
+   "long_name": "Day of year of first snow fall [DOY]; written yearly"
+  },
+  {
+   "name": "SNOWTHICK",
+   "description": "Snow pack thickness",
+   "units": "m",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly",
+    "daily"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "water",
+   "long_name": "Snow pack thickness [m]; written yearly, monthly, daily"
+  },
+  {
+   "name": "SOC",
+   "description": "Total soil organic carbon",
+   "units": "g/m2",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "available"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "Layers"
+   ],
+   "dimensions": [
+    "time",
+    "layer",
+    "y",
+    "x"
+   ],
+   "dimension_level": "layer",
+   "category": "carbon_pool",
+   "long_name": "Total soil organic carbon [g/m2]; written yearly, monthly by layers"
+  },
+  {
+   "name": "SOC0TO30CM",
+   "description": "Soil organic carbon between 0cm and 30cm",
+   "units": "g/m2",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "carbon_pool",
+   "long_name": "Soil organic carbon between 0cm and 30cm [g/m2]; written yearly, monthly"
+  },
+  {
+   "name": "SOC0TO100CM",
+   "description": "Soil organic carbon between 0cm and 100cm",
+   "units": "g/m2",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "carbon_pool",
+   "long_name": "Soil organic carbon between 0cm and 100cm [g/m2]; written yearly, monthly"
+  },
+  {
+   "name": "SOC0TO200CM",
+   "description": "Soil organic carbon between 0cm and 200cm",
+   "units": "g/m2",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "carbon_pool",
+   "long_name": "Soil organic carbon between 0cm and 200cm [g/m2]; written yearly, monthly"
+  },
+  {
+   "name": "SOC0TO300CM",
+   "description": "Soil organic carbon between 0cm and 300cm",
+   "units": "g/m2",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "carbon_pool",
+   "long_name": "Soil organic carbon between 0cm and 300cm [g/m2]; written yearly, monthly"
+  },
+  {
+   "name": "SOCFROZEN",
+   "description": "Frozen soil organic carbon (if yearly Dec. only)",
+   "units": "g/m2",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "carbon_pool",
+   "long_name": "Frozen soil organic carbon (if yearly Dec. only) [g/m2]; written yearly, monthly"
+  },
+  {
+   "name": "SOCUNFROZEN",
+   "description": "Unfrozen soil organic carbon (if yearly Dec. only)",
+   "units": "g/m2",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "carbon_pool",
+   "long_name": "Unfrozen soil organic carbon (if yearly Dec. only) [g/m2]; written yearly, monthly"
+  },
+  {
+   "name": "SOMA",
+   "description": "Active soil organic carbon",
+   "units": "g/m2",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "available"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "Layers"
+   ],
+   "dimensions": [
+    "time",
+    "layer",
+    "y",
+    "x"
+   ],
+   "dimension_level": "layer",
+   "category": "carbon_pool",
+   "long_name": "Active soil organic carbon [g/m2]; written yearly, monthly by layers"
+  },
+  {
+   "name": "SOMCR",
+   "description": "Chemically resistant soil organic carbon",
+   "units": "g/m2",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "available"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "Layers"
+   ],
+   "dimensions": [
+    "time",
+    "layer",
+    "y",
+    "x"
+   ],
+   "dimension_level": "layer",
+   "category": "carbon_pool",
+   "long_name": "Chemically resistant soil organic carbon [g/m2]; written yearly, monthly by layers"
+  },
+  {
+   "name": "SOMPR",
+   "description": "Physically resistant soil organic carbon",
+   "units": "g/m2",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "available"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "Layers"
+   ],
+   "dimensions": [
+    "time",
+    "layer",
+    "y",
+    "x"
+   ],
+   "dimension_level": "layer",
+   "category": "carbon_pool",
+   "long_name": "Physically resistant soil organic carbon [g/m2]; written yearly, monthly by layers"
+  },
+  {
+   "name": "SOMRAWC",
+   "description": "Raw soil organic carbon",
+   "units": "g/m2",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "available"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "Layers"
+   ],
+   "dimensions": [
+    "time",
+    "layer",
+    "y",
+    "x"
+   ],
+   "dimension_level": "layer",
+   "category": "carbon_pool",
+   "long_name": "Raw soil organic carbon [g/m2]; written yearly, monthly by layers"
+  },
+  {
+   "name": "SWE",
+   "description": "Snow water equivalent",
+   "units": "kg/m2",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly",
+    "daily"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "water",
+   "long_name": "Snow water equivalent [kg/m2]; written yearly, monthly, daily"
+  },
+  {
+   "name": "TCDEEP",
+   "description": "Thermal conductivity of amorphous (humic) horizon",
+   "units": "W/m/K",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly",
+    "daily"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "thermal",
+   "long_name": "Thermal conductivity of amorphous (humic) horizon [W/m/K]; written yearly, monthly, daily"
+  },
+  {
+   "name": "TCLAYER",
+   "description": "Thermal conductivity by layer",
+   "units": "W/m/K",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "forced"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "Layers"
+   ],
+   "dimensions": [
+    "time",
+    "layer",
+    "y",
+    "x"
+   ],
+   "dimension_level": "layer",
+   "category": "thermal",
+   "long_name": "Thermal conductivity by layer [W/m/K]; written yearly, monthly by layers"
+  },
+  {
+   "name": "TCMINEA",
+   "description": "Thermal conductivity of mineral zone A",
+   "units": "W/m/K",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly",
+    "daily"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "thermal",
+   "long_name": "Thermal conductivity of mineral zone A [W/m/K]; written yearly, monthly, daily"
+  },
+  {
+   "name": "TCMINEB",
+   "description": "Thermal conductivity of mineral zone B",
+   "units": "W/m/K",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly",
+    "daily"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "thermal",
+   "long_name": "Thermal conductivity of mineral zone B [W/m/K]; written yearly, monthly, daily"
+  },
+  {
+   "name": "TCMINEC",
+   "description": "Thermal conductivity of mineral zone C",
+   "units": "W/m/K",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly",
+    "daily"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "thermal",
+   "long_name": "Thermal conductivity of mineral zone C [W/m/K]; written yearly, monthly, daily"
+  },
+  {
+   "name": "TCSHLW",
+   "description": "Thermal conductivity of the fibric horizon",
+   "units": "W/m/K",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly",
+    "daily"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "thermal",
+   "long_name": "Thermal conductivity of the fibric horizon [W/m/K]; written yearly, monthly, daily"
+  },
+  {
+   "name": "TDEEP",
+   "description": "Temperature in amorphous (humic) horizon",
+   "units": "degree_C",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly",
+    "daily"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "thermal",
+   "long_name": "Temperature in amorphous (humic) horizon [degree_C]; written yearly, monthly, daily"
+  },
+  {
+   "name": "TLAYER",
+   "description": "Temperature by layer",
+   "units": "degree_C",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "forced"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "Layers"
+   ],
+   "dimensions": [
+    "time",
+    "layer",
+    "y",
+    "x"
+   ],
+   "dimension_level": "layer",
+   "category": "thermal",
+   "long_name": "Temperature by layer [degree_C]; written yearly, monthly by layers"
+  },
+  {
+   "name": "TMINEA",
+   "description": "Temperature of mineral zone A",
+   "units": "degree_C",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly",
+    "daily"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "thermal",
+   "long_name": "Temperature of mineral zone A [degree_C]; written yearly, monthly, daily"
+  },
+  {
+   "name": "TMINEB",
+   "description": "Temperature of mineral zone B",
+   "units": "degree_C",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly",
+    "daily"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "thermal",
+   "long_name": "Temperature of mineral zone B [degree_C]; written yearly, monthly, daily"
+  },
+  {
+   "name": "TMINEC",
+   "description": "Temperature of mineral zone C",
+   "units": "degree_C",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly",
+    "daily"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "thermal",
+   "long_name": "Temperature of mineral zone C [degree_C]; written yearly, monthly, daily"
+  },
+  {
+   "name": "TRANSPIRATION",
+   "description": "Transpiration",
+   "units": "mm/day",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly",
+    "daily"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "water",
+   "long_name": "Transpiration [mm/day]; written yearly, monthly, daily"
+  },
+  {
+   "name": "TSHLW",
+   "description": "Temperature in the fibric horizon",
+   "units": "degree_C",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly",
+    "daily"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "thermal",
+   "long_name": "Temperature in the fibric horizon [degree_C]; written yearly, monthly, daily"
+  },
+  {
+   "name": "TSOIL30CM",
+   "description": "Soil temperature at 30cm",
+   "units": "degree_C",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "thermal",
+   "long_name": "Soil temperature at 30cm [degree_C]; written yearly, monthly"
+  },
+  {
+   "name": "TSOIL100CM",
+   "description": "Soil temperature at 100cm",
+   "units": "degree_C",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "thermal",
+   "long_name": "Soil temperature at 100cm [degree_C]; written yearly, monthly"
+  },
+  {
+   "name": "TSOIL200CM",
+   "description": "Soil temperature at 200cm",
+   "units": "degree_C",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "thermal",
+   "long_name": "Soil temperature at 200cm [degree_C]; written yearly, monthly"
+  },
+  {
+   "name": "TSOIL300CM",
+   "description": "Soil temperature at 300cm",
+   "units": "degree_C",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "thermal",
+   "long_name": "Soil temperature at 300cm [degree_C]; written yearly, monthly"
+  },
+  {
+   "name": "VEGC",
+   "description": "Total vegetation biomass carbon",
+   "units": "g/m2",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "available",
+    "Compartments": "available",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "PFT",
+    "Compartments"
+   ],
+   "dimensions": [
+    "time",
+    "pftpart",
+    "pft",
+    "y",
+    "x"
+   ],
+   "dimension_level": "pft_compartment",
+   "category": "carbon_pool",
+   "long_name": "Total vegetation biomass carbon [g/m2]; written yearly, monthly by pft, compartments"
+  },
+  {
+   "name": "VEGNTOT",
+   "description": "Total vegetation biomass nitrogen (structural and labile)",
+   "units": "g/m2",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "nitrogen",
+   "long_name": "Total vegetation biomass nitrogen (structural and labile) [g/m2]; written yearly, monthly"
+  },
+  {
+   "name": "VEGNLAB",
+   "description": "Vegetation biomass labile nitrogen",
+   "units": "g/m2",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "nitrogen",
+   "long_name": "Vegetation biomass labile nitrogen [g/m2]; written yearly, monthly"
+  },
+  {
+   "name": "VEGNSTR",
+   "description": "Vegetation biomass structural nitrogen",
+   "units": "g/m2",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "available",
+    "Compartments": "available",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "PFT",
+    "Compartments"
+   ],
+   "dimensions": [
+    "time",
+    "pftpart",
+    "pft",
+    "y",
+    "x"
+   ],
+   "dimension_level": "pft_compartment",
+   "category": "nitrogen",
+   "long_name": "Vegetation biomass structural nitrogen [g/m2]; written yearly, monthly by pft, compartments"
+  },
+  {
+   "name": "VWC30CM",
+   "description": "Volumetric water (ice and liquid) at 30cm",
+   "units": "g/m2",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "water",
+   "long_name": "Volumetric water (ice and liquid) at 30cm [g/m2]; written yearly, monthly"
+  },
+  {
+   "name": "VWC100CM",
+   "description": "Volumetric water (ice and liquid) at 100cm",
+   "units": "g/m2",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "water",
+   "long_name": "Volumetric water (ice and liquid) at 100cm [g/m2]; written yearly, monthly"
+  },
+  {
+   "name": "VWC200CM",
+   "description": "Volumetric water (ice and liquid) at 200cm",
+   "units": "g/m2",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "water",
+   "long_name": "Volumetric water (ice and liquid) at 200cm [g/m2]; written yearly, monthly"
+  },
+  {
+   "name": "VWC300CM",
+   "description": "Volumetric water (ice and liquid) at 300cm",
+   "units": "g/m2",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "water",
+   "long_name": "Volumetric water (ice and liquid) at 300cm [g/m2]; written yearly, monthly"
+  },
+  {
+   "name": "VWCDEEP",
+   "description": "Volumetric water (ice and liquid) content in amorphous (humic) horizon",
+   "units": "m3/m3",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly",
+    "daily"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "water",
+   "long_name": "Volumetric water (ice and liquid) content in amorphous (humic) horizon [m3/m3]; written yearly, monthly, daily"
+  },
+  {
+   "name": "VWCLAYER",
+   "description": "Volumetric water (ice and liquid) content by layer",
+   "units": "m3/m3",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "forced"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly"
+   ],
+   "axes": [
+    "Layers"
+   ],
+   "dimensions": [
+    "time",
+    "layer",
+    "y",
+    "x"
+   ],
+   "dimension_level": "layer",
+   "category": "water",
+   "long_name": "Volumetric water (ice and liquid) content by layer [m3/m3]; written yearly, monthly by layers"
+  },
+  {
+   "name": "VWCMINEA",
+   "description": "Volumetric water (ice and liquid) content in mineral zone A",
+   "units": "m3/m3",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly",
+    "daily"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "water",
+   "long_name": "Volumetric water (ice and liquid) content in mineral zone A [m3/m3]; written yearly, monthly, daily"
+  },
+  {
+   "name": "VWCMINEB",
+   "description": "Volumetric water (ice and liquid) content in mineral zone B",
+   "units": "m3/m3",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly",
+    "daily"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "water",
+   "long_name": "Volumetric water (ice and liquid) content in mineral zone B [m3/m3]; written yearly, monthly, daily"
+  },
+  {
+   "name": "VWCMINEC",
+   "description": "Volumetric water (ice and liquid) content in mineral zone C",
+   "units": "m3/m3",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly",
+    "daily"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "water",
+   "long_name": "Volumetric water (ice and liquid) content in mineral zone C [m3/m3]; written yearly, monthly, daily"
+  },
+  {
+   "name": "VWCSHLW",
+   "description": "Volumetric water (ice and liquid) content in fibric horizon",
+   "units": "m3/m3",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly",
+    "daily"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "water",
+   "long_name": "Volumetric water (ice and liquid) content in fibric horizon [m3/m3]; written yearly, monthly, daily"
+  },
+  {
+   "name": "WATERTAB",
+   "description": "Water table depth below surface",
+   "units": "m",
+   "data_type": "double",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "available",
+    "Daily": "available",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly",
+    "monthly",
+    "daily"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "water",
+   "long_name": "Water table depth below surface [m]; written yearly, monthly, daily"
+  },
+  {
+   "name": "YSD",
+   "description": "Years since last disturbance",
+   "units": "Years",
+   "data_type": "int",
+   "states": {
+    "Yearly": "available",
+    "Monthly": "invalid",
+    "Daily": "invalid",
+    "PFT": "invalid",
+    "Compartments": "invalid",
+    "Layers": "invalid"
+   },
+   "time_steps": [
+    "yearly"
+   ],
+   "axes": [],
+   "dimensions": [
+    "time",
+    "y",
+    "x"
+   ],
+   "dimension_level": "site",
+   "category": "structure",
+   "long_name": "Years since last disturbance [Years]; written yearly"
+  }
+ ]
+}

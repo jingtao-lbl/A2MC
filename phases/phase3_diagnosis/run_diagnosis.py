@@ -125,7 +125,7 @@ class DiagnosisConfig:
     nutrient: str = 'P'
 
     # Diagnostic plot output directory (if set, generates figures)
-    # Typically: use_cases/{site}/memory/phase_results/{session_id}/phase3_diagnosis/
+    # Typically: use_cases/<Model>_<Case>/memory/phase_results/{session_id}/phase3_diagnosis/
     plot_output_dir: Optional[str] = None
 
     # Prefix for plot filenames (e.g., "r02_exp01_iter01_")

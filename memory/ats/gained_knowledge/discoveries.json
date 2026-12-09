@@ -1,0 +1,125 @@
+{
+  "_comment": "ATS generic discoveries - applies to ATS calibration across cases",
+  "_schema_version": "1.0",
+  "_last_updated": "2026-11-05",
+  "_source": "adapter-kit seed (ai-draft) from facts verified in ATS source at 88356cde and Amanzi 0fabde95e while onboarding ATS (dev logs 20261105e, 20261105f, 20261105g). Model-level only: each holds for any ATS deck, not only the Hubbard Brook W1 case. NOT separately curated by the PI.",
+  "_affects_convention": "affects lists ATS field keys (surface-water_flux, snow-melt) or the observation files and processes a fact governs",
+  "discoveries": [
+    {
+      "id": "ats_observation_file_named_by_deck",
+      "name": "An observation file's name and delimiter are the deck's choice",
+      "description": "ATS writes each observation list to the file named by `observation output filename`, verbatim, with columns joined by `delimiter` (default comma). The first line is always `# Observation File: <name> column names:`, then `#` comment blocks, one double-quoted header row, then data rows.",
+      "mechanism": "Observation_Output",
+      "affects": [
+        "observation files"
+      ],
+      "discovered_by": "adapter-kit onboarding, ATS 88356cde",
+      "confidence": 0.8,
+      "source": "amanzi src/state/UnstructuredObservations.cc:38-41, 185-232",
+      "actionable": true,
+      "action": "Find observation files by their first line and split each on its own header's delimiter; never glob a suffix or assume commas."
+    },
+    {
+      "id": "ats_observation_columns_are_sublist_names",
+      "name": "Observation columns carry the observation list's NAME, not its variable",
+      "description": "Each column label is the observation sublist's name (`Keys::cleanPListName(plist.name())`), for example `net runoff [mol d^-1]`, while the field observed is its `variable` (`surface-water_flux`). A target named by variable matches no column unless the two are mapped.",
+      "mechanism": "Observation_Output",
+      "affects": [
+        "observation files"
+      ],
+      "discovered_by": "adapter-kit onboarding, ATS 88356cde",
+      "confidence": 0.8,
+      "source": "amanzi src/state/Observable.cc:67",
+      "actionable": true,
+      "action": "Map a target to its column through the deck's observation list, not by the variable name."
+    },
+    {
+      "id": "ats_time_integrated_observation_covers_the_interval",
+      "name": "A time-integrated observation row is the interval that ends at its time",
+      "description": "With `time integrated: true`, ATS adds each step's contribution between writes and writes the sum at the write time, then resets. The row at time t therefore covers the interval from the previous write to t, not the instant t.",
+      "mechanism": "Observation_Output",
+      "affects": [
+        "surface-water_flux"
+      ],
+      "discovered_by": "adapter-kit onboarding, ATS 88356cde",
+      "confidence": 0.8,
+      "source": "amanzi src/state/UnstructuredObservations.cc:128-158",
+      "actionable": true,
+      "action": "Date a time-integrated row by the interval it closes: with daily writes from day 0, row k is the day from k-1 to k."
+    },
+    {
+      "id": "ats_land_cover_parameter_read_only_on_request",
+      "name": "A land-cover parameter matters only if an evaluator requests it",
+      "description": "LandCover.cc reads every land-cover leaf, but an evaluator validates and uses only the names it requests through getLandCover(..., {names}). At 88356cde no evaluator requests `mannings_n`, so the land-cover `Manning's n` never reaches the flow; overland roughness comes from the `manning_coefficient` evaluator. No source line reads `emissivity of canopy` at all.",
+      "mechanism": "Land_Cover",
+      "affects": [
+        "surface-water_flux",
+        "net radiation"
+      ],
+      "discovered_by": "adapter-kit onboarding, ATS 88356cde",
+      "confidence": 0.8,
+      "source": "src/pks/surface_balance/constitutive_relations/land_cover/LandCover.cc:89, :161; radiation_balance_evaluator.cc:85-86",
+      "actionable": true,
+      "action": "Before sampling a land-cover parameter, confirm an evaluator in the deck requests it; otherwise it is inert and shows zero sensitivity."
+    },
+    {
+      "id": "ats_additive_evaluator_coefficients_are_weights",
+      "name": "An additive evaluator's `<dependency> coefficient` is a weight, usually a sign",
+      "description": "AdditiveEvaluator reads one `<dependency> coefficient` per summed term; a deck sets -1 to make evaporation a sink on a water source. It is structure, not a property; perturbing it breaks the water balance.",
+      "mechanism": "Evaluator_Structure",
+      "affects": [
+        "water source terms"
+      ],
+      "discovered_by": "adapter-kit onboarding, ATS 88356cde",
+      "confidence": 0.8,
+      "source": "src/constitutive_relations/generic_evaluators/AdditiveEvaluator.cc:33-38",
+      "actionable": true,
+      "action": "Never sample an additive evaluator's coefficients; the parameter classifier excludes them by evaluator type."
+    },
+    {
+      "id": "ats_degree_day_snowmelt",
+      "name": "Snowmelt is a degree-day law above 0 C",
+      "description": "The snow melt rate evaluator melts rate x (T - 273.15) when the expected snow temperature exceeds 273.15 K, with the rate given in mm/day/C and converted to m/s; below the snow transition depth the melt is scaled by depth over that depth.",
+      "mechanism": "Snow_Melt_And_Cover",
+      "affects": [
+        "snow-melt",
+        "snow-water_content",
+        "surface-water_flux"
+      ],
+      "discovered_by": "adapter-kit onboarding, ATS 88356cde",
+      "confidence": 0.8,
+      "source": "src/pks/surface_balance/constitutive_relations/land_cover/snow_meltrate_evaluator.cc:22-23, 71-72, 119-120",
+      "actionable": true,
+      "action": "Tune the melt rate against the timing of the spring melt peak, not its volume, which the snowpack sets."
+    },
+    {
+      "id": "ats_transport_subcycles_inside_flow",
+      "name": "In a coupled flow-and-transport run, transport subcycles inside each flow step",
+      "description": "MPCFlowTransport never subcycles flow and lets transport subcycle, giving transport time-interpolated fluxes from flow. Chemistry therefore changes flow only if a flow evaluator reads a chemistry field (for example a porosity that depends on mineral volume fractions).",
+      "mechanism": "Flow_Transport_Coupling",
+      "affects": [
+        "surface-water_flux",
+        "water_content"
+      ],
+      "discovered_by": "adapter-kit onboarding, ATS 88356cde",
+      "confidence": 0.7,
+      "source": "src/pks/mpc/mpc_flow_transport.cc:18-36",
+      "actionable": true,
+      "action": "To calibrate hydrology alone from a reactive-transport deck, check that no flow evaluator reads a chemistry key, then keep only the flow branch of the PK tree."
+    },
+    {
+      "id": "ats_bootstrap_builds_master_without_ats_dev",
+      "name": "Amanzi's bootstrap.sh checks out ATS master unless --ats_dev",
+      "description": "Without `--ats_dev`, bootstrap.sh runs `git submodule update --init --remote --recursive src/physics/ats`, which builds ATS master instead of the pinned submodule commit. At Amanzi 0fabde95e it also defaults geochemistry ON, turning on PETSc, Alquimia, PFLOTRAN and CrunchTope.",
+      "mechanism": "Build",
+      "affects": [
+        "the ATS binary"
+      ],
+      "discovered_by": "adapter-kit onboarding, ATS 88356cde",
+      "confidence": 0.8,
+      "source": "amanzi bootstrap.sh:1253 (git_submodule_clone), :140 (geochemistry default), :949-954",
+      "actionable": true,
+      "action": "Initialize the ATS submodule at its pin yourself and build with --ats_dev; pass --disable-geochemistry for a hydrology-only binary (models/ats/build_scripts/bootstrap_perlmutter.sh)."
+    }
+  ]
+}

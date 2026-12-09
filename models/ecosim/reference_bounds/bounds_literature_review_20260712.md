@@ -516,7 +516,7 @@ All five parameters in this subsystem are EcoSIM-internal normalizing constants 
 
 ## Phenology & allocation
 
-Source: `~/EcoSIM/f90src/`. Every parameter was traced from its netCDF read in `PlantInfoMod.F90` → internal `*_pft` variable → equation usage. Temperature normalizer `TFNP = calc_leave_grow_tempf(TKCO)` verified ≈ 1.0000 at 298.15 K (`PlantMathFuncMod.F90:148-160`), so the two rate params are genuine 25 °C reference rates.
+Source: `/global/cfs/cdirs/m5199/jingtao/EcoSIM/f90src/`. Every parameter was traced from its netCDF read in `PlantInfoMod.F90` → internal `*_pft` variable → equation usage. Temperature normalizer `TFNP = calc_leave_grow_tempf(TKCO)` verified ≈ 1.0000 at 298.15 K (`PlantMathFuncMod.F90:148-160`), so the two rate params are genuine 25 °C reference rates.
 
 ### XRLA
 **Source-verified definition & units** — Internal var `RateRefLeafAppearance_pft`. Read at `PlantInfoMod.F90:555`; self-documented as *"Rate of leaf (dis)appearance at 25oC [h-1]"* (`PlantInfoMod.F90:1108`). Used as the reference leaf-appearance rate: `LeafAppearRate = AZMAX1(RateRefLeafAppearance_pft(NZ)*TFNP)` (`PlantPhenolMod.F90:1080`), then further modulated by turgor/water factors `OFNG`/`WFNG` for annuals (`PlantPhenolMod.F90:1082-1090`). Also sets node-growth coupling `FracGroth2Node_pft = max(1, 0.04/XRLA)` (`InitPlantMod.F90:401`, `StartqMod.F90:355`) and leaf-turnover `RSpecKillLeafPetol = fTCanopyGroth·XRLA` (`PlantBranchMod.F90:3936`). Units **h⁻¹** are correct. The reciprocal is a phyllochron: at constant 25 °C real time, 1/(0.009·24) = **4.63 d leaf⁻¹**.

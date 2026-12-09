@@ -4,7 +4,8 @@
 
 Shows: current branch, uncommitted-file count, the most recently changed CALIBRATION
 logs and round/cycle reports across the clone's cases, the latest Handoff/Session dev_log plus the latest dev_log
-and ana_log of ANY type, the count of pending knowledge proposals awaiting curation, and
+and ana_log of ANY type, the configuration card's paths with the two counts that say whether its
+graph is complete, the tool index's path with its own count, the count of pending knowledge proposals awaiting curation, and
 any live long-running A2MC processes. Helps the cold-start runbook (CLAUDE.md Rule 6) fire
 reliably.
 
@@ -321,6 +322,181 @@ def setup_stage(root, lines, relay=None):
         return                          # a hook must never break a session
 
 
+CONFIG_CARDS = ((os.path.join("docs", "a2mc_graph", "A2MC_Config_Card.md"), "public"),
+                (os.path.join("docs", "a2mc_graph_private", "A2MC_Config_Card_Private.md"),
+                 "private, adding the development harness and the CIME line"))
+CONFIG_GRAPHS = (os.path.join("docs", "a2mc_graph_private", "config_graph_private.json"),
+                 os.path.join("docs", "a2mc_graph", "config_graph.json"))
+
+
+def config_card(root, lines):
+    """Point at the configuration card, with the two counts that say whether its graph is complete.
+
+    WHY. An agent that has not read what a configuration variable means guesses it from the name, and
+    a compaction drops whatever it did read. The card holds the full picture -- every A2MC_* variable's
+    meaning, the layer that sets it and the setup step that asks for it; each model's binding of the
+    shared concept names; the retired names -- so this line puts it in front of every session, resumed
+    or compacted ones included (reflection 20261110k, proposal 13; plan 20261112e, Part 3.7).
+
+    The counts are read from the generated graph, the private one when present: variables set or read
+    in code that no data file lists, and (model, concept) pairs where a concept every model must bind
+    is neither bound nor declared not applicable. Both are zero when the graph is complete, and a
+    non-zero count names what it counts. These are the counts of the graph's last regeneration, which
+    pre-commit check 27 keeps current, not a fresh scan: a scan takes seconds and needs the project's
+    Python, while this hook runs under the system python3 with the standard library only.
+
+    DEGRADES: a clone without the card or the graph (one from before the graph existed) prints
+    nothing; an unreadable graph prints the card's path without counts.
+    """
+    try:
+        cards = [(c, label) for c, label in CONFIG_CARDS if os.path.isfile(os.path.join(root, c))]
+        if not cards:
+            return
+        lines.append("Configuration card -- what every A2MC_* variable means, which layer sets it, "
+                     "and how each model binds the shared names; read it before setting, reading or "
+                     "naming one:")
+        for c, label in cards:
+            lines.append("  %s  (%s)" % (c, label))
+        graph = next((os.path.join(root, g) for g in CONFIG_GRAPHS
+                      if os.path.isfile(os.path.join(root, g))), None)
+        if graph is None:
+            return
+        with open(graph) as f:
+            d = json.load(f)
+        unlisted = list(d.get("unlisted") or [])
+        nodes, links = d.get("nodes") or [], d.get("links") or []
+        models = [n["id"] for n in nodes if n.get("kind") == "model"]
+        every = [n["id"] for n in nodes if n.get("kind") == "concept" and n.get("every_model")]
+        covered = set()
+        for l in links:
+            if l.get("kind") == "binds":
+                covered.add((l.get("source"), l.get("concept")))
+            elif l.get("kind") == "not_applicable":
+                covered.add((l.get("source"), l.get("target")))
+        unbound = ["%s %s" % (m, c) for c in every for m in models if (m, c) not in covered]
+
+        def count(items, what):
+            s = "%d %s" % (len(items), what)
+            return s + (": " + ", ".join(items[:5]) + (", ..." if len(items) > 5 else "")
+                        if items else "")
+        lines.append("  graph as last generated: %s; %s" % (
+            count(unlisted, "variable(s) in code and in no data file"),
+            count(unbound, "concept(s) a model leaves unbound with no reason")))
+    except Exception:
+        return                          # a hook must never break a session
+
+
+TOOL_INDEX = os.path.join("docs", "a2mc_reference", "tools_index.md")
+
+
+def tool_index(root, lines):
+    """Point at the tool index, with its own count line.
+
+    WHY. Skills are listed to the agent by the harness and memories by their index; the scripts
+    under tools/ and scripts/ had no line anywhere a session starts, so a tool was found only when a
+    skill happened to name it. The index holds one line per script; this puts its path, and the
+    command that searches it, in front of every session. The count is the index's own, kept current
+    by pre-commit check 48.
+
+    DEGRADES: a clone without the index prints nothing; an index without its count line prints the
+    path alone.
+    """
+    try:
+        path = os.path.join(root, TOOL_INDEX)
+        if not os.path.isfile(path):
+            return
+        with open(path, errors="replace") as f:
+            m = re.search(r"\*\*(\d+) scripts\*\*.*?\*\*(\d+) orphans\*\*", f.read(4000))
+        lines.append("Tool index -- every script under tools/ and scripts/ with its one-line summary; "
+                     "look here before writing a new script:")
+        lines.append("  %s%s" % (TOOL_INDEX, "  (%s scripts, %s named by no skill or document)"
+                                 % m.groups() if m else ""))
+        lines.append("  search it by words: python3 tools/generate_tool_index.py --like <words>")
+    except Exception:
+        return                          # a hook must never break a session
+
+
+def _load_tool(root, name):
+    """A tool loaded by file path, as the other helpers here do, so `tools/__init__.py` (which needs
+    a newer Python) is never imported under the system python3."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("_ss_" + name, os.path.join(root, "tools", name + ".py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def case_next_and_board(root, case, state_path, st, lines):
+    """The active case's next step, the loop's own next action, and the case's board.
+
+    WHY. The NEXT line printed the first open thread's next action with "execute it", and on
+    2026-11-20 that was "PI: read use_cases/DVM-DOS-TEM_EML/research_plan.md ...": a session was told
+    to execute an action only the PI can take. A thread addressed to a person
+    (`tools/case_state.py::addressed_to_a_person`) is now shown as waiting on them, and NEXT is the
+    first thread the agent can act on. The resolver's action is printed with it, because the
+    resolver, not a thread, is the authority (`onboard-session` Step 4).
+
+    The board (case-board plan, dev log 20261120p, steps C and 6): with `CASE_STATE.json`, one line
+    with its open items and those waiting on the PI; without it, the `init` command that creates
+    it, the model read from the case's own config.
+
+    DEGRADES: a tool that cannot be loaded drops its line, and the thread falls back to the old
+    "execute it" wording; nothing here raises.
+    """
+    try:
+        cs = _load_tool(root, "case_state")
+        person = cs.addressed_to_a_person
+    except Exception:
+        cs, person = None, (lambda text, people=(): False)
+    board, d = os.path.join(root, "use_cases", case, "CASE_STATE.json"), None
+    if cs is not None and os.path.isfile(board):
+        try:
+            with open(board) as f:
+                d = json.load(f)
+        except Exception:
+            d = None
+    people = cs.people_ids(d) if (cs is not None and d) else ()
+    waiting = False
+    for t in st.get("open_threads") or []:
+        na = (t.get("next_action") or "").strip()
+        if not na:
+            continue
+        if person(na, people):
+            if not waiting:
+                lines.append("  ► WAITING ON A PERSON (not the agent's to execute): %s" % na)
+                waiting = True
+            continue
+        lines.append("  ► NEXT: %s  (execute it; pause only at a fork/hard stop)" % na)
+        break
+    try:
+        wso = _load_tool(root, "workflow_state_offline")
+        rnd = int(re.search(r"_r(\d+)\.json$", state_path).group(1))
+        na = wso.WorkflowStateOffline.load(calibration_round=rnd, site_dir=os.path.join(
+            root, "use_cases", case)).resolve_next_action()
+        lines.append("  resolver: %s %s (%s); where it and a thread disagree, it decides"
+                     % (na.kind, na.phase, na.detail))
+    except Exception:
+        pass
+    if d is not None:
+        try:
+            s = cs.summary(d)
+            lines.append("  board: %d open, %d waiting on the PI%s  (use_cases/%s/TODO.md)"
+                         % (s["open"], s["waiting_on_pi"],
+                            "; first: %s" % s["first_pi"] if s["first_pi"] else "", case))
+        except Exception:
+            pass
+    elif cs is not None:
+        model = "<model>"
+        try:
+            model = _load_tool(root, "model_knowledge_store").declared_case_model(
+                os.path.join(root, "use_cases", case))
+        except Exception:
+            pass
+        lines.append("  ⚑ %s has no case board yet (CASE_STATE.json and its TODO.md). Create it "
+                     "before driving the case (onboard-session Step 0): python3 tools/case_state.py "
+                     "init --case %s --model %s" % (case, case, model))
+
+
 RELAY_HEADER = ("TELL THE USER, briefly, in your first reply: they cannot see this snapshot. "
                 "Claude Code gives a start-up hook's output to you, not to them, so what they need "
                 "to know reaches them only if you say it:")
@@ -421,14 +597,14 @@ def main():
     #
     # `memory/ana_logs/` is deliberately NOT here: that stream is retired, and a stream that
     # receives no new log has a "latest" that can only get staler. The live streams are
-    # `memory/dev_logs*/` and `use_cases/<Case>/memory/model_evolution/`; the authority for which
+    # `memory/dev_logs*/` and `use_cases/<Model>_<Case>/memory/model_evolution/`; the authority for which
     # is which is `.claude/skills/log/SKILL.md`.
     dev = latest(os.path.join(root, "memory", "dev_logs*", "20*.md"), with_stream=True)
     if dev:
         lines.append("Latest dev_log (any type): %s" % dev)
     # These two are NOT `latest()`: that helper sorts by BASENAME, which is correct only for a
     # stream whose filenames start with YYYYMMDDx. A report basename carries no date, so it needs
-    # mtime. Both live under `use_cases/<Case>/...`, so the useful label is the CASE rather than
+    # mtime. Both live under `use_cases/<Model>_<Case>/...`, so the useful label is the CASE rather than
     # the immediate parent directory, which for one of them is the constant "model_evolution".
     def newest_by_case(pattern, skip_readme=False):
         hits = [f for f in glob.glob(pattern)
@@ -450,6 +626,9 @@ def main():
                          skip_readme=True)
     if rep:
         lines.append("Latest report (any case): %s" % rep)
+
+    config_card(root, lines)
+    tool_index(root, lines)
 
     # Offline-agent resume state (docs/31): each case's HIGHEST-round
     # workflow_state_offline_r{RR}.json, the most recently TOUCHED case first.
@@ -486,10 +665,12 @@ def main():
                 _st = json.load(f)
             _nt = len(_st.get("open_threads", []))
             also_lines.append(
-                "  (also) %s R%s %s | cycle %s | %d open thread%s | last touched %s"
+                "  (also) %s R%s %s | cycle %s | %d open thread%s | last touched %s%s"
                 % (_case, _st.get("calibration_round"), _st.get("current_phase"),
                    _st.get("experiment_count"), _nt, "" if _nt == 1 else "s",
-                   __import__("datetime").date.fromtimestamp(_mt).isoformat()))
+                   __import__("datetime").date.fromtimestamp(_mt).isoformat(),
+                   "" if os.path.isfile(os.path.join(root, "use_cases", _case, "CASE_STATE.json"))
+                   else " | no case board"))
         except (OSError, ValueError):
             continue
     best = (ordered[0][1][0], ordered[0][1][1], ordered[0][0]) if ordered else None
@@ -503,10 +684,8 @@ def main():
                             st.get("current_phase"), st.get("experiment_count"),
                             nt, "" if nt == 1 else "s"))
             # docs/35: the next action is the most salient cold-start line — DRIVE it, don't wait.
-            if st.get("open_threads"):
-                na = st["open_threads"][0].get("next_action", "")
-                if na:
-                    lines.append("  ► NEXT: %s  (execute it; pause only at a fork/hard stop)" % na)
+            # A person's action is shown as waiting on them, never as "execute it"; the board follows.
+            case_next_and_board(root, best[2], best[1], st, lines)
             # Phase-6 objective gate (docs/34): surface the binding target + next experiment.
             pd = st.get("phase6_decision")
             if pd and (pd.get("binding_target") or pd.get("next_targeted_experiment")):

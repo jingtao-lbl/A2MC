@@ -8,7 +8,7 @@
 #
 # PFLOTRAN-specific things this template carries that no other model needs:
 #   A2MC_PFLOTRAN_DECK       the card deck that IS the parameter file
-#   A2MC_PFLOTRAN_DATABASE   the thermodynamic database (a SECOND tuned surface)
+#   A2MC_PFLOTRAN_DATABASE   the thermodynamic database (fixed input, not calibrated)
 #   A2MC_PFLOTRAN_REFERENCE_MAS  the reference *-mas.dat for the V0 gate
 #
 # Derived from a live PFLOTRAN case config (not distributed), so every variable is one A2MC
@@ -66,15 +66,20 @@ fi
 # 1. SITE INFORMATION
 # -----------------------------------------------------------------------------
 export A2MC_SITE_NAME="<CASE>"
-# Biosphere 2, Oracle, Arizona (the LEO facility that <CASE> is the bench-scale
-# analogue of). <CASE> itself is an indoor 2 m bench lysimeter, so the
-# coordinates are the facility's, not a field site's.
-export A2MC_SITE_LAT="32.578"
-export A2MC_SITE_LON="-110.851"
+# The site's coordinates. Example: the case the example deck comes from, miniLEO, is an
+# indoor 2 m bench lysimeter at Biosphere 2, Oracle, Arizona, so its coordinates are the
+# facility's (32.578, -110.851), not a field site's.
+export A2MC_SITE_LAT="<LAT>"
+export A2MC_SITE_LON="<LON>"
 
 # The model this site is calibrated with.
 export A2MC_MODEL="pflotran"
-export A2MC_PFLOTRAN_VERSION="157a26f7"
+# The shared configuration concepts (models/base.py CONCEPT_ROLES), which A2MC code reads.
+# Cleared here, so a value left in this shell by a case of another model cannot survive; each
+# is set again below from this model's own variable, on the line after it.
+unset A2MC_MODEL_BINARY A2MC_MODEL_MODULES A2MC_MODEL_RUNTEMPLATE A2MC_MODEL_PRE_RUN_HOOK A2MC_MODEL_POST_RUN_HOOK A2MC_MODEL_BINARY_SHA256 A2MC_MODEL_COMMIT
+export A2MC_PFLOTRAN_COMMIT="157a26f7"
+export A2MC_MODEL_COMMIT="${A2MC_PFLOTRAN_COMMIT}"
 
 # PFLOTRAN has NO PFT axis. Its grouping axis is the mesh REGION, and the
 # mass-balance writer has already reduced over a region by the time A2MC sees a
@@ -86,16 +91,20 @@ export A2MC_PFLOTRAN_VERSION="157a26f7"
 # -----------------------------------------------------------------------------
 # The pinned source tree (a git worktree at commit 157a26f7 -- note .git is a
 # FILE there, not a directory; the version detector accepts both).
-export A2MC_MODEL_PATH="${A2MC_MODEL_PATH:-<PATH_TO_PFLOTRAN_CHECKOUT>}"
+# A plain export, not ${A2MC_MODEL_PATH:-...}: this case's checkout must win over one set earlier,
+# by the machine config while a model is being onboarded or by another case sourced in this shell.
+export A2MC_MODEL_PATH="<PATH_TO_PFLOTRAN_CHECKOUT>"
 
-# The case bundle (deck, mesh, database, restart, reference outputs). It lives
-# outside this repo -- it is 99 MB and belongs to the team's own repository
-# (github.com/Janewendo/<case>_pflotran). models/pflotran/datasets.py reads the
-# same override.
-export A2MC_PFLOTRAN_CASE_DIR="${A2MC_PFLOTRAN_CASE_DIR:-<PATH_TO_INPUT_DECK_DIR>}"
-export A2MC_PFLOTRAN_DECK="${A2MC_PFLOTRAN_CASE_DIR}/pflotran.in"
-export A2MC_PFLOTRAN_DATABASE="${A2MC_PFLOTRAN_CASE_DIR}/savannah_river.dat"
-export A2MC_PFLOTRAN_REFERENCE_MAS="${A2MC_PFLOTRAN_CASE_DIR}/pflotran-mas.dat"
+# The BASE INPUT DIRECTORY (A2MC_BASE_INPUT_DIR, a shared name: the folder of the base model
+# inputs a case's runs start from): the deck plus every file it names (mesh, sidesets, restart,
+# forcing, database). Start it from case_template/pflotran.in, the example deck, and list
+# the files your deck needs as case_template/BASE_CASE_MANIFEST.md shows. It holds large
+# binaries, so it lives on project storage, not in this repository.
+# models/pflotran/datasets.py reads the same override.
+export A2MC_BASE_INPUT_DIR="${A2MC_BASE_INPUT_DIR:-<PATH_TO_BASE_INPUT_DIR>}"
+export A2MC_PFLOTRAN_DECK="${A2MC_BASE_INPUT_DIR}/pflotran.in"
+export A2MC_PFLOTRAN_DATABASE="${A2MC_BASE_INPUT_DIR}/savannah_river.dat"
+export A2MC_PFLOTRAN_REFERENCE_MAS="${A2MC_BASE_INPUT_DIR}/pflotran-mas.dat"
 
 # The BASE "parameter file" is the DECK itself -- PFLOTRAN has no separate
 # parameter file. Every per-case deck is written from this one.
@@ -106,8 +115,13 @@ export A2MC_BASE_PARAM_FILE="${A2MC_PFLOTRAN_DECK}"
 # UNSET only if your own case's commit has no binary yet, so anything that tries
 # to submit fails loudly rather than silently falling back to a bare "pflotran"
 # on PATH.
+# The folder holding each model's archived binaries, <root>/<Model>/build_archive, which
+# tools/binary_archive_manifest.py reads; point this case's binary at an archive under it.
+export A2MC_BINARY_ARCHIVE_ROOT="<PATH_TO_BINARY_ARCHIVE_ROOT>"
 export A2MC_PFLOTRAN_BINARY="${A2MC_PFLOTRAN_BINARY:-${A2MC_MODEL_PATH}/src/pflotran/pflotran}"
+export A2MC_MODEL_BINARY="${A2MC_PFLOTRAN_BINARY}"
 export A2MC_PFLOTRAN_RUNTEMPLATE="$(dirname "$(dirname "$A2MC_USE_CASE_DIR")")/models/pflotran/runtemplates/hpc_standalone.sh.tmpl"
+export A2MC_MODEL_RUNTEMPLATE="${A2MC_PFLOTRAN_RUNTEMPLATE}"
 
 # -----------------------------------------------------------------------------
 # 3. PARAMETER + VALIDATION FILES
@@ -133,8 +147,11 @@ export A2MC_ENSEMBLE_NAME="R1_${A2MC_N_PARAMS}Para_Morris${A2MC_N_TRAJECTORIES}"
 # (feedback_no_temp_files_on_home_use_cfs). A stale $HOME/Desktop/... default here
 # went unnoticed until the first real submission (20260812d) -- fill in a real CFS
 # path (e.g. /global/cfs/cdirs/<project>/<user>/<Case>_runs), not a home-dir one.
-export A2MC_OUTPUT_ROOT="${A2MC_OUTPUT_ROOT:-<PATH_TO_ENSEMBLE_OUTPUT_ROOT_ON_CFS>}"
+# Hard-set (not :-), as every adapter config does, so the ensemble lands in its own tree even when
+# a2mc_config.sh has already exported a FATES A2MC_OUTPUT_ROOT. Override by exporting AFTER sourcing.
+export A2MC_OUTPUT_ROOT="<PATH_TO_ENSEMBLE_OUTPUT_ROOT_ON_CFS>"
 export A2MC_OUTPUT_DIR="${A2MC_OUTPUT_ROOT}/${A2MC_ENSEMBLE_NAME}"
+# Each case directory is A2MC_OUTPUT_DIR/<case>, as for every adapter model (models/pflotran/backend.py).
 export A2MC_EXTRACTED_DATA="${A2MC_OUTPUT_DIR}_Extract"
 
 # -----------------------------------------------------------------------------
@@ -177,7 +194,7 @@ export A2MC_RAG_ACTIVE="pflotran-157a26f7"
 echo "=== A2MC site config: ${A2MC_SITE_NAME} (model: ${A2MC_MODEL}) ==="
 echo "  Use case dir:  ${A2MC_USE_CASE_DIR}"
 echo "  Model path:    ${A2MC_MODEL_PATH}"
-echo "  Case dir:      ${A2MC_PFLOTRAN_CASE_DIR}"
+echo "  Base inputs:   ${A2MC_BASE_INPUT_DIR}"
 echo "  Params:        ${A2MC_N_PARAMS} (grouping axis: region — PFLOTRAN has no PFT axis)"
 echo "  Ensemble:      ${A2MC_ENSEMBLE_NAME}"
 echo "  RAG profile:   ${A2MC_RAG_ACTIVE}"

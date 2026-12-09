@@ -6,14 +6,17 @@ ecosystem variables (GPP, LAI, NPP, VEGC, ...). ELM-side ecosystem fluxes and st
 energy (latent/sensible heat), water (ET components), carbon (NEE/NEP/HR), and bulk
 temperatures/states — are ELM history variables and are registered here.
 
-The ecosystem extractor (`tools/extract_ecosystem_series.parse_ecosystem_specs`) resolves
-an `ECO_<var>` key against the FATES family registry FIRST, then falls back to this ELM
-registry, so `ECO_gpp` -> FATES_GPP (FATES) while `ECO_eflx_lh_tot` / `ECO_nee` -> the ELM
-var here. All are read as 1-D `(time,)` site scalars (same `read_site_1d` path).
+The ecosystem extractor (`tools/extract_ecosystem_series`) lists an `ECO_<var>` key's
+candidates, the FATES family's site variable first and this registry's second, and reads the
+first one the history file actually contains. So `ECO_gpp` reads `FATES_GPP` from an ELM-FATES
+file and `GPP` from an ELM-only file, and `ECO_eflx_lh_tot` / `ECO_nee` read the ELM var here.
+All are read as 1-D `(time,)` site scalars.
 
-Every variable below was verified present in real api-43 ELM-FATES h0 output
-(2026-07-11). Units are the native ELM history units; `factor` is 1.0 (any unit change is
-a scoring-layer concern — a target carries its own units).
+The variables below were verified present in real api-43 ELM-FATES h0 output (2026-07-11);
+`gpp`, `lai`, `tlai` and `elai` in a real ELM-only h0 file (Teller, 2026-09-29; register N32; dev log
+`memory/dev_logs/20260929h_ELM_Only_Targets_Score_In_Their_Own_Units.md`, on the main branch).
+Units are the native ELM history units. `factor` is 1.0: the extractor converts from the file's
+own `units` attribute to the target's declared units.
 
 Author: Jing Tao with Claude on Perlmutter.
 """
@@ -45,6 +48,11 @@ ELM_ECO_VARS: Dict[str, Tuple[str, str, float]] = {
     "transpiration": ("QVEGT", "mm/s", 1.0),
     "qvege":         ("QVEGE", "mm/s", 1.0),   # canopy evaporation
     "qsoil":         ("QSOIL", "mm/s", 1.0),   # ground evaporation
+    # --- vegetation (ELM-only runs; an ELM-FATES file carries FATES_GPP/FATES_LAI instead) ---
+    "gpp":           ("GPP", "gC/m^2/s", 1.0),
+    "lai":           ("TLAI", "1", 1.0),         # total (not exposed) LAI
+    "tlai":          ("TLAI", "1", 1.0),
+    "elai":          ("ELAI", "m^2/m^2", 1.0),   # exposed LAI
     # --- carbon fluxes (gC/m^2/s) ---
     "nee":           ("NEE", "gC/m^2/s", 1.0),
     "nep":           ("NEP", "gC/m^2/s", 1.0),

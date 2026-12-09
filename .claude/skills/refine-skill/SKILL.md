@@ -9,6 +9,17 @@ modes:
   nutrient_pathway: any
   scope: [meta]
   summary: "Refine an existing skill from evidence (human-gated); meta machinery, model-agnostic."
+gates:                     # the checkers that judge this skill's steps; the field runs nothing
+  - tool: tools/check_skill_registry.py   # check 1: registry parity, frontmatter, cited paths, gates
+    when: commit
+    blocks: true
+  - tool: tools/validate_agent_surface.py   # check 4: the shipped skills carry no private path or name
+    when: commit
+    blocks: true
+  - tool: tools/check_harness_change_logged.py   # check 28: a changed harness component carries a dev log in the same commit
+    when: commit
+    blocks: true
+    args: --staged
 ---
 
 # refine-skill — the distill → propose → gate → apply half

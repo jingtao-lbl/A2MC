@@ -70,6 +70,9 @@ def _check_structured_spec(spec: SurrogateSpec, nonneg: Sequence[str], kind: str
 class FieldEmulator(SurrogateModel):
     """theta [+ input fields] -> gridded output fields. See the module docstring."""
 
+    #: Windows never start blind here: a field over a grid; no time windows.
+    STARTS_WINDOWS_BLIND = False
+
     def __init__(self, spec: SurrogateSpec, grid_shape: Sequence[int], arch: str = "fno",
                  input_field_names: Sequence[str] = (), width: int = 32, depth: int = 4,
                  modes: int = 8, nonneg: Optional[Sequence[str]] = None, reduce: str = "mean",

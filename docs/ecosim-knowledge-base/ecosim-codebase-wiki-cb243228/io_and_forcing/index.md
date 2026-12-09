@@ -1,5 +1,5 @@
 ---
-**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `0340d71b` (see the wiki `index.md`, Patches applied)
+**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `32f5f8c9` (see the wiki `index.md`, Patches applied)
 **Scope:** `f90src/IOutils/` (including `HistData/`), `f90src/Modelforc/`, `drivers/ecosim/{ecosim,EcoSIMAPI}.F90`, parameter readers in `f90src/Modelpars/NitroPars.F90`
 **Last verified:** 2026-10-15
 ---
@@ -63,22 +63,22 @@ The runfile itself is read into a 4096-byte buffer (`f90src/Utils/fileUtil.F90:2
 
 | Channel | Writer | Configured by |
 |---|---|---|
-| history tapes (up to 6, at most 3 configurable from the runfile) | `hist_htapes_wrapup` (`f90src/IOutils/HistFileMod.F90:1660`) | `hist_nhtfrq`, `hist_mfilt`, `hist_fincl1-3`, `hist_yrclose` in `/ecosim/` (`drivers/ecosim/EcoSIMAPI.F90:180`) |
+| history tapes (up to 6, at most 3 configurable from the runfile) | `hist_htapes_wrapup` (`f90src/IOutils/HistFileMod.F90:1660`) | `hist_nhtfrq`, `hist_mfilt`, `hist_fincl1-3`, `hist_yrclose` in `/ecosim/` (`drivers/ecosim/EcoSIMAPI.F90:182`) |
 | state restart | `restFile('write')` (`f90src/IOutils/RestartMod.F90:70`) | `rest_opt`, `rest_frq` in `/ecosim_time/` |
 | history restart | `hist_restart_ncd` (`f90src/IOutils/HistFileMod.F90:2189`) | written with each state restart |
 | batch soil-BGC dump | `WriteBBGCFORC` (`f90src/IOutils/ForcWriterMod.F90:33`) | `/bbgcforc/` |
 
 ## Time loop and where each piece runs
 
-The main program reads the namelist (`drivers/ecosim/ecosim.F90:77-80`), initialises modules including the plant trait table and the microbial parameters (`InitModules`, `:100`), reads the grid (`readi`, `:103`), then loops over forcing periods and years (`:140-167`). Each year `AdvanceModelOneYear` (`drivers/ecosim/EcoSIMAPI.F90:343`) runs:
+The main program reads the namelist (`drivers/ecosim/ecosim.F90:77-80`), initialises modules including the plant trait table and the microbial parameters (`InitModules`, `:100`), reads the grid (`readi`, `:103`), then loops over forcing periods and years (`:140-167`). Each year `AdvanceModelOneYear` (`drivers/ecosim/EcoSIMAPI.F90:345`) runs:
 
 | Order | Call | Citation |
 |---|---|---|
-| yearly | `ReadPlantInfo`, then `ReadClimSoilForcing`, then `STARTQ` in the first year | `drivers/ecosim/EcoSIMAPI.F90:424`, `:429`, `:437` |
-| daily | `DAY`, then `SetAnnualAccumlators` | `:479`, `:483` |
-| hourly | `PrepHourlyWeather` | `:518` |
-| hourly | `Run_EcoSIM_one_step`: `HOUR1`, `WATSUB`, `MicrobeModel`, `PlantModel`, `soluteModel`, transport, erosion, `REDIST`, balance check | `:522`; calls at `:49`, `:56`, `:63`, `:73`, `:82` |
-| hourly | `hist_update`, `hist_update_hbuf`, `hist_htapes_wrapup`, optional `restFile('write')` | `:526`, `:530`, `:542`, `:548` |
+| yearly | `ReadPlantInfo`, then `ReadClimSoilForcing`, then `STARTQ` in the first year | `drivers/ecosim/EcoSIMAPI.F90:426`, `:431`, `:439` |
+| daily | `DAY`, then `SetAnnualAccumlators` | `:481`, `:485` |
+| hourly | `PrepHourlyWeather` | `:520` |
+| hourly | `Run_EcoSIM_one_step`: `HOUR1`, `WATSUB`, `MicrobeModel`, `PlantModel`, `soluteModel`, transport, erosion, `REDIST`, balance check | `:524`; calls at `:49`, `:56`, `:63`, `:73`, `:82` |
+| hourly | `hist_update`, `hist_update_hbuf`, `hist_htapes_wrapup`, optional `restFile('write')` | `:528`, `:532`, `:544`, `:550` |
 
 ## Facts a calibrator needs from this subsystem
 
@@ -95,7 +95,7 @@ The main program reads the namelist (`drivers/ecosim/ecosim.F90:77-80`), initial
 | Condition | What happens | Citation |
 |---|---|---|
 | runfile of 4096 bytes or more | `namelist_to_buffer` does not reach end of file and calls `abort()` | `f90src/Utils/fileUtil.F90:143-150` |
-| unknown key in `/ecosim/` (for example `hist_fincl4`) | namelist read error, `endrun` | `drivers/ecosim/EcoSIMAPI.F90:266-270` |
+| unknown key in `/ecosim/` (for example `hist_fincl4`) | namelist read error, `endrun` | `drivers/ecosim/EcoSIMAPI.F90:268-272` |
 | `pft_mgmt_in='NO'` with `plant_model` on | `'NO'` opened as a file name, `check_ret` → `endrun` | `f90src/IOutils/PlantInfoMod.F90:1531`; `f90src/Utils/ncdio_pio.F90:1916` |
 | `pft_file_in` path does not exist | `endrun` in `InitVegPars` | `f90src/Modelpars/PlantBGCPars.F90:196-198` |
 | a name read by `ReadPlantTraitTable` is absent | `check_var` logs; `nf90_get_var` with an unset id normally fails in `check_ret` | `f90src/Utils/ncdio_pio.F90:361-406`, `:444-469` |
@@ -117,7 +117,7 @@ Note that `ReadClimNC` itself does not check that the forcing year was found in 
 | history container | `HistDataType.F90` reduced to declarations; allocation, registration and update moved to 11 submodules | `f90src/IOutils/HistDataType.F90:672-733`; `f90src/IOutils/HistData/` |
 | plant table | live reader reads `ARSRA`, `RVSR`, `RSSA`, `CYTOS`, `MRTFQ`, `STDENS` and coarse-root stoichiometry; `RSRA` read only by the dead routine | `f90src/IOutils/PlantInfoMod.F90:1734`, `:1782-1800` |
 | microbial file | optional, guarded `SPOSC` | `f90src/Modelpars/NitroPars.F90:363-364` |
-| namelist | `guard_floor_dying_stand`, `conserve_root_clamp`, `lcoarseroot`, `llignification` added to `/ecosim/` | `drivers/ecosim/EcoSIMAPI.F90:180-182` |
+| namelist | `guard_floor_dying_stand`, `conserve_root_clamp`, `root_accounting_to_nk`, `bound_canopy_psi`, `lcoarseroot`, `llignification` added to `/ecosim/` | `drivers/ecosim/EcoSIMAPI.F90:182-184` |
 | forcing | longwave replacement, `DRYDEPOC`, `DepositionMod`, GHG validation | `forcing.md` §9 |
 | grid | optional `fAero*` fractions; text log files no longer opened | `f90src/IOutils/readimod.F90:257-262`, `:399` |
 | soil management | missing forcing year aborts | `f90src/IOutils/ReadManagementMod.F90:444-451` |
@@ -129,7 +129,7 @@ All model inputs and outputs are NetCDF opened through `ncdio_pio` (`f90src/Util
 
 ## Conventions shared by the readers
 
-- **Calendar.** Arrays indexed by day are sized 366 and the year loop runs to `DazCurrYear`, 365 or 366 (`drivers/ecosim/EcoSIMAPI.F90:466`). Day-of-year values in management records are computed as `30*(month-1)+ICOR(month-1)+day+leap` (`f90src/IOutils/PlantInfoMod.F90:190-194`, `f90src/IOutils/ReadManagementMod.F90:77-83`).
+- **Calendar.** Arrays indexed by day are sized 366 and the year loop runs to `DazCurrYear`, 365 or 366 (`drivers/ecosim/EcoSIMAPI.F90:468`). Day-of-year values in management records are computed as `30*(month-1)+ICOR(month-1)+day+leap` (`f90src/IOutils/PlantInfoMod.F90:190-194`, `f90src/IOutils/ReadManagementMod.F90:77-83`).
 - **Two years per simulated year.** Readers receive both `yearc` (model year) and `yeari` (forcing year); which one a reader keys on is listed per reader in `input_readers.md`.
 - **Areas.** Model state is per grid cell (`d-2` in declaration comments); history output divides by the column footprint `AREA_3D(3,NU_col,NY,NX)` to give per square metre values.
 - **Disable tokens.** `'NO'` for `soil_mgmt_in`, `clm_factor_in` and the soil-management sub-variable names; empty string for `pft_mgmt_in`, `micpar_file_in`, `pft_file_in` and the climate files.
@@ -139,7 +139,7 @@ All model inputs and outputs are NetCDF opened through `ncdio_pio` (`f90src/Util
 - **Mass and energy balance.** `hour1` opens the hourly balance bracket with `BegCheckBalances` (`f90src/Modelforc/Hour1Mod.F90:151`); `Run_EcoSIM_one_step` closes it with `EndCheckBalances` after `DiagSoilGasPressure` (`drivers/ecosim/EcoSIMAPI.F90:122-124`). See `../diagnostics/`.
 - **Water table.** `hour1` diagnoses the water-table depth per column with `DiagWaterTBLDepz` (`f90src/Modelforc/Hour1Mod.F90:178`), using the boundary conditions read by `readsiteNC`.
 - **Machine-learning diagnostics.** With `lmicrobeMLdiag`, `MLDataDiag` fills the 0-30 cm and 0-60 cm summaries of `MLDataDiagType` after the microbial step (`drivers/ecosim/EcoSIMAPI.F90:66`); they are written through `update_hist_columns`.
-- **Plant initialisation.** `STARTS` (soil, first year, `drivers/ecosim/EcoSIMAPI.F90:413`) and `STARTQ` (plants, first year, `:437`) consume the grid and plant tables read here; `InitControlParms` runs every year (`:407`) and re-applies `MicPar%SetPars`, including the SPOSC copy.
+- **Plant initialisation.** `STARTS` (soil, first year, `drivers/ecosim/EcoSIMAPI.F90:415`) and `STARTQ` (plants, first year, `:439`) consume the grid and plant tables read here; `InitControlParms` runs every year (`:409`) and re-applies `MicPar%SetPars`, including the SPOSC copy.
 - **Plant and microbial kernels.** Traits read here reach the plant kernels only through the API layer (`../apis/api_layer.md`).
 
 ## Navigation

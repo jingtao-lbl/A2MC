@@ -22,8 +22,10 @@ experiment execution here — and route BY MODEL, because NONE of these procedur
 |---|---|
 | ELM / ELM-FATES (CIME) | **`offline-testing-workflow`** — `create_case.sh`, chained ADSP→RGSP→TRANS legs, `modify_fates_parameters.py` |
 | EcoSIM (standalone binary, non-CIME) | **`ecosim-run-workflow`** — three parameter surfaces, the 4096-byte namelist buffer, `materialize_adapter_ensemble.py`, pre-submission validation |
-| PFLOTRAN (standalone binary, non-CIME) | **`pflotran-run-workflow`** — the input DECK *is* the parameter file (one surface, addressed by block path), `*-mas.dat` columns with no NetCDF history tape, the 806-hour observation offset, `scripts/validate_pflotran_ensemble.py` |
-| ATS (standalone binary, non-CIME) | **`ats-run-workflow`** — XML ParameterList by path; written against a TEMPLATE, not yet a campaign, so refine it from the first real case rather than trusting it whole |
+| PFLOTRAN (standalone binary, non-CIME) | **`pflotran-run-workflow`** — the input DECK *is* the parameter file (one surface, addressed by block path), `*-mas.dat` columns with no NetCDF history tape, the observation clock's offset from the model clock, `scripts/validate_pflotran_ensemble.py` |
+| ATS (standalone binary, non-CIME) | **`ats-run-workflow`** — XML ParameterList by path; revised from one case's test run, with its ensemble and Phase 5 halves not yet run on a real case, so refine those from the first campaign that does |
+| DVM-DOS-TEM (standalone binary, non-CIME) | **`dvmdostem-run-workflow`** — the parameter set is a FOLDER of files read by position, a case is a copy of one base workspace, one output file per variable and switched on per case in `config/output_spec.csv`, the model's own `run_status.nc` as the verdict, `scripts/validate_dvmdostem_ensemble.py` |
+| ecosys (standalone binary, non-CIME) | **`ecosys-run-workflow`** — a case is a DECK (a runscript and every file it names), built or derived and probed on the login node before submitting; the adapter writes plant-type files only; on a multi-cell deck every target names its cell and the verdict reads one cell; `scripts/validate_ecosys_ensemble.py` |
 
 Resolve the model first (`python tools/describe_mode.py`, or `$A2MC_MODEL`). Sending an adapter
 experiment down the FATES path fails immediately — there is no `create_case.sh` — but the
@@ -33,9 +35,9 @@ score wrong.
 
 **And the adapter models do not transfer to EACH OTHER either.** EcoSIM has three parameter
 surfaces and a 4096-byte namelist buffer; PFLOTRAN has one surface which is the deck itself, no
-namelist at all, and an 806-hour offset between the observation clock and the model clock. A
-window written in raw model time on the miniLEO deck scores the pre-experiment spin-up and
-contains no observations, while still producing plausible-looking numbers.
+namelist at all, and wherever a deck spins up before its experiment, an offset between the
+observation clock and the model clock. A window written on the measured clock scores the
+pre-experiment spin-up and contains no observations, while still producing plausible-looking numbers.
 
 > **Floor, not ceiling — but widening the design is a Phase-4 act, not a Phase-5 one.** The online
 > Phase 5 runs exactly the experiments Phase 4 designed. As the offline agent you may see that the
@@ -120,8 +122,20 @@ contains no observations, while still producing plausible-looking numbers.
    in the file differing from the source** — that last one is what catches an edit landing in the
    wrong slot. The builder should exit non-zero rather than report a pass it did not earn.
 
+   **Copying the base copies its BINARY, so check it is the round's current one.** The base's submit
+   script carries its executable and run-time hash check, so a copy re-binds whatever the base ran.
+   `tools/submit_run.py` refuses a run bound to another archive than the round's current binary for
+   its cycle, a namelist missing that binary's runtime switches, and any submission while a verified,
+   science-affecting change has no adoption decision (`tools/round_binary.py`, read from the case's
+   `config/calibration_rounds.yaml`). When the round has moved on, rebase through the bridge V0 arm
+   Phase 4 designs (`phase4-hypothesis` Step 2a); `--binary-override "<why>"` is for a deliberate
+   exception (a probe on an instrumented binary, a verification arm), not for a stale copy. The bridge
+   arm itself is NOT held to the exact V0 gate above, since its binary differs by design; it measures
+   the binary change, and the arms copied from it then gate exactly against it.
+
 1. **Invoke the model's procedure from the table above** (FATES: `offline-testing-workflow`;
-   EcoSIM: `ecosim-run-workflow`; PFLOTRAN: `pflotran-run-workflow`). For FATES it owns the whole
+   EcoSIM: `ecosim-run-workflow`; PFLOTRAN: `pflotran-run-workflow`; ATS: `ats-run-workflow`;
+   DVM-DOS-TEM: `dvmdostem-run-workflow`; ecosys: `ecosys-run-workflow`). For FATES it owns the whole
    path end-to-end: variant design,
    parameter-file generation via `tools/modify_fates_parameters.py` (+ `verify_modifications()`),
    case creation via `tools/create_case.sh --case-suffix` (the `_exp` convention — NEVER invent
@@ -134,7 +148,7 @@ contains no observations, while still producing plausible-looking numbers.
 2b. **ARCHIVE THIS PHASE'S JOB SCRIPTS into `phase_results/{stem}/submit_scripts/`** — each case's submit
    script and its own namelist or input deck, since variants can differ in either. **Phase 0 is deliberately EXEMPT.** Its job scripts are generated from the machine + round config by the materializer, and an ensemble is thousands of cases (one R3 round is 59,393), so archiving them would be both enormous and redundant: the config plus the generator already reproduces them exactly. The exemption covers the PER-CASE scripts only: the ensemble's launcher, its command line and its worklist go in the Phase-0 stem's `run_tracking/` (`phase0-design` Step 3), because a command-line override is reproduced by no config. Phase 5 is different because its handful of variants are hand-designed and hand-repointed, so nothing else records what actually ran. **Copy, never move:** the scheduler reads the operative copy from the run
    directory. Do it BEFORE submitting, as soon as the scripts are final, not at Phase 6.
-   **A PreToolUse gate now holds a submission until this is done** (`.claude/hooks/require-run-skill-before-submit.py`): a `tools/submit_run.py` or full-ensemble `sbatch` for a case is refused unless the model's run skill (`ecosim-run-workflow`, `pflotran-run-workflow`, `ats-run-workflow`, `offline-testing-workflow`) was invoked and the case's `case_template/README.md` was read since the session's newest compaction, and the submitted script and every namelist or deck in the run directory already have byte-identical copies in the stem's `submit_scripts/` (or `run_tracking/submit_scripts/`). `A2MC_RUN_GATE_OVERRIDE="<why>"` on the command lets a case with no run skill or template through.
+   **A PreToolUse gate now holds a submission until this is done** (`.claude/hooks/require-run-skill-before-submit.py`): a `tools/submit_run.py` or full-ensemble `sbatch` for a case is refused unless the model's run skill (`ecosim-run-workflow`, `pflotran-run-workflow`, `ats-run-workflow`, `dvmdostem-run-workflow`, `ecosys-run-workflow`, `offline-testing-workflow`) was invoked and the case's `case_template/README.md` was read since the session's newest compaction, and the submitted script and every namelist or deck in the run directory already have byte-identical copies in the stem's `submit_scripts/` (or `run_tracking/submit_scripts/`). `A2MC_RUN_GATE_OVERRIDE="<why>"` on the command lets a case with no run skill or template through.
    **Why this is a step and not housekeeping.** The run directory is untracked scratch that gets cleaned,
    and the submit script is the only record of **which binary this run was bound to** plus its run-time
    hash assertion. A log stating "V0 gate PASS" with no archived submit script cannot show which

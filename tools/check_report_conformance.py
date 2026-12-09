@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check a report under use_cases/<site>/reports/ against the `write-report` contract.
+"""Check a report under use_cases/<Model>_<Case>/reports/ against the `write-report` contract.
 
 Third checker in the family, and deliberately a SEPARATE tool from
 `check_log_conformance.py` (dev/ana logs) and `check_calibration_log_conformance.py`
@@ -19,10 +19,19 @@ WHAT WOULD MAKE THIS FAIL (named first, per `feedback_a_check_that_cannot_fail`)
   R8  a ROUND report missing its cycle ledger, parameter reference,
       sensitivity figure, next-round plan, or open-questions list              -> WARN
   R9  nothing matched at all (an empty selection reported as success)          -> ERROR
+  R10 a ROUND report without the round's product: a ranked top-N table (first
+      column `rank`, ranks 1 to at least TOP_N_MIN in order), or without an
+      embedded figure whose caption paragraph names that set ("top ten",
+      "top 10")                                                                -> ERROR
+
+A figure's caption file in a report folder (`<figure>.caption.md` or `<figure>_caption.md`, the
+names `tools/check_figure_captions.py` reads) is a companion of the report, not a report, and is
+not checked: it carries no header and no Skills section by design.
 
 R4, R5, R6 and R8 are DATE-SCOPED to reports dated on/after 20260824, the day those became
 contract. Retro-failing 30 existing reports would block unrelated work and teach people to
-pass --no-verify, which is how a gate stops being a gate.
+pass --no-verify, which is how a gate stops being a gate. R10 is dated the same way, from
+TOP_SET_FROM (why it was added: memory/dev_logs_adapterkit/20261128x_A_Round_Report_Must_Carry_Its_Top_Ten_And_Draw_Them.md).
 
 Exit 0 clean / 1 warn / 2 error, the same convention as the other two.
 """
@@ -30,6 +39,8 @@ from __future__ import annotations
 import argparse, pathlib, re, subprocess, sys
 
 REPORT_RE = re.compile(r"use_cases/[^/]+/reports/(\d{8})(z*[a-z])_[^/]+/[^/]+\.md$")
+# A figure caption beside a report, under the names tools/check_figure_captions.py reads.
+CAPTION_RE = re.compile(r"(\.caption|_caption)\.md$")
 NEW_RULES_FROM = "20260824"
 # Tables numbered, never lettered (`write-report`, PI 2026-09-09). Dated like the rules above:
 # reports written before it keep their lettered labels, so the checker is not permanently red.
@@ -58,6 +69,39 @@ ROUND_TITLE = re.compile(r"^#\s+.*round[_ ]?(summary|report)", re.I | re.M)
 # exists to prevent.
 REQUIRED_ROUND_SKILLS = ("summarize-calibration-round", "compare-calibration-rounds",
                          "write-report", "calibration-goal", "calibration-discipline")
+
+# R10, the round's product (`write-report` Section 5): a ranked table of at least TOP_N_MIN
+# parameterizations, and a figure that draws that set. A table of only the runs that met every
+# target is the measured failure: it reads as the product while the ranking stops at the cut.
+TOP_SET_FROM = "20261128"
+TOP_N_MIN = 10
+TOP_SET_CAPTION = re.compile(r"\btop[- ](?:ten|\d+)\b", re.I)
+
+
+def _rank_tables(text: str) -> list:
+    """For each markdown table whose first header cell is `rank`, how many of its rows are numbered
+    1, 2, 3, ... in order from its first data row (a gap or a repeat ends the count)."""
+    lines, counts = text.split("\n"), []
+    for i, ln in enumerate(lines[:-1]):
+        if not (re.match(r"^\|\s*rank\s*\|", ln, re.I) and re.match(r"^\|\s*:?-{3,}", lines[i + 1])):
+            continue
+        n = 0
+        for row in lines[i + 2:]:
+            if not row.lstrip().startswith("|"):
+                break
+            if row.strip().strip("|").split("|")[0].strip() != str(n + 1):
+                break
+            n += 1
+        counts.append(n)
+    return counts
+
+
+def _figure_captions(text: str) -> list:
+    """The paragraph after each embedded figure, where `write-report` puts its **Figure N.** caption."""
+    caps = []
+    for m in re.finditer(r"^!\[[^\]]*\]\([^)]+\)\s*$", text, re.M):
+        caps.append(text[m.end():].lstrip("\n").split("\n\n", 1)[0])
+    return caps
 
 
 def _strip_uncheckable(text: str) -> str:
@@ -94,7 +138,7 @@ def check(path: pathlib.Path, repo: pathlib.Path):
     m = REPORT_RE.search(rel)
     if not m:
         return [f"{rel}: not a report path, or the folder lacks the required same-day letter "
-                f"(expected use_cases/<site>/reports/YYYYMMDDx_<topic>/<file>.md)"], []
+                f"(expected use_cases/<Model>_<Case>/reports/YYYYMMDDx_<topic>/<file>.md)"], []
     date = m.group(1)
     new_rules = date >= NEW_RULES_FROM
     text = path.read_text(errors="replace")
@@ -147,6 +191,22 @@ def check(path: pathlib.Path, repo: pathlib.Path):
                     f"of, not optional citations. If they were not run, the fix is to run them and "
                     f"REDO the report; if they were, name them exactly (backticked) so the claim is "
                     f"greppable and `check_skill_claims.py` can verify it")
+
+            if date >= TOP_SET_FROM:
+                ranks = _rank_tables(text)
+                if not ranks or max(ranks) < TOP_N_MIN:
+                    errs.append(
+                        f"{name}: ROUND report without the round's ranked top-N table: a table whose "
+                        f"first column is 'rank', ranked 1 to at least {TOP_N_MIN} in order on the "
+                        f"criterion the round steered by (longest found: {max(ranks) if ranks else 0}). "
+                        f"`write-report` Section 5: the round's product is its ranked set of "
+                        f"parameterizations, not only the runs that met every target")
+                if not any(TOP_SET_CAPTION.search(c) for c in _figure_captions(text)):
+                    errs.append(
+                        f"{name}: ROUND report with no figure drawing the top set: no embedded "
+                        f"figure's caption names it ('top ten' or 'top {TOP_N_MIN}'). `write-report` "
+                        f"Section 5: the cumulative figure with the set drawn on it, against the "
+                        f"ensemble and every tested run")
 
             # These four ask for a SECTION, not for the word. A bare substring match is a check
             # that cannot fail: "sensitivity" appears in any report that mentions the word once in
@@ -204,10 +264,16 @@ def check(path: pathlib.Path, repo: pathlib.Path):
     return errs, warns
 
 
+#: Every staged markdown file directly in a report folder. Deliberately LOOSER than REPORT_RE: a
+#: folder missing its same-day letter must still be SELECTED, so that check() can refuse it with R1;
+#: selecting with REPORT_RE dropped exactly the report R1 exists to refuse.
+STAGED_RE = re.compile(r"use_cases/[^/]+/reports/[^/]+/[^/]+\.md$")
+
+
 def staged(repo: pathlib.Path):
     out = subprocess.run(["git", "diff", "--cached", "--name-only", "--diff-filter=ACMR"],
                          cwd=repo, capture_output=True, text=True).stdout.split("\n")
-    return [repo / p for p in out if REPORT_RE.search(p)]
+    return [repo / p for p in out if STAGED_RE.search(p) and not CAPTION_RE.search(p)]
 
 
 def main() -> int:
@@ -218,7 +284,7 @@ def main() -> int:
     a = ap.parse_args()
     repo = pathlib.Path(__file__).resolve().parents[1]
 
-    files = staged(repo) if a.staged else [p.resolve() for p in a.paths]
+    files = staged(repo) if a.staged else [p.resolve() for p in a.paths if not CAPTION_RE.search(p.name)]
     if a.staged and not files:
         return 0                                    # nothing staged is a legitimate no-op
     if not files:

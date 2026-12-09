@@ -163,6 +163,28 @@ PFLOTRAN_SPEC = ModelSpec(
         r"^hdf5\.F90$",                # HDF5 Fortran module
         r"^mpif?\.h$",                 # MPI headers
     ),
+    # ---- Configuration concepts (models/base.py CONCEPT_ROLES; plan 20261112e, Part 4.1) ----
+    # Each site config sets the shared A2MC_MODEL_<ROLE> from the variable named here, on the
+    # next line, and A2MC code reads only the shared name.
+    config_bindings={
+        "BINARY": "A2MC_PFLOTRAN_BINARY",
+        "MODULES": "A2MC_PFLOTRAN_MODULES",
+        "RUNTEMPLATE": "A2MC_PFLOTRAN_RUNTEMPLATE",
+        "PRE_RUN_HOOK": "A2MC_PFLOTRAN_PRE_RUN_HOOK",
+        "POST_RUN_HOOK": "A2MC_PFLOTRAN_POST_RUN_HOOK",
+        "COMMIT": "A2MC_PFLOTRAN_COMMIT",
+    },
+    config_not_applicable={
+        "BINARY_SHA256": ("PFLOTRAN has no binary hash checked at run time: its runs are "
+                          "bound to the round's recorded binary at submission, by "
+                          "tools/submit_run.py through tools/round_binary.py, and no job "
+                          "script checks a hash when it runs."),
+    },
+
+    # ---- Setup inputs (tools/setup_fingerprint.py): the base input folder, the input deck and
+    # the thermodynamic database the deck reads ----
+    setup_inputs=("A2MC_BASE_INPUT_DIR", "A2MC_PFLOTRAN_DECK", "A2MC_PFLOTRAN_DATABASE"),
+
     # ---- Declared non-applicability (tools/validate_adapter_parity.py) ----
     # BLANKET declaration: this spec is partial ON PURPOSE (see the module docstring),
     # so the parity gate would otherwise report ~15 fields the onboarding arc has not

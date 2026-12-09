@@ -1,5 +1,7 @@
 # =============================================================================
-# Validation Targets — TEMPLATE
+# Calibration Targets — TEMPLATE
+# Calibration targets only: every target here is scored. Validation data, the observations a
+# round checks but never scores, stay out of this file (validation/data/README.md).
 # =============================================================================
 # Copy this file to use_cases/<YourSite>/validation/targets.yaml and edit.
 #

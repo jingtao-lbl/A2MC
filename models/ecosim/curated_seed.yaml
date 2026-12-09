@@ -309,9 +309,9 @@ mechanisms:
       set by OSMO and nonstructural solutes. The same stress sets photosynthesis (RSL, non-stomatal factor)
       and the transpiration resistance.
     code_reference: f90src/Plant_bgc/StomatesMod.F90:268 (StomatalDynamics); f90src/Plant_bgc/StomatesMod.F90:1059-1065
-      (PhotoActivePFT); f90src/Plant_bgc/GrosubsMod.F90:548-556 (StagePlantForGrowth); f90src/Plant_bgc/PlantMathFuncMod.F90:69-72
+      (PhotoActivePFT); f90src/Plant_bgc/GrosubsMod.F90:549-557 (StagePlantForGrowth); f90src/Plant_bgc/PlantMathFuncMod.F90:69-72
       (update_osmo_turg_pressure); f90src/Plant_bgc/PlantMathFuncMod.F90:569-570 (CalcStomataResist4H2O);
-      f90src/Plant_bgc/PhotoSynsMod.F90:139-152 (ComputeGPP_C3); f90src/Plant_bgc/UptakesMod.F90:899 (CanopyEnergyH2OIter_func);
+      f90src/Plant_bgc/PhotoSynsMod.F90:139-152 (ComputeGPP_C3); f90src/Plant_bgc/UptakesMod.F90:900 (CanopyEnergyH2OIter_func);
       f90src/Plant_bgc/InitPlantMod.F90:189-190 (InitShootGrowth)
     doc_reference: ecosim-codebase-wiki-cb243228/plant_bgc/photosynthesis_and_respiration.md
     parameters:
@@ -546,7 +546,7 @@ mechanisms:
     description: 'Prescribed organ N:C and P:C used to price and build new growth: leaf and sheath ratios
       after emergence (root ratios before), stalk, reserve (also for the grain partition), husk and ear
       exactly; leaf ratios are maxima scaled by nonstructural N,P status.'
-    code_reference: f90src/Plant_bgc/GrosubsMod.F90:463-468 (StagePlantForGrowth); f90src/Plant_bgc/PlantBranchMod.F90:392-408
+    code_reference: f90src/Plant_bgc/GrosubsMod.F90:464-469 (StagePlantForGrowth); f90src/Plant_bgc/PlantBranchMod.F90:392-408
       (BranchBiomAllocate); f90src/Plant_bgc/PlantBranchMod.F90:517-533 (UpdateBranchAllometry); f90src/Plant_bgc/PlantBranchMod.F90:542-552
       (UpdateBranchAllometry)
     doc_reference: ecosim-codebase-wiki-cb243228/plant_bgc/growth_and_allocation.md
@@ -590,10 +590,10 @@ mechanisms:
       fine-root axial (ARSRA, RVSR, RRAD2M), primary axial (ARSRA, RVSR) and stalk axial (RSSA) resistances
       in series with a soil resistance give each rooted layer's conductance for water uptake; layers act
       in parallel.
-    code_reference: f90src/Plant_bgc/UptakesMod.F90:1279-1280 (CalcPlantHydroResistance); f90src/Plant_bgc/UptakesMod.F90:1290-1291
-      (CalcPlantHydroResistance); f90src/Plant_bgc/UptakesMod.F90:1302-1316 (CalcPlantHydroResistance);
-      f90src/Plant_bgc/UptakesMod.F90:1324-1335 (CalcPlantHydroResistance); f90src/Ecosim_mods/StartqMod.F90:580-583
-      (InitPlantPhenoMorphoBio); f90src/Ecosim_mods/StartqMod.F90:536-549 (InitDimensionsandUptake); f90src/Plant_bgc/UptakesMod.F90:985-993
+    code_reference: f90src/Plant_bgc/UptakesMod.F90:1282-1283 (CalcPlantHydroResistance); f90src/Plant_bgc/UptakesMod.F90:1293-1294
+      (CalcPlantHydroResistance); f90src/Plant_bgc/UptakesMod.F90:1305-1319 (CalcPlantHydroResistance);
+      f90src/Plant_bgc/UptakesMod.F90:1327-1338 (CalcPlantHydroResistance); f90src/Ecosim_mods/StartqMod.F90:580-583
+      (InitPlantPhenoMorphoBio); f90src/Ecosim_mods/StartqMod.F90:536-549 (InitDimensionsandUptake); f90src/Plant_bgc/UptakesMod.F90:986-994
       (CanopyEnergyH2OIter_func)
     doc_reference: ecosim-codebase-wiki-2dea74d9/plant_bgc/index.md
     parameters:
@@ -666,7 +666,7 @@ mechanisms:
     code_reference: f90src/Plant_bgc/RootMod.F90:1577 (GrowRootMycoAxes); f90src/Plant_bgc/RootMod.F90:1599
       (GrowRootMycoAxes); f90src/Plant_bgc/RootMod.F90:688-758 (Grow2ndRootAxes); f90src/Plant_bgc/RootMod.F90:829-847
       (Grow2ndRootAxes); f90src/Plant_bgc/RootMod.F90:1889-1997 (Grow1stRootElongZoneLayL); f90src/Plant_bgc/RootMod.F90:5732-5802
-      (SummarizeRootSink); f90src/Plant_bgc/PlantPhenolMod.F90:374-379 (root_shoot_branching); f90src/Plant_bgc/GrosubsMod.F90:514-533
+      (SummarizeRootSink); f90src/Plant_bgc/PlantPhenolMod.F90:374-379 (root_shoot_branching); f90src/Plant_bgc/GrosubsMod.F90:515-534
       (StagePlantForGrowth)
     doc_reference: ecosim-codebase-wiki-2dea74d9/plant_bgc/growth_and_allocation.md
     parameters:
@@ -947,8 +947,8 @@ mechanisms:
       (ComputRAutoAfEmergence); f90src/Plant_bgc/PlantBranchMod.F90:3220-3246 (ComputRAutoAfEmergence);
       f90src/Plant_bgc/PlantBranchMod.F90:3288-3296 (ComputRAutoAfEmergence); f90src/Plant_bgc/PlantBranchMod.F90:3381-3397
       (ComputRAutoB4Emergence); f90src/Plant_bgc/PlantBranchMod.F90:3492-3497 (ComputRAutoB4Emergence);
-      f90src/Plant_bgc/PlantBranchMod.F90:512-516 (UpdateBranchAllometry); f90src/Plant_bgc/GrosubsMod.F90:501-507
-      (StagePlantForGrowth); f90src/Plant_bgc/PlantMathFuncMod.F90:166-177 (calc_plant_maint_tempf); f90src/Plant_bgc/UptakesMod.F90:1619-1624
+      f90src/Plant_bgc/PlantBranchMod.F90:512-516 (UpdateBranchAllometry); f90src/Plant_bgc/GrosubsMod.F90:502-508
+      (StagePlantForGrowth); f90src/Plant_bgc/PlantMathFuncMod.F90:166-177 (calc_plant_maint_tempf); f90src/Plant_bgc/UptakesMod.F90:1622-1627
       (SetCanopyGrowthFuncs); f90src/Plant_bgc/PlantNonstElmDynMod.F90:442-443 (ShootRootElmTransfer); f90src/Plant_bgc/PlantBranchMod.F90:3820-3829
       (RemobilizeBranch)
     doc_reference: ecosim-codebase-wiki-cb243228/plant_bgc/photosynthesis_and_respiration.md
@@ -981,7 +981,7 @@ mechanisms:
       nodes.'
     code_reference: f90src/Plant_bgc/PlantBranchMod.F90:3578-3582 (GrowLeavesOnBranch); f90src/Plant_bgc/PlantBranchMod.F90:3662-3665
       (GrowPetolShethOnBranch); f90src/Plant_bgc/PlantBranchMod.F90:3731-3733 (GrowStalkOnBranch); f90src/Plant_bgc/PlantBranchMod.F90:426-429
-      (BranchBiomAllocate); f90src/Plant_bgc/GrosubsMod.F90:546 (StagePlantForGrowth)
+      (BranchBiomAllocate); f90src/Plant_bgc/GrosubsMod.F90:547 (StagePlantForGrowth)
     doc_reference: ecosim-codebase-wiki-cb243228/plant_bgc/growth_and_allocation.md
     parameters:
     - SLA1
@@ -1063,9 +1063,9 @@ mechanisms:
     description: Hourly per-PFT C, N, P budget check that aborts the run on error, plus the balance-only
       root totals that cover layer MaxNumRootLays+1, the default-off root-clamp conservation switch and
       the default-off dying-stand guard.
-    code_reference: f90src/Plant_bgc/PlantBalMod.F90:845-854 (CheckPlantBalanceZ); f90src/Plant_bgc/PlantBalMod.F90:874-877
-      (CheckPlantBalanceZ); f90src/Plant_bgc/PlantBalMod.F90:905 (CheckPlantBalanceZ); f90src/Plant_bgc/PlantBalMod.F90:630-683
-      (SumRootPoolsForBalance); f90src/Plant_bgc/PlantBalMod.F90:709-711 (EnterPlantBalance); f90src/Plant_bgc/RootMod.F90:3252-3271
+    code_reference: f90src/Plant_bgc/PlantBalMod.F90:865-874 (CheckPlantBalanceZ); f90src/Plant_bgc/PlantBalMod.F90:894-897
+      (CheckPlantBalanceZ); f90src/Plant_bgc/PlantBalMod.F90:925 (CheckPlantBalanceZ); f90src/Plant_bgc/PlantBalMod.F90:637-691
+      (SumRootPoolsForBalance); f90src/Plant_bgc/PlantBalMod.F90:699-703 (RootAcctLayerEnd); f90src/Plant_bgc/PlantBalMod.F90:729-731 (EnterPlantBalance); f90src/Plant_bgc/RootMod.F90:3252-3271
       (GrowFibrous1stRootAxes); f90src/Plant_bgc/RootMod.F90:3326-3342 (ChargeRootDeficitUpAxis); f90src/Modelconfig/EcoSIMCtrlMod.F90:41-46
       (<module scope>)
     parameters:
@@ -1143,7 +1143,7 @@ mechanisms:
       leaves the soil as a solute sink and enters root nonstructural N and P.
     code_reference: f90src/Plant_bgc/NutUptakeMod.F90:1255-1275 (UptakeMineralNitrogen); f90src/Plant_bgc/NutUptakeMod.F90:765-818
       (UptakeNH4); f90src/Plant_bgc/NutUptakeMod.F90:577-626 (UptakeNO3); f90src/Plant_bgc/NutUptakeMod.F90:1117-1149
-      (UptakeH2PO4); f90src/Plant_bgc/ExtractsMod.F90:273 (TotalGasandSoluteUptake); f90src/Plant_bgc/ExtractsMod.F90:294-296
+      (UptakeH2PO4); f90src/Plant_bgc/ExtractsMod.F90:284 (TotalGasandSoluteUptake); f90src/Plant_bgc/ExtractsMod.F90:305-307
       (TotalGasandSoluteUptake); f90src/Transport/Nonsalt/InitNoSaltTransportMod.F90:459-466 (StageSoilFluxes);
       f90src/Plant_bgc/RootMod.F90:5682-5693 (SummarizeRootSink)
     doc_reference: ecosim-codebase-wiki-cb243228/microbial_bgc/soil_plant_nutrient_coupling.md
@@ -1176,7 +1176,7 @@ mechanisms:
     - Plant_N_pft
     - Plant_P_pft
     notes: Root share FNH4X = AMAX1(FracMinRoot4Uptake, RootNH4DmndSoilPrev/RNH4EcoDmndSoilPrev); the ecosystem
-      demand sums root demand (ExtractsMod.F90:294-296) and microbial demand (RedistMod.F90:1471-1473) and
+      demand sums root demand (ExtractsMod.F90:305-307) and microbial demand (RedistMod.F90:1471-1473) and
       is lagged one hour (Hour1Mod.F90:1249-1254), so microbial immobilization demand lowers the roots'
       accessible share and vice versa. Accessible mass ZNH4X = AZMAX1(FNH4X*(trcs_solml_vr(ids_NH4,L) -
       ZNH4M)). Uptake is further limited by root nonstructural C (FCUP), N and P status (FZUP, FPUP) and
@@ -1268,7 +1268,7 @@ mechanisms:
       transpiration plus interception evaporation and sublimation over active PFTs.
     code_reference: f90src/Balances/RedistMod.F90:408-410 (HandleSurfaceBoundary); f90src/Modelforc/YearMod.F90:68
       (SetAnnualAccumlators); f90src/HydroTherm/SurfPhys/SurfPhysMod.F90:1096 (AccumWaterVaporHeatFluxesM);
-      f90src/HydroTherm/SurfPhys/SurfPhysMod.F90:1596 (SumAftEnergyBalanceM); f90src/Plant_bgc/ExtractsMod.F90:398
+      f90src/HydroTherm/SurfPhys/SurfPhysMod.F90:1596 (SumAftEnergyBalanceM); f90src/Plant_bgc/ExtractsMod.F90:409
       (ExtractCanopyFluxes)
     doc_reference: ecosim-codebase-wiki-cb243228/hydrotherm/surface_energy_balance_and_snow.md
     parameters: []
@@ -1288,9 +1288,9 @@ mechanisms:
       less any interception evaporation already taken, VPLeaf from the Kelvin relation on canopy water potential;
       Rs from CalcStomataResist4H2O = Rmin + (Rcut - Rmin)*exp(-turgor/RCS); solved jointly with canopy
       temperature and the root-uptake water balance.
-    code_reference: f90src/Plant_bgc/UptakesMod.F90:857 (CanopyEnergyH2OIter_func); f90src/Plant_bgc/UptakesMod.F90:899
+    code_reference: f90src/Plant_bgc/UptakesMod.F90:858 (CanopyEnergyH2OIter_func); f90src/Plant_bgc/UptakesMod.F90:900
       (CanopyEnergyH2OIter_func); f90src/Plant_bgc/PlantMathFuncMod.F90:569-570 (CalcStomataResist4H2O);
-      f90src/Plant_bgc/UptakesMod.F90:832 (CanopyEnergyH2OIter_func); f90src/Plant_bgc/PlantMathFuncMod.F90:71-72
+      f90src/Plant_bgc/UptakesMod.F90:833 (CanopyEnergyH2OIter_func); f90src/Plant_bgc/PlantMathFuncMod.F90:71-72
       (update_osmo_turg_pressure); f90src/Ecosim_mods/StartqMod.F90:176 (InitShootGrowth)
     doc_reference: ecosim-codebase-wiki-cb243228/hydrotherm/surface_energy_balance_and_snow.md
     parameters:
@@ -1310,13 +1310,13 @@ mechanisms:
       never with canopy air VPQ_col/TKQ_col, which only the ground, litter and snow see. RSMX enters as
       H2OCuticleResist_pft = RSMX/3600 (StartqMod.F90:176; InitPlantMod.F90:189), the closed-stomata ceiling
       Rcut; RCS is the e-folding turgor in Stomata_Stress = exp(-PSICanopyTurg/RCS) (PlantMathFuncMod.F90:569);
-      OSMO sets osmotic potential and hence turgor (PlantMathFuncMod.F90:71-72, called at UptakesMod.F90:832).
+      OSMO sets osmotic potential and hence turgor (PlantMathFuncMod.F90:71-72, called at UptakesMod.F90:833).
       Rmin comes from the photosynthesis-limited CO2 resistance (StomatesMod.F90:1065, PhotoActivePFT),
-      all branches. Rb = RawCanopy2Atm_pft with the Richardson clamp (UptakesMod.F90:822); footprint FracGridPFTCovered
-      (UptakesMod.F90:185). A PFT that is not hydro-active (not emerged, no leaf area/PAR, roots above seed)
-      has zero transpiration (HandleBareSoil, UptakesMod.F90:1413), and non-convergence with DIFF>0.5 zeroes
-      it for the hour (HandlingDivergence, UptakesMod.F90:610). Dew (EX>0) suppresses transpiration that
-      iteration (UptakesMod.F90:866). Root hydraulics: topic 03, plant_bgc/roots_and_uptake.md section 8.
+      all branches. Rb = RawCanopy2Atm_pft with the Richardson clamp (UptakesMod.F90:823); footprint FracGridPFTCovered
+      (UptakesMod.F90:186). A PFT that is not hydro-active (not emerged, no leaf area/PAR, roots above seed)
+      has zero transpiration (HandleBareSoil, UptakesMod.F90:1416), and non-convergence with DIFF>0.5 zeroes
+      it for the hour (HandlingDivergence, UptakesMod.F90:611). Dew (EX>0) suppresses transpiration that
+      iteration (UptakesMod.F90:867). Root hydraulics: topic 03, plant_bgc/roots_and_uptake.md section 8.
       Stomatal mechanism: Turgor_Based_Stomatal_Stress.'
     _source: wiki-audit-cb243228
   Canopy_Interception_Evaporation:
@@ -1324,8 +1324,8 @@ mechanisms:
       class) times leaf+stalk area, snow is unloaded by wind and above 270 K; held water evaporates at EX*Rb/(Rb+ResistLeafSurf),
       first liquid then sublimation of held snow, and condensation goes to the canopy surface as dew.
     code_reference: f90src/HydroTherm/CanopyPhys/CanopyHydroMod.F90:57-63 (CanopyInterceptPrecip); f90src/HydroTherm/CanopyPhys/CanopyHydroMod.F90:69-75
-      (CanopyInterceptPrecip); f90src/Plant_bgc/UptakesMod.F90:858 (CanopyEnergyH2OIter_func); f90src/Plant_bgc/UptakesMod.F90:876
-      (CanopyEnergyH2OIter_func); f90src/Plant_bgc/UptakesMod.F90:882-886 (CanopyEnergyH2OIter_func); f90src/Plant_bgc/UptakesMod.F90:1524-1525
+      (CanopyInterceptPrecip); f90src/Plant_bgc/UptakesMod.F90:859 (CanopyEnergyH2OIter_func); f90src/Plant_bgc/UptakesMod.F90:877
+      (CanopyEnergyH2OIter_func); f90src/Plant_bgc/UptakesMod.F90:883-887 (CanopyEnergyH2OIter_func); f90src/Plant_bgc/UptakesMod.F90:1527-1528
       (UpdatePlantWaterVars)
     doc_reference: ecosim-codebase-wiki-cb243228/hydrotherm/surface_energy_balance_and_snow.md
     parameters:
@@ -1343,7 +1343,7 @@ mechanisms:
       FoliarWatRetcap = 5.0E-4/2.5E-4/2.5E-4 for classes 0/1/2 (CanopyHydroMod.F90:19,57); ISNTYP (PlantInfoMod.F90:1745;
       copied :741) indexes FoliarSnowRetcap = 1E-4/2E-4/3E-4/2E-3/7E-3 (CanopyHydroMod.F90:20,58). ResistLeafSurf
       = 0.0139 h/m (UptakePars.F90:47), hard-coded. Evaporation is bounded by the water held at the START
-      of the hour (UptakesMod.F90:871,876); this hour''s interception joins the store afterwards (:1524),
+      of the hour (UptakesMod.F90:872,877); this hour''s interception joins the store afterwards (:1527),
       so rain that falls on a dry canopy cannot evaporate the same hour. Held water never drains. The comment
       "No snofall intercepation" at CanopyHydroMod.F90:48 is stale: snow interception is live.'
     _source: wiki-audit-cb243228
@@ -1464,7 +1464,7 @@ mechanisms:
     notes: NLF_col is the shallowest layer whose ice fraction ever exceeded 0.9 (WatsubMod.F90:184-187),
       initialised to 0 (GridDataType.F90:40) and never reset. In a column that has never frozen the sweep
       DO N3=NLF_col,NUM_col,-1 executes zero times, so ebullition is silently off even with ldo_transpt_bubbling
-      = .true. (EcoSIMCtrlMod.F90:83); after a freeze it always starts from that layer. Same at 2dea74d9.
+      = .true. (EcoSIMCtrlMod.F90:98); after a freeze it always starts from that layer. Same at 2dea74d9.
       Hard-coded damping 0.5; no file parameter.
     _source: wiki-audit-cb243228
   Harvest_Cutting_Partition:
@@ -1475,13 +1475,13 @@ mechanisms:
       NBP debit) and the rest goes to surface litter, or for woody plants partly back to standing dead.
       Standing dead then decays to surface litter at a fixed hourly rate scaled by the canopy-growth temperature
       function.
-    code_reference: f90src/IOutils/PlantInfoMod.F90:332-349 (ReadPlantMgmtinfo); f90src/Plant_bgc/PlantDisturbsMod.F90:814-816
-      (RemoveBiomByHarvest); f90src/Plant_bgc/PlantDisturbsMod.F90:837-840 (RemoveBiomByHarvest); f90src/Plant_bgc/PlantDisturbsMod.F90:1719-1729
-      (HarvestCanopy); f90src/Plant_bgc/PlantDisturbsMod.F90:1127-1138 (CutBranchStalk); f90src/Plant_bgc/PlantDisturbsMod.F90:265-291
-      (RemoveStandingDead); f90src/Plant_bgc/PlantDisturbsMod.F90:669-680 (ApplyDisturbanceBiomRemoval);
-      f90src/Plant_bgc/PlantDisturbsMod.F90:546-549 (AbvgBiomRemovalByDisturb); f90src/Plant_bgc/PlantDisturbsMod.F90:564-568
-      (AbvgBiomRemovalByDisturb); f90src/Plant_bgc/PlantDisturbsMod.F90:626-630 (AbvgBiomRemovalByDisturb);
-      f90src/Plant_bgc/PlantDisturbsMod.F90:437-462 (LiterfallByDisturbance); f90src/Plant_bgc/GrosubsMod.F90:206-217
+    code_reference: f90src/IOutils/PlantInfoMod.F90:332-349 (ReadPlantMgmtinfo); f90src/Plant_bgc/PlantDisturbsMod.F90:818-820
+      (RemoveBiomByHarvest); f90src/Plant_bgc/PlantDisturbsMod.F90:841-844 (RemoveBiomByHarvest); f90src/Plant_bgc/PlantDisturbsMod.F90:1724-1734
+      (HarvestCanopy); f90src/Plant_bgc/PlantDisturbsMod.F90:1132-1143 (CutBranchStalk); f90src/Plant_bgc/PlantDisturbsMod.F90:268-294
+      (RemoveStandingDead); f90src/Plant_bgc/PlantDisturbsMod.F90:673-684 (ApplyDisturbanceBiomRemoval);
+      f90src/Plant_bgc/PlantDisturbsMod.F90:549-552 (AbvgBiomRemovalByDisturb); f90src/Plant_bgc/PlantDisturbsMod.F90:567-571
+      (AbvgBiomRemovalByDisturb); f90src/Plant_bgc/PlantDisturbsMod.F90:630-634 (AbvgBiomRemovalByDisturb);
+      f90src/Plant_bgc/PlantDisturbsMod.F90:440-465 (LiterfallByDisturbance); f90src/Plant_bgc/GrosubsMod.F90:206-217
       (Live2DeadTransformation)
     doc_reference: ecosim-codebase-wiki-cb243228/balances_and_disturbances/disturbances.md
     parameters: []
@@ -1518,12 +1518,16 @@ mechanisms:
       states. Tillage, harvest thinning, annual death and annual termination remove root mass layer by layer
       too. On a planting day a plant slot that is not active is re-initialised by StartPlants, and
       InitRootMychorMorphoBio zeroes every root pool over all layers 1..NL. Every one of those removal loops
-      ends at MaxNumRootLays, one layer short of NK = MaxNumRootLays + 1, the deepest layer roots grow into.
-    code_reference: f90src/Plant_bgc/LitterFallMod.F90:87-95 (ResetDeadPlant); f90src/Plant_bgc/LitterFallMod.F90:503-517
-      (LiterFallDeadRoots); f90src/Plant_bgc/LitterFallMod.F90:912 (ResetBranchRootStates); f90src/Plant_bgc/InitPlantMod.F90:114-130
-      (StartPlants); f90src/Plant_bgc/InitPlantMod.F90:1045-1062 (InitRootMychorMorphoBio); f90src/Plant_bgc/PlantBalMod.F90:484-488
-      (ZeroGrosub); f90src/Plant_bgc/GrosubsMod.F90:238-245 (Live2DeadTransformation); f90src/Plant_bgc/ExtractsMod.F90:109-117
-      (ExtractLitterfall)
+      ends at RootAcctLayerEnd(), which is MaxNumRootLays by default, one layer short of NK = MaxNumRootLays + 1,
+      the deepest layer roots grow into, so a dead stand's layer-NK roots are erased at replanting with no
+      flux; NK with the default-off namelist switch root_accounting_to_nk on (commit 9136415c), which also
+      carries the hourly litter reset, the litter terms of the plant balance and SumRootBiome to NK and
+      makes ExtractLitterfall read that fixed range instead of the moving MaxSoilLays4Root_pft.
+    code_reference: f90src/Plant_bgc/LitterFallMod.F90:89-97 (ResetDeadPlant); f90src/Plant_bgc/LitterFallMod.F90:506-523
+      (LiterFallDeadRoots); f90src/Plant_bgc/LitterFallMod.F90:922 (ResetBranchRootStates); f90src/Plant_bgc/InitPlantMod.F90:114-130
+      (StartPlants); f90src/Plant_bgc/InitPlantMod.F90:1045-1062 (InitRootMychorMorphoBio); f90src/Plant_bgc/PlantBalMod.F90:490-494
+      (ZeroGrosub); f90src/Plant_bgc/GrosubsMod.F90:239-246 (Live2DeadTransformation); f90src/Plant_bgc/ExtractsMod.F90:118-128
+      (ExtractLitterfall); f90src/Plant_bgc/PlantBalMod.F90:699-703 (RootAcctLayerEnd)
     doc_reference: ecosim-codebase-wiki-cb243228/core/grid_and_mesh.md
     parameters: []
     affects:
@@ -1615,7 +1619,7 @@ outputs:
       a per-PFT net needs CAN_GPP_pft plus CAN_RA_pft (canopy only) plus that PFT''s root respiration.'
     _source: human; wiki-audit-cb243228
     code_location: f90src/IOutils/HistData/HistRegisterPlant.F90:413 (register_hist_plants); f90src/IOutils/HistData/HistUpdatePlant.F90:94
-      (update_hist_plants); f90src/Plant_bgc/GrosubsMod.F90:253 (Live2DeadTransformation); f90src/Plant_bgc/PlantBalMod.F90:101
+      (update_hist_plants); f90src/Plant_bgc/GrosubsMod.F90:254 (Live2DeadTransformation); f90src/Plant_bgc/PlantBalMod.F90:105
       (SumPlantBiome); f90src/APIs/PlantStateTransferMod.F90:243 (ReceivePlantState)
   CAN_GPP_pft:
     description: 'Plant canopy gross CO2 fixation per PFT, gC m-2 h-1, default inactive. GrossCO2Fix_pft/area:
@@ -1642,7 +1646,7 @@ outputs:
     _source: human; wiki-audit-cb243228
     code_location: f90src/IOutils/HistData/HistRegisterPlant.F90:33 (register_hist_plants); f90src/IOutils/HistData/HistUpdatePlant.F90:155
       (update_hist_plants); f90src/APIs/PlantStateTransferMod.F90:123 (ReceivePlantState); f90src/Plant_bgc/PlantBranchMod.F90:3289
-      (ComputRAutoAfEmergence); f90src/Plant_bgc/PlantBalMod.F90:504 (ZeroGrosub)
+      (ComputRAutoAfEmergence); f90src/Plant_bgc/PlantBalMod.F90:510 (ZeroGrosub)
   LEAF_C_pft:
     description: Per-PFT canopy leaf structural carbon, gC m-2, flag A, registered inactive. Filled from
       LeafStrutElms_pft(ielmc) divided by the column area; LeafStrutElms_pft is the branch sum of LeafStrutElms_brch
@@ -1657,7 +1661,7 @@ outputs:
       duration via XRLA/daylength).
     _source: human; wiki-audit-cb243228
     code_location: f90src/IOutils/HistData/HistRegisterPlant.F90:237 (register_hist_plants); f90src/IOutils/HistData/HistUpdatePlant.F90:196
-      (update_hist_plants); f90src/Plant_bgc/PlantBalMod.F90:293 (SumCanopyBiome)
+      (update_hist_plants); f90src/Plant_bgc/PlantBalMod.F90:298 (SumCanopyBiome)
   LEAF_N_pft:
     description: Canopy leaf nitrogen, per PFT.
     direct_drivers:
@@ -1691,7 +1695,7 @@ outputs:
     diagnostic_value: Couples leaf C to light interception. Compare to ECO_LAI_col for the ecosystem sum.
     _source: human; wiki-audit-cb243228
     code_location: f90src/IOutils/HistData/HistRegisterPlant.F90:361 (register_hist_plants); f90src/IOutils/HistData/HistUpdatePlant.F90:214
-      (update_hist_plants); f90src/Plant_bgc/GrosubsMod.F90:653 (AccumulateStates)
+      (update_hist_plants); f90src/Plant_bgc/GrosubsMod.F90:654 (AccumulateStates)
   Plant_C_pft:
     description: 'Per-PFT plant carbon, gC m-2, flag A: (ShootElms_pft(ielmc) + RootElms_pft(ielmc)) divided
       by the column area, i.e. SHOOT_C_pft plus Root_C_pft; nodules are excluded from both.'
@@ -1705,7 +1709,7 @@ outputs:
       ratios.
     _source: human; wiki-audit-cb243228
     code_location: f90src/IOutils/HistData/HistRegisterPlant.F90:225 (register_hist_plants); f90src/IOutils/HistData/HistUpdatePlant.F90:192
-      (update_hist_plants); f90src/Plant_bgc/PlantBalMod.F90:292 (SumCanopyBiome); f90src/Plant_bgc/PlantBalMod.F90:588
+      (update_hist_plants); f90src/Plant_bgc/PlantBalMod.F90:297 (SumCanopyBiome); f90src/Plant_bgc/PlantBalMod.F90:595
       (SumRootBiome)
   Plant_N_pft:
     description: Total plant nitrogen, per PFT.
@@ -1751,7 +1755,7 @@ outputs:
       the uptake surface for N/P. Cross-check RootST_C_pft (structural) vs Root_NONSTC_pft (reserves).
     _source: human; wiki-audit-cb243228
     code_location: f90src/IOutils/HistData/HistRegisterPlant.F90:261 (register_hist_plants); f90src/IOutils/HistData/HistUpdatePlant.F90:203
-      (update_hist_plants); f90src/Plant_bgc/PlantBalMod.F90:588 (SumRootBiome)
+      (update_hist_plants); f90src/Plant_bgc/PlantBalMod.F90:595 (SumRootBiome)
   Root_N_pft:
     description: Root nitrogen, per PFT.
     direct_drivers:
@@ -1813,7 +1817,7 @@ outputs:
     diagnostic_value: 'Production side (Microbial_bgc heterotrophic catabolism + mortality-recycling losses,
       Plant_bgc root/rhizosphere respiration) sets how much CO2 there is; transport side (diffusion/ebullition/wet-deposition,
       all hardcoded constants or site/soil physical properties -- see wiki transport/gas_transport.md) sets
-      how fast it leaves. All calibration leverage lives on the production side. HistDataType.F90:4243 defines
+      how fast it leaves. All calibration leverage lives on the production side. f90src/IOutils/HistData/HistUpdateColumn.F90:242 (update_hist_columns) defines
       this as SurfGasEmiss_all_flx_col(CO2)/AREA_3D * GramPerHr2umolPerSec(CO2) -- a unit conversion of
       SurfGasEmiss_flx_col, since the disturbance-loss adjustment is unconditionally skipped in undisturbed
       runs. `direct_drivers` above were ranked by a Morris screen at EcoSIM_BioCON; that ranking is a PRIOR
@@ -1959,7 +1963,7 @@ outputs:
       + stalk + stalk reserve + husk + ear + grain structural pools + canopy nonstructural pool (plus C4
       node pools for C4 plants).
     code_location: f90src/IOutils/HistData/HistRegisterPlant.F90:211 (register_hist_plants); f90src/IOutils/HistData/HistUpdatePlant.F90:191
-      (update_hist_plants); f90src/Plant_bgc/PlantBalMod.F90:292 (SumCanopyBiome); f90src/Plant_bgc/PlantBalMod.F90:379
+      (update_hist_plants); f90src/Plant_bgc/PlantBalMod.F90:297 (SumCanopyBiome); f90src/Plant_bgc/PlantBalMod.F90:384
       (SumPlantBranchBiome)
     _source: wiki-audit-cb243228
 parameters:
@@ -2196,7 +2200,7 @@ parameters:
     - FCO2
     - OSMO
     calibration_notes: 'Cuticular resistance for H2O (s m-1). Converted at planting (InitPlantMod) and in
-      the first model year (STARTQ, called from drivers/ecosim/EcoSIMAPI.F90:437) to H2OCuticleResist =
+      the first model year (STARTQ, called from drivers/ecosim/EcoSIMAPI.F90:439) to H2OCuticleResist =
       RSMX/3600 (h m-1) and CO2CuticleResist = RSMX*1.56 (s m-1). It is the closed-stomata end of both resistances:
       photosynthesis RSL = RS + (RSMX*1.56 - RS)*Stomata_Stress, and transpiration resistance = min + (RSMX/3600
       - min)*Stomata_Stress; it also caps RS and the minimum resistance. Higher RSMX lowers transpiration
@@ -2239,7 +2243,7 @@ parameters:
       factor TurgEff4CanopyResp = (min(1, turgor - 0.1))**0.25. Its associate in ShootRootElmTransfer is
       never used.
     _source: human; wiki-audit-cb243228
-    code_location: f90src/Plant_bgc/PlantMathFuncMod.F90:71-72 (update_osmo_turg_pressure); f90src/Plant_bgc/UptakesMod.F90:832
+    code_location: f90src/Plant_bgc/PlantMathFuncMod.F90:71-72 (update_osmo_turg_pressure); f90src/Plant_bgc/UptakesMod.F90:833
       (CanopyEnergyH2OIter_func); f90src/Plant_bgc/InitPlantMod.F90:971 (InitPlantHeatWater)
   FCO2:
     category: stomatal
@@ -2265,7 +2269,7 @@ parameters:
       iteration exists.'
     _source: human; wiki-audit-cb243228
     code_location: f90src/Plant_bgc/StomatesMod.F90:268 (StomatalDynamics); f90src/Plant_bgc/StomatesMod.F90:943
-      (PrepPhotosynthesis); f90src/Plant_bgc/PlantBalMod.F90:832 (CheckPlantBalanceZ)
+      (PrepPhotosynthesis); f90src/Plant_bgc/PlantBalMod.F90:852 (CheckPlantBalanceZ)
   XRLA:
     category: phenology
     controls:
@@ -2419,7 +2423,7 @@ parameters:
       value, not CNLF. It is the N SUPPLY into the leaf-protein AMIN1 (coefficient CNWL) and part of the
       leaf N cost in the growth-respiration limit; also floors leaf N withdrawal at 0.33*CNLF*leaf C.
     _source: human; wiki-audit-cb243228
-    code_location: f90src/IOutils/PlantInfoMod.F90:1825 (ReadPlantTraitTable); f90src/Plant_bgc/GrosubsMod.F90:463
+    code_location: f90src/IOutils/PlantInfoMod.F90:1825 (ReadPlantTraitTable); f90src/Plant_bgc/GrosubsMod.F90:464
       (StagePlantForGrowth); f90src/Plant_bgc/PlantBranchMod.F90:499 (UpdateBranchAllometry)
   CNWL:
     category: stoichiometry
@@ -2490,7 +2494,7 @@ parameters:
       on protein, its only effect being the leaf P cost in the growth limit RFP1 (lower CPLF relaxes it).
       Once the P route becomes the smaller one, photosynthetic capacity follows it. Also floors leaf P withdrawal.
     _source: human; wiki-audit-cb243228
-    code_location: f90src/IOutils/PlantInfoMod.F90:1838 (ReadPlantTraitTable); f90src/Plant_bgc/GrosubsMod.F90:464
+    code_location: f90src/IOutils/PlantInfoMod.F90:1838 (ReadPlantTraitTable); f90src/Plant_bgc/GrosubsMod.F90:465
       (StagePlantForGrowth); f90src/Plant_bgc/PlantBranchMod.F90:501 (UpdateBranchAllometry)
   UPMXPO:
     category: nutrient
@@ -2511,6 +2515,24 @@ parameters:
     _source: human; wiki-audit-cb243228
     code_location: f90src/Plant_bgc/NutUptakeMod.F90:1117 (UptakeH2PO4); f90src/Plant_bgc/NutUptakeMod.F90:956
       (UptakeHPO4)
+  INTYP:
+    category: nutrient
+    controls:
+    - Symbiotic_N2_Fixation
+    affects:
+    - RootNodule_N_pft
+    - RootNodule_C_pft
+    - Root_N_FIX_col
+    - Plant_N_pft
+    calibration_notes: N2-fixation type, an integer flag (iPlantNfixType_pft), not a rate. Read by ReadPlantTraitTable
+      (PlantInfoMod.F90:1727). Types 1-3 are root nodules (fast to slow) and 4-6 canopy nodules (ElmIDMod.F90:164-169);
+      0 is no symbiosis. is_root_N2fix (PlantMathFuncMod.F90:302-310) gates root-nodule growth and fixation in
+      RootNodulBiochemistry (NoduleBGCMod.F90:512). Sample it only as a switch between whole types (the adapter
+      sampler's `switch` mode), because the plant-file writer truncates a fraction into the integer variable. Fixed N enters
+      the host only; EcoSIM_Kougarok round 1 measured nodules feeding the deciduous shrub at the evergreen's cost.
+    _source: human; source-verified at 32f5f8c9 for EcoSIM_Kougarok round 2 (decision D17)
+    code_location: f90src/IOutils/PlantInfoMod.F90:1727 (ReadPlantTraitTable); f90src/Plant_bgc/PlantMathFuncMod.F90:302-310
+      (is_root_N2fix); f90src/Plant_bgc/NoduleBGCMod.F90:512 (RootNodulBiochemistry)
   UPKMPO:
     category: nutrient
     controls:
@@ -2583,7 +2605,7 @@ parameters:
     _source: human; wiki-audit-cb243228
     code_location: f90src/IOutils/PlantInfoMod.F90:1827 (ReadPlantTraitTable); f90src/Plant_bgc/PlantBranchMod.F90:395
       (BranchBiomAllocate); f90src/Plant_bgc/PlantBranchMod.F90:522 (UpdateBranchAllometry); f90src/Plant_bgc/PlantBranchMod.F90:543
-      (UpdateBranchAllometry); f90src/Plant_bgc/GrosubsMod.F90:467 (StagePlantForGrowth)
+      (UpdateBranchAllometry); f90src/Plant_bgc/GrosubsMod.F90:468 (StagePlantForGrowth)
   RRAD1M:
     category: roots
     controls:
@@ -2637,8 +2659,8 @@ parameters:
       in code.'
     _source: human; wiki-audit-cb243228
     code_location: f90src/Ecosim_mods/StartqMod.F90:543 (InitDimensionsandUptake); f90src/Ecosim_mods/StartqMod.F90:582
-      (InitPlantPhenoMorphoBio); f90src/Plant_bgc/RootMod.F90:530 (DiagRootGeometry); f90src/Plant_bgc/UptakesMod.F90:528
-      (UpdateRootProperty); f90src/Plant_bgc/UptakesMod.F90:1305 (CalcPlantHydroResistance)
+      (InitPlantPhenoMorphoBio); f90src/Plant_bgc/RootMod.F90:530 (DiagRootGeometry); f90src/Plant_bgc/UptakesMod.F90:529
+      (UpdateRootProperty); f90src/Plant_bgc/UptakesMod.F90:1308 (CalcPlantHydroResistance)
   PORT:
     category: roots
     controls:
@@ -2681,10 +2703,10 @@ parameters:
     - RRAD1M
     calibration_notes: RootRadialResist_pft (radial resistivity per root surface area). Radial resistance
       = RSRR*VLMicP/(fine-root surface*VLWatMicPM), in series with soil and axial terms; layers in parallel.
-      Overwritten with 4e5 only in prescribed-phenology mode coupled to ATS (UptakesMod.F90:485). Mycorrhizal
+      Overwritten with 4e5 only in prescribed-phenology mode coupled to ATS (UptakesMod.F90:486). Mycorrhizal
       radial resistivity is fixed at 1e4. Stored single precision.
     _source: human; wiki-audit-cb243228
-    code_location: f90src/Plant_bgc/UptakesMod.F90:1291 (CalcPlantHydroResistance)
+    code_location: f90src/Plant_bgc/UptakesMod.F90:1294 (CalcPlantHydroResistance)
   RSRA:
     category: roots
     controls: []
@@ -2806,7 +2828,7 @@ parameters:
       with DMRT forms CNRTS, the N allowance per unit growth, so higher CNRT makes root growth N-limited
       sooner; with CNWR sets the maximum root protein concentration (transporter density for uptake).
     _source: human; wiki-audit-cb243228
-    code_location: f90src/Plant_bgc/GrosubsMod.F90:467 (StagePlantForGrowth); f90src/Ecosim_mods/StartqMod.F90:513
+    code_location: f90src/Plant_bgc/GrosubsMod.F90:468 (StagePlantForGrowth); f90src/Ecosim_mods/StartqMod.F90:513
       (InitDimensionsandUptake); f90src/Ecosim_mods/StartqMod.F90:181 (InitShootGrowth)
   CPRT:
     category: stoichiometry
@@ -2824,7 +2846,7 @@ parameters:
     calibration_notes: rPCRootr_pft (gP gC-1). P:C of new root growth and, with DMRT, the P allowance CPRTS.
       Enters the maximum root protein only on the planting-day path (InitPlantMod), not in STARTQ.
     _source: human; wiki-audit-cb243228
-    code_location: f90src/Plant_bgc/GrosubsMod.F90:468 (StagePlantForGrowth); f90src/Ecosim_mods/StartqMod.F90:514
+    code_location: f90src/Plant_bgc/GrosubsMod.F90:469 (StagePlantForGrowth); f90src/Ecosim_mods/StartqMod.F90:514
       (InitDimensionsandUptake)
   RCCZ:
     category: microbial_decomposition
@@ -3112,7 +3134,7 @@ parameters:
     related_to:
     - RSMX
     - OSMO
-    code_location: f90src/Plant_bgc/GrosubsMod.F90:554 (StagePlantForGrowth); f90src/Plant_bgc/PlantMathFuncMod.F90:569
+    code_location: f90src/Plant_bgc/GrosubsMod.F90:555 (StagePlantForGrowth); f90src/Plant_bgc/PlantMathFuncMod.F90:569
       (CalcStomataResist4H2O)
     calibration_notes: 'e-folding turgor for stomatal resistance (MPa), read live at PlantInfoMod.F90:1812.
       Stomata_Stress = EXP(-PSICanopyTurg/RCS), computed twice from the same canopy turgor: once for photosynthesis
@@ -3145,8 +3167,8 @@ parameters:
     - CTC
     code_location: f90src/IOutils/PlantInfoMod.F90:1735 (ReadPlantTraitTable); f90src/Ecosim_mods/StartqMod.F90:450-453
       (PFTThermalAcclimation); f90src/Plant_bgc/InitPlantMod.F90:485-489 (PFTThermalAcclimation); f90src/IOutils/PlantInfoMod.F90:527-528
-      (ReadPlantProperties); f90src/Plant_bgc/StomatesMod.F90:957 (PrepPhotosynthesis); f90src/Plant_bgc/GrosubsMod.F90:501-502
-      (StagePlantForGrowth); f90src/Plant_bgc/UptakesMod.F90:1619-1620 (SetCanopyGrowthFuncs); f90src/Plant_bgc/PlantPhenolMod.F90:1056-1057
+      (ReadPlantProperties); f90src/Plant_bgc/StomatesMod.F90:957 (PrepPhotosynthesis); f90src/Plant_bgc/GrosubsMod.F90:502-503
+      (StagePlantForGrowth); f90src/Plant_bgc/UptakesMod.F90:1622-1623 (SetCanopyGrowthFuncs); f90src/Plant_bgc/PlantPhenolMod.F90:1056-1057
       (CalcPhenolEnvfactor); f90src/Modelforc/WthrMod.F90:476-477 (CorrectClimate)
     calibration_notes: 'Thermal adaptation zone, read live by ReadPlantTraitTable. Labelled a zone (display
       bands 1 arctic/boreal to 5 tropical), but every physics use treats it as a real number, so fractional
@@ -3285,7 +3307,7 @@ parameters:
     code_location: f90src/IOutils/PlantInfoMod.F90:1756 (ReadPlantTraitTable); f90src/Plant_bgc/PlantPhenolMod.F90:870
       (ColdDeciduousBranchPhenology); f90src/Plant_bgc/PlantPhenolMod.F90:730 (ColdDroughtDeciduPhenology);
       f90src/Plant_bgc/PlantBranchMod.F90:772 (CalcPartitionCoeff); f90src/Plant_bgc/PlantBranchMod.F90:2144-2148
-      (GrainFillOnBranch); f90src/Plant_bgc/UptakesMod.F90:1635 (SetCanopyGrowthFuncs)
+      (GrainFillOnBranch); f90src/Plant_bgc/UptakesMod.F90:1638 (SetCanopyGrowthFuncs)
     calibration_notes: Chilling temperature [oC]. Before leaf-out is reached each hour below CTC removes
       1 h (cold deciduous) or 1.5 h (cold+drought, also on low turgor) of leaf-out credit; it gates hourly
       remobilization of cold-deciduous perennials (canopy temperature < CTC); seed loss before the seed-number
@@ -3337,7 +3359,7 @@ parameters:
     related_to:
     - CNLF
     - CNSTK
-    code_location: f90src/IOutils/PlantInfoMod.F90:1826 (ReadPlantTraitTable); f90src/Plant_bgc/GrosubsMod.F90:465
+    code_location: f90src/IOutils/PlantInfoMod.F90:1826 (ReadPlantTraitTable); f90src/Plant_bgc/GrosubsMod.F90:466
       (StagePlantForGrowth); f90src/Plant_bgc/PlantBranchMod.F90:500 (UpdateBranchAllometry)
     calibration_notes: 'Petiole/sheath N:C [gN gC-1], applied exactly (not a maximum) after emergence: Growth(N,petiole)
       = Growth(C,petiole)*CNSHE, and part of the shoot N cost CNSHX in the growth limit. Not blended with
@@ -3389,7 +3411,7 @@ parameters:
     - RVSR
     - RRAD2M
     - RSSA
-    code_location: f90src/Ecosim_mods/StartqMod.F90:580 (InitPlantPhenoMorphoBio); f90src/Plant_bgc/UptakesMod.F90:1310
+    code_location: f90src/Ecosim_mods/StartqMod.F90:580 (InitPlantPhenoMorphoBio); f90src/Plant_bgc/UptakesMod.F90:1313
       (CalcPlantHydroResistance)
     calibration_notes: 'AlphaVesselAxialResist_pft (dimensionless lumen-to-vessel corrector), read only
       by the live table reader. RootSingleVesselRstAxial_pft = ARSRA*Rax_ref*(1e-6/RVSR)**4 and Root2ndAxialResist_pft
@@ -3432,7 +3454,7 @@ parameters:
     related_to:
     - ARSRA
     - RVSR
-    code_location: f90src/Plant_bgc/UptakesMod.F90:1309 (CalcPlantHydroResistance)
+    code_location: f90src/Plant_bgc/UptakesMod.F90:1312 (CalcPlantHydroResistance)
     calibration_notes: StalkAxialResist_pft (MPa h m-4), read only by the live table reader. Stalk term
       = max(0, RSSA*0.8*live canopy height/(FRADW*primary axes in layer)), FRADW = 1e4*(max(0.5, 1+PSICanopy/EMODW))**4,
       added to the primary axial resistance of every rooted layer.
@@ -3811,9 +3833,10 @@ parameters:
     calibration_notes: Layer number of the maximum rooting depth, read into MaxNumRootLays_col; NK = NJ
       + 1. In the default dynamic-phenology mode PlantAPISend passes MaxNumRootLays = NJ and NK to the plant
       model (SendPlantColumnInputs), which loops over layers to MaxNumRootLays in growth, litterfall and
-      the root totals of the mass balance, and lets a primary-root tip raise MaxSoilLays4Root_pft up to
-      NK (GetInLayerRootDepth). Under ldo_sp_mode PlantUptakeAPISend sets MaxNumRootLays = NL instead.
+      the root totals of the mass balance (root removal, litter bookkeeping and the root totals reach NK
+      only with the switch root_accounting_to_nk on), and lets a primary-root tip raise MaxSoilLays4Root_pft
+      up to NK (GetInLayerRootDepth). Under ldo_sp_mode PlantUptakeAPISend sets MaxNumRootLays = NL instead.
     code_location: f90src/IOutils/readimod.F90:454 (readTopoNC); f90src/IOutils/readimod.F90:460 (readTopoNC);
       f90src/APIs/PlantColumnTransferMod.F90:194-197 (SendPlantColumnInputs); f90src/Plant_bgc/RootMod.F90:5459
-      (GetInLayerRootDepth); f90src/Plant_bgc/PlantBalMod.F90:572 (SumRootBiome)
+      (GetInLayerRootDepth); f90src/Plant_bgc/PlantBalMod.F90:579 (SumRootBiome)
     _source: wiki-audit-cb243228

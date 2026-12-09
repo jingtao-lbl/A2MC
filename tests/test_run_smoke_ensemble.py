@@ -83,3 +83,57 @@ def test_a_missing_file_does_not_raise(tmp_path):
     p = tmp_path / "nope.in"
     assert _is_netcdf(p) is False
     assert _input_file_vars(p) is None
+
+
+# ---- the corners of a per-plant-type list ----------------------------------------------------
+# The generic path read the list with names only and wrote every value to slot 1 of the grouping
+# axis, so on a list carrying one parameter for several plant types the last row of each name won
+# and landed on slot 1 (measured on EcoSIM_Kougarok's round-1 list: CHL 0.05, moss's lower bound,
+# in the evergreen's slot). It now stages through run_corner_smoke, which keeps each row's slot.
+
+PER_TYPE_LIST = (
+    "name,pft,lower_bound,upper_bound,bound_source\n"
+    "CHL,1,0.06,0.20,provisional: test\n"
+    "CHL,5,0.05,0.12,provisional: test\n"
+    "PORT,3,0.05,0.33,provisional: test\n"
+)
+
+
+def test_each_row_keeps_its_own_slot_in_the_corners(tmp_path):
+    from scripts.run_smoke_ensemble import corner_matrix
+    p = tmp_path / "list.csv"
+    p.write_text(PER_TYPE_LIST)
+    names, X = corner_matrix(p)
+    assert names == ["CHL_1", "CHL_5", "PORT_3"]
+    assert X[0].tolist() == [0.06, 0.05, 0.05] and X[1].tolist() == [0.20, 0.12, 0.33]
+
+
+def test_a_model_without_its_own_script_is_staged_through_run_corner_smoke(tmp_path, monkeypatch):
+    import scripts.run_smoke_ensemble as rse
+    lst, base = tmp_path / "list.csv", tmp_path / "base.nc"
+    lst.write_text(PER_TYPE_LIST)
+    base.write_bytes(NETCDF3_MAGIC)
+    monkeypatch.setenv("A2MC_BASE_PARAM_FILE", str(base))
+    monkeypatch.setattr(rse, "_compat_missing", lambda *a, **k: [])
+    seen = {}
+    monkeypatch.setattr(rse, "run_corner_smoke",
+                        lambda model, argv=None, **k: seen.update(model=model, argv=argv) or 0)
+    rc = rse.main(["--model", "ecosim", "--run-root", str(tmp_path / "runs"), "--param-list", str(lst),
+                   "--dry-run"])
+    assert rc == 0 and seen["model"] == "ecosim"
+    a = seen["argv"]
+    assert a[a.index("--param-list") + 1] == str(lst) and a[a.index("--base-param") + 1] == str(base)
+    assert "--dry-run" in a
+
+
+def test_a_compat_failure_stages_nothing(tmp_path, monkeypatch):
+    import scripts.run_smoke_ensemble as rse
+    lst, base = tmp_path / "list.csv", tmp_path / "base.nc"
+    lst.write_text(PER_TYPE_LIST)
+    base.write_bytes(NETCDF3_MAGIC)
+    monkeypatch.setenv("A2MC_BASE_PARAM_FILE", str(base))
+    monkeypatch.setattr(rse, "_compat_missing", lambda *a, **k: ["XYZ"])
+    called = []
+    monkeypatch.setattr(rse, "run_corner_smoke", lambda *a, **k: called.append(1) or 0)
+    rc = rse.main(["--model", "ecosim", "--run-root", str(tmp_path / "runs"), "--param-list", str(lst)])
+    assert rc == 2 and not called

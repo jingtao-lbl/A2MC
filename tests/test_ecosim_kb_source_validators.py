@@ -19,7 +19,9 @@ the knowledge base to EcoSIM `cb243228` (2026-10-15):
   * A tested parameter the model never reads, that the seed does not declare inert, must fail the
     tested-parameter check, while one the seed declares inert must pass.
 
-Needs the EcoSIM checkout at the active profile's commit ($A2MC_MODEL_PATH); skipped without it.
+Needs a clone that holds the active profile's commit, found the way the checkers find one
+(`find_checkout` in tools/kb_profile.py: $A2MC_MODEL_PATH, then the checkouts the tracked site configs
+name); skipped only when no such clone is on the machine.
 
 The cb243228 re-anchor and the defects behind the dated notes above: `memory/dev_logs_adapterkit/20261015a_The_EcoSIM_Knowledge_Base_Moves_To_The_Binary_R2_Runs.md`.
 """
@@ -40,10 +42,11 @@ PY = sys.executable
 
 from tools.ecosim_param_source_map import (Source, active_ecosim_profile, file_reads,  # noqa: E402
                                            find_citations, resolve_citation, resolve_param)
+from tools.kb_profile import find_checkout  # noqa: E402
 
-MODEL = os.environ.get("A2MC_MODEL_PATH", "")
 PROFILE, MS = active_ecosim_profile(REPO)
 COMMIT = MS["model_commit_built"]
+MODEL = find_checkout(MS)[0] or ""
 
 
 def _has_commit() -> bool:
@@ -187,6 +190,36 @@ def test_tested_param_check_accepts_a_declared_inert_parameter(tmp_path):
     r = _run(["tools/check_ecosim_tested_params_in_kb.py", "--param-list", str(pl), "--only", "S1,G1,G2"],
              tmp_path)
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+def _run_without_model_path(args):
+    env = {k: v for k, v in os.environ.items() if k != "A2MC_MODEL_PATH"}
+    return subprocess.run([PY, *args], cwd=REPO, env=env, capture_output=True, text=True)
+
+
+def test_tested_param_check_finds_its_checkout_without_the_env_var(tmp_path):
+    """A pre-commit or a setup check has no model config sourced: the checkout comes from the
+    milestone (find_checkout), so the same declared-inert case still passes. Before, it exited 2."""
+    pl = _param_list(tmp_path, "RSRA")
+    r = _run_without_model_path(["tools/check_ecosim_tested_params_in_kb.py", "--param-list", str(pl),
+                                 "--only", "S1,G1,G2"])
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_tested_param_check_reports_a_missing_list_as_not_checked(tmp_path):
+    """A placeholder list path is a check that did not run (exit 2), not a parameter that failed."""
+    r = _run(["tools/check_ecosim_tested_params_in_kb.py", "--param-list", str(tmp_path / "<case>.csv")],
+             tmp_path)
+    assert r.returncode == 2 and "NOT CHECKED" in r.stdout, r.stdout + r.stderr
+
+
+def test_tested_param_check_reports_an_uncovered_checkout_as_not_checked(tmp_path):
+    """A checkout no registered profile covers (here, this repository's own commit) cannot be
+    checked at all; it used to exit 1, the code for a failing parameter."""
+    pl = _param_list(tmp_path, "RSRA")
+    r = _run(["tools/check_ecosim_tested_params_in_kb.py", "--param-list", str(pl),
+              "--model-path", str(REPO)], tmp_path)
+    assert r.returncode == 2 and "NOT CHECKED" in r.stdout, r.stdout + r.stderr
 
 
 @pytest.mark.parametrize("text, lhs", [

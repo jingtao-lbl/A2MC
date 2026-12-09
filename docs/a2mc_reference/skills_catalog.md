@@ -68,7 +68,7 @@ See [`AGENTS.md`](../../AGENTS.md) for the operating contract these skills run u
   `phases/phase0_design/submit_phase0.py`.
 
 ### `restart-adapter-ensemble`
-- **Purpose:** Recover failed cases in a **non-CIME adapter-model ensemble** (EcoSIM, PFLOTRAN, ATS) — classify why each case died, persist the failed-case list, and relaunch only what is missing. The counterpart to `restart-failed-jobs`, which is ELM-family/CIME-shaped by its own admission.
+- **Purpose:** Recover failed cases in a **non-CIME adapter-model ensemble** (EcoSIM, PFLOTRAN, ATS, DVM-DOS-TEM, ecosys) — classify why each case died, persist the failed-case list, and relaunch only what is missing. The counterpart to `restart-failed-jobs`, which is ELM-family/CIME-shaped by its own admission.
 - **Invoke when:** "which cases failed", "rerun the failed cases", "restart the crashed runs", "the ensemble has holes", or before any sensitivity analysis — a crashed case is a **hole** in a Saltelli design, while a finished-but-degenerate case is a valid data point.
 - **Backing tools:** `tools/model_ensemble_status.py` (reconciles the scheduler against the model's own completion check — pass `--ensemble-jobs` for an array or task-farm, which write no per-case `job_id.txt` and would otherwise leave dead cases reported as `RUNNING`), each model's `backend.check_case_status()`, `sacct -P` for step-level exit codes.
 - **Key discipline:** the **exit code lies** — measured on EcoSIM R3, `sacct` reported COMPLETED for all 11,425 cases while 853 had not finished, because the model's `ENDRUN` exits 0 and its history tape is created at initialisation. Completion is the model's **end-of-run artifact**. The same crash is also recorded differently by submission arm (direct exec `rc=136` vs an `srun` step's `ExitCode 0:8`), and `sacct` must be read with `-P` or truncation drops every array task ≥ 1000. Persist the case **list**, not a count; relaunch idempotently; and where a model fix is involved, pass the V0 / inertness / efficacy gates first.
@@ -165,6 +165,25 @@ See [`AGENTS.md`](../../AGENTS.md) for the operating contract these skills run u
   the RAG index (`skip-worktree` makes `git add` a no-op); a checked box means the check was RUN.
 - **Modes:** `any` — model-agnostic.
 
+### `self-evals`
+- **Purpose:** Score the agent's own work out of 100 against ONE checklist. Each check is run as a
+  command where one exists; every lapse is tagged with its mistake class in the self-review log (a new
+  script where an existing tool or template already did the job, a skill invoked late or not at all, an
+  incomplete argument, a claim without data, model source read before the knowledge base,
+  anything invented); the score is computed from the tags.
+- **Invoke when:** every firing of a scheduled self-review (`calibration-discipline` schedules it), before
+  telling the user a step or a session is done, or when asked to self-evaluate or score the work.
+- **Backing tools:** `tools/self_eval_score.py` (the score), `tools/step_preflight.py` (`CLASSES`, the class
+  vocabulary and weights; the case's past findings), and the checks the checklist runs:
+  `tools/check_figure_captions.py`, `tools/check_skill_claims.py`, `tools/check_memory_bucket.py`,
+  `tools/check_offline_log_evidence.py`, `tools/check_workflow_state_offline.py`.
+- **Key discipline:** never write a score by hand; tag each finding in a table row or list item, with
+  `by-self`, `by-gate` or `by-pi` after the class when you, a hook or checker before the record, or the user
+  caught it (factor 0.5, 1 or 2); a defect caught by
+  new code's own tests is not a finding; below 90, or on any invented finding that reached a commit or a
+  report, the review owes a reflection and the mechanism that prevents the repeat.
+- **Modes:** `any` — model-agnostic.
+
 ### `calibration-discipline`
 - **Purpose:** The per-cycle and per-round **definition of done** that keeps a long offline campaign
   stable — the invariant checklist of habits `calibration-goal` must honor so performance does not drift
@@ -244,12 +263,14 @@ See [`AGENTS.md`](../../AGENTS.md) for the operating contract these skills run u
   ReSOM, …) from a filled modeler questionnaire to a calibration-ready A2MC instance: scaffold the
   `models/<name>/` adapter package, build the knowledge chain (delegating the wiki→RAG→curated→validate
   sub-chain to `build-rag-from-scratch` et al.), register the version-association milestone, and
-  smoke-test the reasoning phases.
+  smoke-test the reasoning phases; then, from the first case's test run, write the model's run skill
+  and build its template case (steps 15-17).
 - **Invoke when:** "onboard/couple/adapt <model> to A2MC", "fork A2MC for my model", "run the adapter
   kit for <model>", or driving the EcoSIM onboarding. NOT for reindexing an existing model (use
   `rebuild-rag`) or the RAG sub-chain alone (use `build-rag-from-scratch`).
 - **Backing tools:** `scripts/init_adapter.py`, `models/_template/`, `scripts/curated_seed_builder.py`,
-  the V1–V5 validators (`tools/*_validator.py`, `tools/rag_diff.py`), `rag/milestones.json`.
+  the V1–V5 validators (`tools/*_validator.py`, `tools/rag_diff.py`), `rag/milestones.json`,
+  `tools/backfill_model_template.py`, `tools/check_template_site_free.py`, `tools/check_model_onboarding.py`.
 - **Key discipline:** knowledge-first/execution-last sequencing; the V4 parser-contract interface
   (no-arg `__init__` + `parse(file_path)`); parsers live at `models/<name>/`, not `rag/<name>_*`.
 - **Modes:** `any` — model-agnostic. See `docs/A2MC_Adapter_Kit_Master_Plan.md`, `docs/17`, `docs/19`.
@@ -312,12 +333,12 @@ See [`AGENTS.md`](../../AGENTS.md) for the operating contract these skills run u
 - **Modes:** `any` — model-agnostic. See `docs/a2mc_reference/rag_build_roadmap.md`.
 
 ### `build-surrogate`
-- **Purpose:** Build, score and hand over a learned surrogate of a process model from a finished calibration ensemble: the S0/S1/S2/S3 tier ladder in `models/surrogate/`, its gated ascent, the hold-out design, and the acceptance and promotion gates.
+- **Purpose:** Build, score, interpret and hand over a learned surrogate of a process model from a finished calibration ensemble, in twelve stages: use mode, hold-out design, data assembly, a capability audit, support and ATTAINABILITY of the acceptance bar, the S0/S1/S2/S3 tier ladder in `models/surrogate/` and its gated ascent, architecture comparison, constraints, scoring, attribution, the failure mechanism, proposals verified on the process model, and promotion and packaging.
 - **Resolve the USE MODE first** — `offline_search` (a calibration accelerator, gated on RANKING against distance to the observation) and `online_inference` (an emulator, gated on pointwise daily R2 >= 0.9) are not interchangeable and a wrong choice yields a verdict about the wrong question.
 - **The hold-out design is a PHASE 0 decision.** An independent validation lattice cannot be recovered by re-splitting one Sobol' sequence; it must be drawn with a different scramble seed and RUN. `A2MC_SOBOL_SEQ_VALID_SAMPLES` / `_SEED` / `A2MC_VALID_MATRIX_FILE` configure it.
-- **Carries the measured traps:** a Sobol' tail block is the EASIEST hold-out and not a control; a Chebyshev "outer shell" degenerates to random past a few dimensions; a conservation law must be verified in the model's own output before a loss is built on it; and a case hold-out cannot establish an emulator claim (measured: three of five fluxes met the bar on held-out cases, zero of five on withheld YEARS).
-- **Backing tools:** `scripts/check_surrogate_gate.py`, `scripts/fit_ensemble_surrogate.py`, `tools/promote_surrogate.py`, `tools/package_surrogate.py`, `models/surrogate/splits.py`.
-- **Invoke when:** "build a surrogate", "train an emulator", "can we emulate this model", "speed up the search with a surrogate", or when asked whether a finished ensemble can support one.
+- **Carries the measured traps:** a Sobol' tail block is the EASIEST hold-out and not a control; a Chebyshev "outer shell" degenerates to random past a few dimensions; a conservation law or a sign constraint must be verified in the model's own output before it is declared, because the operator enforces whatever is declared (measured: a clamp removed a model's own negative values while reading as a gain); a top-k bar can be unattainable at the held-set size, so its attainability is computed before any verdict; and a case hold-out cannot establish an emulator claim (measured: three of five fluxes met the bar on held-out cases, zero of five on withheld YEARS).
+- **Backing tools:** `scripts/check_surrogate_gate.py`, `scripts/fit_ensemble_surrogate.py`, `scripts/extract_flat_ensemble_targets.py`, `scripts/given_data_sensitivity.py`, `scripts/surrogate_sobol_indices.py`, `tools/bayesian_optimization/`, `tools/promote_surrogate.py`, `tools/package_surrogate.py`, `models/surrogate/splits.py`.
+- **Invoke when:** "build a surrogate", "train an emulator", "can we emulate this model", "speed up the search with a surrogate", "compare emulator architectures", "which parameters does the emulator use", "why does the surrogate fail acceptance", "verify the surrogate's proposals", or when asked whether a finished ensemble can support one.
 - **Modes:** `any` — model-agnostic; `models/surrogate/` exists only on `adapter-kit`.
 
 ### `rebuild-rag`
@@ -363,10 +384,37 @@ See [`AGENTS.md`](../../AGENTS.md) for the operating contract these skills run u
 - **Invoke when:** "add a skill", "scaffold a skill", "make this reusable as a skill".
 - **Modes:** `any` — meta machinery, model-agnostic.
 
+### `add-tool`
+- **Purpose:** Add, rename or retire a script (a tool under `tools/`, a pipeline under `scripts/`, a
+  model's template script, a case's script) so it is found, reused and indexed instead of written
+  twice: search the tool index and the templates first, choose the level it belongs at, write the
+  summary line and the visibility line, cite it from the skill that owns its step.
+- **Invoke when:** "add a tool", "write a script for X", "add a checker", "promote this script",
+  "rename / retire this tool", and whenever a phase is about to write a script from scratch.
+- **Backing tools:** `tools/generate_tool_index.py` (`--like`, `--orphans`), `tools/case_script_index.py`.
+- **Modes:** `any` — meta machinery, model-agnostic.
+
 ### `refine-skill`
 - **Purpose:** Refine an existing skill from accumulated evidence, human-gated — gather signal,
   propose a SKILL.md diff with cited evidence, STOP for approval, then apply + append a `## Changelog` line.
 - **Invoke when:** "refine the X skill", "the X skill should have caught Y", "review the skills".
+- **Modes:** `any` — meta machinery, model-agnostic.
+
+### `update-harness-config`
+- **Purpose:** A2MC's safe version of Claude Code's built-in update-config: add, change or remove a hook,
+  a permission rule or an environment variable in `.claude/settings.json` and `.claude/hooks/`. Keeps the
+  built-in's merge rule, hook reference and verification flow; adds what it cannot know here (the settings
+  file ships on both sync legs, hooks run under the system `python3`, a registered hook's filename is an
+  interface, a hook never raises, scratch only under the repository's `tmp/`).
+- **Invoke when:** "add a hook", "register a hook in settings.json", "when Claude runs X, do Y", "remind
+  the agent before X", "block X", "allow X without prompting", "set an env var for Claude"; use it instead
+  of the built-in update-config in this repository.
+- **Backing tools:** `tools/harness_query.py` (what governs a path), `tools/check_harness_change_logged.py`
+  (the record a harness change owes), `tools/generate_harness_graph.py`, `jq` (validating `settings.json`).
+- **Key discipline:** read `settings.json` and every hook touched end to end, and search their callers,
+  before editing; merge into arrays, never replace them; standard library and 3.6 syntax in a hook; test
+  only the hook's own test file with its own scratch folder; a dev log, a version bump and the harness
+  graphs in the same commit.
 - **Modes:** `any` — meta machinery, model-agnostic.
 
 ---
@@ -415,23 +463,58 @@ ADSP/RGSP/TRANS spinup, Morris μ*). The `modes:` gate keeps them out of ELM-onl
   PFLOTRAN array", "why did my PFLOTRAN cases fail", "score the PFLOTRAN run".
 - **Key discipline:** the deck IS the parameter file (cards addressed by block path; the database is
   fixed input, not a calibrated surface); `create_case` assembles around an ALREADY-WRITTEN
-  perturbed deck; outputs are `*-mas.dat` columns with no NetCDF history tape; the 806-hour
-  observation offset, already applied in `targets.yaml`; an aggregate score can hide a per-species
-  inversion; the V0 gate covers time-mean targets on the base case only.
+  perturbed deck; outputs are `*-mas.dat` columns with no NetCDF history tape; the observation
+  clock's offset from the model clock, applied once; an aggregate score can hide a per-target
+  inversion; a V0 gate licenses only what it tested.
 - **Modes:** `any` — PFLOTRAN-specific, no FATES dependency.
 
 ### `ats-run-workflow`
 - **Purpose:** The ATS (XML-deck) counterpart to `ecosim-run-workflow` — write perturbed Teuchos
-  ParameterList decks, assemble cases, submit, and score against the deck's own observation `.dat`
+  ParameterList decks, assemble cases, submit, and score against the deck's own observation
   files.
 - **Invoke when:** "run an ATS experiment/probe/ensemble", "set up ATS cases", "submit the ATS
   array", "why did my ATS cases fail", "score the ATS run".
 - **Key discipline:** parameters are leaves addressed by PATH through a nested ParameterList; targets
-  are **injected into the deck's `observations` block**, not declared as history flags, and an
+  are observations **declared in the deck's `observations` block** (`create_case` adds none), not history flags, and an
   observation is already reduced over its region by the deck's `functional`; the `region` grouping
   axis is a string; run ONE case end to end before designing an ensemble, because the adapter's own
-  docstring calls the run wiring v0.1.
+  docstring calls the run wiring v0.1 (one case's test run has since gone through it end to end).
 - **Modes:** `any` — ATS-specific, no FATES dependency.
+
+### `ecosys-run-workflow`
+- **Purpose:** The ecosys counterpart to `ecosim-run-workflow`: a case is a deck (a runscript and
+  every file it names), so build or derive the deck and record what it is made of, probe it on the
+  login node, materialize and validate an ensemble, run the two-corner smoke run, submit through the
+  run ledger, monitor, read the verdict, and score against the case's targets cell by cell.
+- **Invoke when:** "run an ecosys experiment/probe/ensemble", "build an ecosys deck", "set up ecosys
+  cases", "submit the ecosys runs", "run an ecosys transect", "why did my ecosys case fail or go NaN",
+  "score the ecosys run".
+- **Backing tools:** `scripts/validate_ecosys_ensemble.py`, `scripts/run_ecosys_smoke_ensemble.py`,
+  `scripts/ecosys_worklist.py`, `tools/ecosys_evaluate_case.py`, `scripts/extract_ecosys_trajectories.py`,
+  `tools/ecosys_validate_against_observations.py`, `tools/check_ecosys_tested_params_in_kb.py`,
+  `scripts/extract_ecosys_outputs.py`, and the template's deck scripts in `use_cases/Ecosys_template/scripts/`.
+- **Key discipline:** the adapter writes plant-type files only, so soil, site and topography values
+  are deck-building choices recorded in a manifest; never uncouple a multi-cell deck with `NCNG` 3;
+  decide the bottom boundary `RCHGDG` deliberately; probe before submitting; exit 0 is not the verdict
+  and a NaN state runs to the end; the verdict reads one cell, so check a multi-cell run's other cells
+  by hand; every target on a multi-cell deck names its `cell`.
+- **Modes:** `any` — ecosys-specific, no FATES dependency.
+
+### `dvmdostem-run-workflow`
+- **Purpose:** The DVM-DOS-TEM counterpart to `ecosim-run-workflow`: make the base working
+  directory with the model's own tools, check a parameter list, stage and validate cases, run the
+  two-corner smoke run, submit, monitor, and score against the per-variable output files.
+- **Invoke when:** "run a DVM-DOS-TEM (TEM) experiment/probe/ensemble", "set up TEM cases", "submit
+  the TEM runs", "why did my TEM case fail", "score the TEM run".
+- **Backing tools:** `scripts/validate_dvmdostem_ensemble.py`, `scripts/run_dvmdostem_smoke_ensemble.py`,
+  `scripts/dvmdostem_worklist.py`, `tools/dvmdostem_evaluate_case.py`,
+  `scripts/extract_dvmdostem_trajectories.py`, `tools/check_dvmdostem_tested_params_in_kb.py`.
+- **Key discipline:** a parameter block is read by POSITION, so a value is written in place and the
+  cases are read back by the model's own validator; a run's verdict is `output/run_status.nc`, not
+  the exit code; a target names its `tape`; read the trajectories before trusting a score, and measure
+  drift on the scored mean, never on single years, because the yearly values can cycle; the initial
+  state already meets some targets.
+- **Modes:** `any` — DVM-DOS-TEM-specific, no FATES dependency.
 
 ### `offline-testing-workflow`
 - **Purpose:** Design + launch + analyze an offline HPC parameter-sweep experiment on a Morris
@@ -484,7 +567,7 @@ pinned checkout, governed by the reproducibility contract (`E3SM_FATES_api43/CLA
 branch, **push only to the `jingtao-lbl` fork (never upstream)**, switch-gated default-off, V0-at-equality.
 
 ### `model-evolution`
-- **Purpose:** The general workflow for evolving **any onboarded model's** *source* — ELM/FATES, EcoSIM, PFLOTRAN, ATS — (mechanism fix, structural refactor, debug instrumentation, new parameter): branch-by-intent, mechanism-first gate, scope-from-source, **preserve the baseline binary before building the change**, switch-gate default-off, paired ON/OFF V0-at-equality verify, log in the case's `use_cases/{Model}_{Case}/memory/model_evolution/` stream, fork-only push, then bring the knowledge base along (wiki patch or refresh, rebuild, validate) and record the commit in `docs/<model>-knowledge-base/README.md`. Every probe and verification run goes through the model's run skill. Umbrella that `add-fates-parameter` routes up to for the FATES knob case.
+- **Purpose:** The general workflow for evolving **any onboarded model's** *source* — ELM/FATES, EcoSIM, PFLOTRAN, ATS, DVM-DOS-TEM, ecosys — (mechanism fix, structural refactor, debug instrumentation, new parameter): branch-by-intent, mechanism-first gate, scope-from-source, **preserve the baseline binary before building the change**, switch-gate default-off, paired ON/OFF V0-at-equality verify, log in the case's `use_cases/{Model}_{Case}/memory/model_evolution/` stream, fork-only push, then bring the knowledge base along (wiki patch or refresh, rebuild, validate) and record the commit in `docs/<model>-knowledge-base/README.md`. Every probe and verification run goes through the model's run skill. Umbrella that `add-fates-parameter` routes up to for the FATES knob case.
 - **Invoke when:** "update/change the model code", "modify the FATES/ELM/EcoSIM/PFLOTRAN source", "add a mechanism/fix to the model", "promote a hardcoded constant to an input parameter", "refactor the phenology/allocation code", "instrument the model". NOT parameter-file tuning (that's calibration).
 - **Modes:** `requires_fates: false` (covers any onboarded model's source); model-dev.
 - **Per-model, not generic:** the *workflow* is shared; the **build system** (CIME builds per case, a shared CMake tree has one mutable binary), the **knob surface** (`EDParamsMod`/`EDPftvarcon` vs a guarded NetCDF read path), and the **fork remotes** differ by model.

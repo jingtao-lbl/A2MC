@@ -1,0 +1,143 @@
+{
+  "_comment": "ecosys model-level discoveries: true of the model wherever it runs",
+  "_schema_version": "1.0",
+  "_last_updated": "2026-11-27",
+  "_source": "adapter-kit seed (ai-draft) from facts read in the ecosys source at 8e15619 while onboarding the model (dev logs 20261127o, 20261127p, 20261127r; the codebase wiki ecosys-codebase-wiki-8e15619). Model-level only: each holds for any site and grid. Each was re-read in the source at its cited lines when this store was written; the stack-limit entry was also seen in a run. NOT curated by the PI or the model's developers.",
+  "_affects_convention": "`affects` names a plain phrase for the quantity or the inputs a fact concerns; ecosys output columns are named in the curated seed, not here.",
+  "discoveries": [
+    {
+      "id": "ecosys_inputs_read_by_position",
+      "name": "Every input file is read by position, list-directed",
+      "description": "The site, topography, soil, plant-type, options, management and weather files are read with list-directed READ statements, each value going to the variable at its position. A READ takes values from a new line and continues onto the next line if the line is short; values left on a line are dropped. Some fields go into a real buffer and are converted with int(), so `1.0` is accepted there; others are read straight into integer variables, so a decimal point there is an error.",
+      "mechanism": "Input_File_Read",
+      "affects": [
+        "every parameter"
+      ],
+      "discovered_by": "adapter-kit onboarding, ecosys 8e15619",
+      "confidence": 0.9,
+      "source": "f77src/ecosys_core/readi.f:70-74 (site record 1 into a real buffer, IDTBLG=int(datav(4))); f77src/ecosys_core/readi.f:77 (site record 3 straight into integers); f77src/ecosys_core/readi.f:196-216 (soil header into a real buffer)",
+      "actionable": true,
+      "action": "Write a parameter by replacing the value token at its position, never by adding or removing tokens or lines; write integer fields without a decimal point. Check a written file against its base before running."
+    },
+    {
+      "id": "ecosys_plant_type_file_renamed_by_climate_zone",
+      "name": "A plant-type file name is cut to four characters plus the climate zone",
+      "description": "When the site's climate zone IETYP is positive, the plant-management reader rewrites each plant-type file name as its first four characters followed by the zone written with format I2. A file named `myvariant_017` in zone 62 is opened as `myva62`.",
+      "mechanism": "Plant_Management_Read",
+      "affects": [
+        "every plant-type parameter"
+      ],
+      "discovered_by": "adapter-kit onboarding, ecosys 8e15619",
+      "confidence": 0.95,
+      "source": "f77src/ecosys_core/routq.f:74-77",
+      "actionable": true,
+      "action": "Name every perturbed copy of a plant-type file `<4 characters><zone>`, and make the four characters differ between variants that share a directory, or two variants read the same file."
+    },
+    {
+      "id": "ecosys_leap_year_is_mod_4",
+      "name": "A year is a leap year when it is divisible by 4, with no century rule",
+      "description": "The options reader sets the scene year's length to 366 days when MOD(year,4) is 0. 1800 and 1900 are leap years in the model, unlike the calendar.",
+      "mechanism": "Calendar",
+      "affects": [
+        "every daily output"
+      ],
+      "discovered_by": "adapter-kit onboarding, ecosys 8e15619",
+      "confidence": 0.95,
+      "source": "f77src/ecosys_core/reads.f:182-184",
+      "actionable": true,
+      "action": "Generate weather files and compare outputs by the model's day of year under this rule; for a run that crosses 1900 the model's dates and the calendar's differ by a day."
+    },
+    {
+      "id": "ecosys_365_day_weather_fills_day_366",
+      "name": "A 365-day weather file drives a leap year by repeating day 365",
+      "description": "When the weather reader stops at day 365, it copies day 365's values to day 366, for daily and hourly files alike. A recycled non-leap weather year can therefore drive a leap scene without error.",
+      "mechanism": "Weather_Read",
+      "affects": [
+        "weather forcing"
+      ],
+      "discovered_by": "adapter-kit onboarding, ecosys 8e15619",
+      "confidence": 0.9,
+      "source": "f77src/ecosys_core/reads.f:636-658",
+      "actionable": false,
+      "action": ""
+    },
+    {
+      "id": "ecosys_runoff_between_cells_needs_erosion_option_2_or_3",
+      "name": "Surface runoff velocity divides by a roughness set only when the erosion option is 2 or 3",
+      "description": "The Manning roughness ZM is assigned in HOUR1 only when IERSNG is 2 or 3, and the runoff velocity in WATSUB divides by it. Option 2 sets the roughness without running the erosion model.",
+      "mechanism": "Surface_Runoff",
+      "affects": [
+        "surface runoff",
+        "lateral water flow"
+      ],
+      "discovered_by": "adapter-kit onboarding, ecosys 8e15619",
+      "confidence": 0.9,
+      "source": "f77src/ecosys_core/hour1.f:1098-1102; f77src/ecosys_core/watsub.f:2788",
+      "actionable": true,
+      "action": "In a deck of several cells coupled by runoff, set IERSNG to 2 in the site file."
+    },
+    {
+      "id": "ecosys_cells_exchange_by_layer_index",
+      "name": "Neighbouring cells exchange water and solutes layer index to layer index",
+      "description": "The lateral flux from a cell's layer L goes to layer L of the neighbouring cell (N6=L), whatever the two layers' depths. Cells with different layer depths exchange between mismatched depths.",
+      "mechanism": "Lateral_Flow",
+      "affects": [
+        "lateral water flow",
+        "lateral solute transport"
+      ],
+      "discovered_by": "adapter-kit onboarding, ecosys 8e15619",
+      "confidence": 0.9,
+      "source": "f77src/ecosys_core/watsub.f:3036; f77src/ecosys_core/trnsfr.f:3164",
+      "actionable": true,
+      "action": "Give every cell of a coupled grid the same soil layer depths; vary the cells' properties by layer, not their layer structure."
+    },
+    {
+      "id": "ecosys_cold_site_shifts_microbial_temperature_response",
+      "name": "A site at or below 0 C mean annual temperature shifts the microbial Arrhenius curve by 4.16 C",
+      "description": "STARTS sets OFFSET=0.333*(12.5-max(0,min(25,ATCS))), a shift in the Arrhenius curve used in nitro.f, with ATCS initialized from the site file's mean annual air temperature. The shift is largest, 0.333 times 12.5, at or below 0 C, and falls to zero at 12.5 C, so the site's stated mean temperature changes decomposition and nitrogen transformation rates directly.",
+      "mechanism": "Microbial_Temperature_Response",
+      "affects": [
+        "soil respiration",
+        "decomposition",
+        "nitrogen mineralization"
+      ],
+      "discovered_by": "adapter-kit onboarding, ecosys 8e15619",
+      "confidence": 0.85,
+      "source": "f77src/ecosys_core/starts.f:358 (ATCS=ATCAI); f77src/ecosys_core/starts.f:464",
+      "actionable": true,
+      "action": "Set the site file's mean annual air temperature from the forcing actually used, and treat it as a parameter of the soil biology, not only an initial condition."
+    },
+    {
+      "id": "ecosys_needs_an_unlimited_stack",
+      "name": "The binary needs an unlimited stack, or it dies at start with an empty log",
+      "description": "With the default 8 MB stack the binary exits at once with a segmentation fault, exit 139, and writes nothing to its log, because its static arrays do not fit.",
+      "mechanism": "Run_Environment",
+      "affects": [
+        "every run"
+      ],
+      "discovered_by": "adapter-kit onboarding, ecosys 8e15619",
+      "confidence": 0.95,
+      "source": "models/ecosys/BUILD.md (the run section's ulimit note); seen in the August 2026 Perlmutter build (use_cases/EcoSIM_Kougarok/memory/logs/20260827d_ecosys_built_and_running_and_a_corrected_diagnosis.md)",
+      "actionable": true,
+      "action": "Run `ulimit -s unlimited` in the job script before the binary; the adapter's run templates do."
+    },
+    {
+      "id": "ecosys_ncng_3_breaks_snow_drift_on_a_multi_cell_grid",
+      "name": "NCNG=3 on a grid of more than one cell makes snow drift divide by an unset distance, and the state turns NaN",
+      "description": "The site-file lateral switch NCNG=3 is commented as no connections between cells, and it does turn off subsurface exchange. But the loop in STARTS that sets the lateral center distance DIST starts at NCN as well, so with NCNG=3 the east-west and north-south distances are never set, while snow drift, which does not test NCN, divides by them. Once a source snowpack is deeper than DPTHSX (0.075 m) the transfer is not finite, and the state turns NaN. The run does not stop: it writes every output to the end, with NaN or frozen values, and nothing in its log. A one-cell deck has no lateral neighbour and does not reach the drift code.",
+      "mechanism": "Snow_Drift_Between_Cells",
+      "affects": [
+        "SNOWPACK",
+        "TTL_SWC",
+        "SHOOT_C"
+      ],
+      "discovered_by": "Ecosys_Kougarok reproduction, ecosys 8e15619: the uncoupled twin of the published transect run (2026-11-27)",
+      "confidence": 0.9,
+      "source": "f77src/ecosys_core/starts.f:662 (DO 4320 N=NCN(N2,N1),3) and :688 (DIST assigned); f77src/ecosys_core/watsub.f:2941-2946 (SS=(ALTS1-ALTS2)/DIST, then the transfer QS1=QSX*VOLS0); f77src/ecosys_core/watsub.f:2808 (drift loops N=1,2 without testing NCN)",
+      "verified": true,
+      "verified_by": "use_cases/Ecosys_Kougarok/memory/logs/20261127d_The_Flat_Twin_Run_Fails_On_Day_13_With_A_NaN_Snowpack.md (probes A to C: NCNG=3 NaN on day 13 with flat or sloped cells, NCNG=1 none); use_cases/Ecosys_Kougarok/memory/logs/20261127e_The_Flat_Twin_Rebuilt_As_Five_One_Cell_Decks.md (five one-cell decks past the same snow depth on day 13, no NaN in 60 days)",
+      "actionable": true,
+      "action": "Never set NCNG=3 to uncouple the cells of a deck with more than one cell; run each cell as its own one-cell deck. Before a full run of any new deck, run its first month and check its daily water file for NaN, since the model neither stops nor reports one."
+    }
+  ]
+}

@@ -670,7 +670,7 @@ def main() -> int:
         print(f"ERROR: adapter directory not found: {adapter_path}", file=sys.stderr)
         return 2
 
-    output_path = args.output or (
+    output_path = args.output.resolve() if args.output else (
         REPO_ROOT / "docs" / "a2mc_reference" / f"adapter_conformance_{args.model}.md"
     )
 
@@ -684,7 +684,11 @@ def main() -> int:
 
     if not args.quiet:
         print(f"\nAdapter conformance — {args.model}")
-        print(f"  report: {output_path.relative_to(REPO_ROOT)}")
+        try:
+            shown = output_path.relative_to(REPO_ROOT)
+        except ValueError:  # a report written outside the repo
+            shown = output_path
+        print(f"  report: {shown}")
         print(f"  overall: {report.overall_verdict}")
         for d in report.dimensions:
             print(f"  Dim {d.dim_id} ({d.name}): {d.verdict} ({d.n_passed}/{d.n_total})")

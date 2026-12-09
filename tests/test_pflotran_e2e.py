@@ -86,8 +86,9 @@ def test_write_create_submit_chain(tmp_path):
 
     cfg = {
         "A2MC_BASE_PARAM_FILE": str(_DECK),
-        "A2MC_PFLOTRAN_RUNTEMPLATE": str(REPO / "models/pflotran/runtemplates/hpc_standalone.sh.tmpl"),
+        "A2MC_MODEL_RUNTEMPLATE": str(REPO / "models/pflotran/runtemplates/hpc_standalone.sh.tmpl"),
         "A2MC_HPC_MPI_RANKS": "8", "A2MC_HPC_ACCOUNT": "m5199", "A2MC_DRY_RUN": "1",
+        "A2MC_OUTPUT_DIR": str(tmp_path),
     }
     case_dir = be.create_case(case_name, pfile, cfg)
     assert case_dir == pfile.parent
@@ -138,4 +139,4 @@ def test_full_chain_scores_the_reference_case():
     # 0.2277 -> 0.2181. This is the "total_cost changes from a 10- to 11-target aggregate"
     # consequence flagged when outflow_flux was first wired (not added live) -- confirmed
     # here now that it IS added live.
-    assert total == pytest.approx(0.2181, abs=0.001)
+    assert total == pytest.approx(0.3540, abs=0.001)   # Cycle A alone (dev logs 20260827c, 20261112i)

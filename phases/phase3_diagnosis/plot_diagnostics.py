@@ -3,7 +3,7 @@
 Phase 3 Diagnosis: Diagnostic Plotting Module
 
 Creates publication-quality diagnostic figures for PFT diagnosis results.
-Figures are saved to use_cases/{site}/memory/phase_results/{session_id}/phase3_diagnosis/.
+Figures are saved to use_cases/<Model>_<Case>/memory/phase_results/{session_id}/phase3_diagnosis/.
 
 Functions:
     plot_pft_diagnosis()         - 6-panel composite figure (main entry point)

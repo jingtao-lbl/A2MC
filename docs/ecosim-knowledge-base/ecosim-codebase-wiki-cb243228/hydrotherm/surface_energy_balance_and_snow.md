@@ -1,5 +1,5 @@
 ---
-**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `0340d71b` (see the wiki `index.md`, Patches applied)
+**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `32f5f8c9` (see the wiki `index.md`, Patches applied)
 **Scope:** `f90src/HydroTherm/SurfPhys/`, `f90src/HydroTherm/SnowPhys/`, `f90src/HydroTherm/CanopyPhys/`, the canopy energy-water solver in `f90src/Plant_bgc/UptakesMod.F90`, ground radiation and roughness in `f90src/Plant_bgc/SurfaceRadiationMod.F90`, ET bookkeeping in `f90src/Balances/RedistMod.F90` and `f90src/Plant_bgc/ExtractsMod.F90`
 **Last verified:** 2026-10-15
 ---
@@ -26,27 +26,27 @@ QEvap_CumYr_col   = 0  on day I = 1                                    YearMod.F
 ```
 VapXAir2GSurf_col = sum over M=1..NPH of [ VapXAir2TopLay + VapXAir2Sno_col ]    SurfPhysMod.F90:1096 (AccumWaterVaporHeatFluxesM)
                   + sum over M of VapXAir2LitR                                   SurfPhysMod.F90:1596 (SumAftEnergyBalanceM)
-QVegET_col        = sum over active PFTs of [ Transpiration_pft + VapXAir2Canopy_pft ]   ExtractsMod.F90:398 (ExtractCanopyFluxes)
-VapXAir2Canopy_pft = VapXAir2CanopyLiq_pft + SnoSub2AirCanopy_pft               UptakesMod.F90:886 (CanopyEnergyH2OIter_func)
+QVegET_col        = sum over active PFTs of [ Transpiration_pft + VapXAir2Canopy_pft ]   ExtractsMod.F90:409 (ExtractCanopyFluxes)
+VapXAir2Canopy_pft = VapXAir2CanopyLiq_pft + SnoSub2AirCanopy_pft               UptakesMod.F90:887 (CanopyEnergyH2OIter_func)
 ```
 
 So `ECO_ET_col` decomposes into five fluxes, each documented below:
 
 | Component | Variable | Produced at | Output field |
 |---|---|---|---|
-| Canopy transpiration | `Transpiration_pft` | `UptakesMod.F90:899` (§3) | `QVegTransp_pft`, `QTransp_col`, `STOM_RSC_H2O_pft` |
-| Interception evaporation, canopy dew | `VapXAir2CanopyLiq_pft` | `UptakesMod.F90:858`, `:876` (§3) | `QVegEvap_col` (= `VapXAir2Canopy_col`, liquid + snow) |
-| Canopy snow sublimation | `SnoSub2AirCanopy_pft` | `UptakesMod.F90:882` (§3) | inside `QVegEvap_col` |
+| Canopy transpiration | `Transpiration_pft` | `UptakesMod.F90:900` (§3) | `QVegTransp_pft`, `QTransp_col`, `STOM_RSC_H2O_pft` |
+| Interception evaporation, canopy dew | `VapXAir2CanopyLiq_pft` | `UptakesMod.F90:859`, `:877` (§3) | `QVegEvap_col` (= `VapXAir2Canopy_col`, liquid + snow) |
+| Canopy snow sublimation | `SnoSub2AirCanopy_pft` | `UptakesMod.F90:883` (§3) | inside `QVegEvap_col` |
 | Bare-soil evaporation, condensation | `VapXAir2TopLay` | `SurfPhysMod.F90:587` (§7) | `EVAPGrnd_col` (= `VapXAir2GSurf_col`) |
 | Litter evaporation | `EvapAtm2LitR2` summed into `VapXAir2LitR` | `SurfLitterPhysMod.F90:370`, `:446` (§8) | inside `EVAPGrnd_col` |
 | Snow evaporation and sublimation | `EVAPW2 + EvapSublimation2` into `VapXAir2Sno_col` | `SnowPhysMod.F90:847-851`, `:886` (§9) | inside `EVAPGrnd_col` |
 
-History mapping (`HistUpdateColumn.F90`, `update_hist_columns`; `HistUpdatePlant.F90`, `update_hist_plants`): `EVAPGrnd_col = VapXAir2GSurf_col*m2mm/AREA` (`HistUpdateColumn.F90:271`); `QVegEvap_col` from `VapXAir2Canopy_col` (`:273`); `QVegET_col` from `QVegET_col` (`:274`); `QVegTransp_pft` from `Transpiration_pft` and `QTransp_col` its sum (`HistUpdatePlant.F90:179-180`); `tTRANSPN_pft = -ETCanopy_CumYr_pft*m2mm/AREA`, a year-to-date canopy ET (`:95`; accumulator at `ExtractsMod.F90:394`). Latent heat: `ECO_LE_col = Eco_Heat_Latent_col`, the sum of `CanopyEvapTransLHeat_pft` over PFTs (`ExtractsMod.F90:391`) plus the ground `HeatEvapAir2Surf_col` (`RedistMod.F90:217`, `UpdateOutputVars`); `SOIL_LE_col = HeatEvapAir2Surf_col` (`HistUpdateColumn.F90:234`); `CAN_LE_pft = CanopyEvapTransLHeat_pft` (`HistUpdatePlant.F90:149`).
+History mapping (`HistUpdateColumn.F90`, `update_hist_columns`; `HistUpdatePlant.F90`, `update_hist_plants`): `EVAPGrnd_col = VapXAir2GSurf_col*m2mm/AREA` (`HistUpdateColumn.F90:271`); `QVegEvap_col` from `VapXAir2Canopy_col` (`:273`); `QVegET_col` from `QVegET_col` (`:274`); `QVegTransp_pft` from `Transpiration_pft` and `QTransp_col` its sum (`HistUpdatePlant.F90:179-180`); `tTRANSPN_pft = -ETCanopy_CumYr_pft*m2mm/AREA`, a year-to-date canopy ET (`:95`; accumulator at `ExtractsMod.F90:405`). Latent heat: `ECO_LE_col = Eco_Heat_Latent_col`, the sum of `CanopyEvapTransLHeat_pft` over PFTs (`ExtractsMod.F90:402`) plus the ground `HeatEvapAir2Surf_col` (`RedistMod.F90:217`, `UpdateOutputVars`); `SOIL_LE_col = HeatEvapAir2Surf_col` (`HistUpdateColumn.F90:234`); `CAN_LE_pft = CanopyEvapTransLHeat_pft` (`HistUpdatePlant.F90:149`).
 
 ### 1.3 What drives which term
 
-- The canopy terms exchange with the **reference-height** air: `EX = CdVapCanopyAir*(VPA - VPLeaf)` with `VPA = VPA_col` (`UptakesMod.F90:857`; `f90src/APIs/PlantAPI4Uptake.F90:84`).
-- The ground, litter and snow terms exchange with **canopy air** `VPQ_col`, which is the forcing vapour minus last hour's total latent flux times resistance (`SurfPhysMod.F90:275`, `SetCanopyProperty`; stores accumulated at `UptakesMod.F90:220` and `RedistMod.F90:221`). A dense, transpiring canopy therefore humidifies the air the ground sees one hour later.
+- The canopy terms exchange with the **reference-height** air: `EX = CdVapCanopyAir*(VPA - VPLeaf)` with `VPA = VPA_col` (`UptakesMod.F90:858`; `f90src/APIs/PlantAPI4Uptake.F90:84`).
+- The ground, litter and snow terms exchange with **canopy air** `VPQ_col`, which is the forcing vapour minus last hour's total latent flux times resistance (`SurfPhysMod.F90:275`, `SetCanopyProperty`; stores accumulated at `UptakesMod.F90:221` and `RedistMod.F90:221`). A dense, transpiring canopy therefore humidifies the air the ground sees one hour later.
 - `PlantModel` runs after `watsub` in the same hour (`drivers/ecosim/EcoSIMAPI.F90:56`, `:73`), and root uptake is withdrawn from the soil one hour after it is booked as transpiration (see [index.md](index.md#where-hydrotherm-runs-in-the-hour)).
 
 ## 2. Canopy interception of rain and snow
@@ -68,13 +68,13 @@ Retention constants (`:19-21`): `FoliarWatRetcap(0:3) = 5.0E-4, 2.5E-4, 2.5E-4, 
 
 Throughfall is `RainPrecThrufall_col = PrecRainAndIrrig_col - RainIntceptByCanopy_col` and `SnowPrecThrufall_col = SnoFalPrec_col - SnowIntceptByCanopy_col + CanopySnowUnload_col` (`:90-91`), with the unloaded snow carrying the canopy temperature into `TKSnowThrufall_col` (`:92-96`). `PartitionPrecip` then splits throughfall among snow, litter, soil micropores and macropores by the cover fractions (`SurfPhysMod.F90:1403-1414`) and uses `TKSnowThrufall_col` for the snowfall heat (`:1407`). The code comment at `CanopyHydroMod.F90:48` ("No snofall intercepation is considered") is stale.
 
-Canopy water is not drained: held water leaves only by evaporation, and the stores are updated after the energy balance, `WatHeldOnCanopy_pft += RainIntcptByCanopy_pft + VapXAir2CanopyLiq_pft` and `SnowOnCanopy_pft += SnowIntcptByCanopy_pft + SnoSub2AirCanopy_pft` (`UptakesMod.F90:1524-1525`, `UpdatePlantWaterVars`).
+Canopy water is not drained: held water leaves only by evaporation, and the stores are updated after the energy balance, `WatHeldOnCanopy_pft += RainIntcptByCanopy_pft + VapXAir2CanopyLiq_pft` and `SnowOnCanopy_pft += SnowIntcptByCanopy_pft + SnoSub2AirCanopy_pft` (`UptakesMod.F90:1527-1528`, `UpdatePlantWaterVars`).
 
 ## 3. Canopy transpiration, interception evaporation and dew
 
-`RootUptakes` (`Plant_bgc/UptakesMod.F90:51-240`) treats each active PFT. A PFT is hydraulically active only after emergence, with leaf+stalk area and PAR, a primary root below the seeding depth and positive canopy C (`:165-169`); otherwise `HandleBareSoil` sets transpiration, canopy evaporation and dew to zero (`:1406-1414`). The canopy footprint is `FracGridPFTCovered = LeafStalkAreaAct_pft/LeafStalkAreaAll_col * min(1, 0.5*CanopyLeafArea_col/AREA)` (`:185`).
+`RootUptakes` (`Plant_bgc/UptakesMod.F90:52-241`) treats each active PFT. A PFT is hydraulically active only after emergence, with leaf+stalk area and PAR, a primary root below the seeding depth and positive canopy C (`:166-170`); otherwise `HandleBareSoil` sets transpiration, canopy evaporation and dew to zero (`:1409-1417`). The canopy footprint is `FracGridPFTCovered = LeafStalkAreaAct_pft/LeafStalkAreaAll_col * min(1, 0.5*CanopyLeafArea_col/AREA)` (`:186`).
 
-Inside `CanopyEnergyH2OIter_func` (`:654-1157`), each iteration (up to `MaxIterNum = 200`, `UptakePars.F90:41`):
+Inside `CanopyEnergyH2OIter_func` (`:655-1160`), each iteration (up to `MaxIterNum = 200`, `UptakePars.F90:41`):
 
 ```
 RadNet2Canopy_pft = RadSWCanopyAbsorption_pft + LWRad2Canopy - 2*FTHRM*TKC^4          :810-812
@@ -88,8 +88,8 @@ VapXAir2Canopy_pft = EX * Rb/(Rb + ResistLeafSurf)                              
 
 with `Rb = RawCanopy2Atm_pft`, `MinRawCanopy2Atm_pft = 0.00139` h/m and `ResistLeafSurf = 0.0139` h/m, the surface resistance of wet leaves (`f90src/Plant_bgc/UptakePars.F90:45`, `:47`). Then three branches:
 
-- **Dew** (`EX > 0`, `:862-867`): the whole condensation goes to the canopy surface (`QdewCanopy_pft`, `VapXAir2CanopyLiq_pft`), `EX` is set to 0, so there is no transpiration that iteration.
-- **Evaporation of held water and snow** (`EX <= 0` and the canopy held water or snow at the start of the hour, `:871-887`): liquid evaporation `VapXAir2CanopyLiq_pft = max(VapXAir2Canopy_pft, -WatHeldOnCanopy_pft)` (`:876`), then sublimation of the remainder `SnoSub2AirCanopy_pft = max(rest, -SnowOnCanopy_pft)` (`:882`), and the transpiration demand is reduced by what was evaporated (`EX = EX - VapXAir2Canopy_pft`, `:887`). Water intercepted in the current hour is added to the store only afterwards (`:1524`), so it cannot evaporate in the hour it falls unless the canopy was already wet.
+- **Dew** (`EX > 0`, `:863-868`): the whole condensation goes to the canopy surface (`QdewCanopy_pft`, `VapXAir2CanopyLiq_pft`), `EX` is set to 0, so there is no transpiration that iteration.
+- **Evaporation of held water and snow** (`EX <= 0` and the canopy held water or snow at the start of the hour, `:872-888`): liquid evaporation `VapXAir2CanopyLiq_pft = max(VapXAir2Canopy_pft, -WatHeldOnCanopy_pft)` (`:877`), then sublimation of the remainder `SnoSub2AirCanopy_pft = max(rest, -SnowOnCanopy_pft)` (`:883`), and the transpiration demand is reduced by what was evaporated (`EX = EX - VapXAir2Canopy_pft`, `:888`). Water intercepted in the current hour is added to the store only afterwards (`:1527`), so it cannot evaporate in the hour it falls unless the canopy was already wet.
 - **Dry canopy** (`:888-893`): canopy evaporation is zero and `EX` is the full demand.
 
 ```
@@ -99,9 +99,11 @@ CanopyEvapTransLHeat_pft = (Transpiration_pft + VapXAir2CanopyLiq_pft)*EvapLHTC 
 
 `EvapLHTC = 2465` kJ/kg and `SublmHTC = LtHeatIceMelt + EvapLHTC` (`f90src/Utils/EcoSimConst.F90:29-30`). The canopy temperature is solved from the balance of net radiation, latent heat, the enthalpy of evaporated or condensed water, precipitation heat and root-water heat (`:908`, `:919-924`) and kept within 5 K of air (`:927`).
 
-**Where stomatal resistance enters.** `CalcStomataResist4H2O` (`f90src/Plant_bgc/PlantMathFuncMod.F90:555-572`) returns `Rs = Rmin + (Rcut - Rmin)*exp(-PSICanopyTurg_pft/RCS_pft)` (`:569-570`). `Rcut = H2OCuticleResist_pft = RSMX/3600` (`f90src/Ecosim_mods/StartqMod.F90:176`, `InitShootGrowth`; `f90src/Plant_bgc/InitPlantMod.F90:189`); `Rmin = CanopyMinStomaResistH2O_pft` comes from the photosynthesis-limited CO2 resistance, bounded by `Rcut` (`f90src/Plant_bgc/StomatesMod.F90:1065`, `PhotoActivePFT`), and equals `Rcut` at night (`:275`, `StomatalDynamics`). Turgor is `PSICanopyTurg_pft = max(0, PSICanopy - PSIOsmo)` with `PSIOsmo = FDMP*(OSMO/FDMP0 - RGASC*T*CCPOLT/OSWT)` (`PlantMathFuncMod.F90:69-72`, `update_osmo_turg_pressure`, called at `UptakesMod.F90:832`). `StomatalDynamics` is re-called when the water iteration converges (`:1074`, `:1126`). The photosynthesis side of `Rmin` belongs to the plant photosynthesis page.
+The canopy water potential is iterated in the same loop. With `DPSI` the iteration's water-potential step (`:1118`), the loop ends after at least 30 iterations once `ABS(DPSI) < 1e-3` MPa, or at `MaxIterNum` (`:1124`); otherwise the next iteration starts from `PSICanopy_pft = AMIN1(PSICanopy_pft*0.5, PSICanopy_pft + 0.5*DPSI)` (`:1135`). Since the potential is negative, the first term caps a rise at half the current value, while a fall has no lower limit, so a vestigial canopy can drive the potential without bound. The default-off switch `bound_canopy_psi` (`f90src/Modelconfig/EcoSIMCtrlMod.F90:61`, commit `32f5f8c9`, read through `/ecosim/`, `drivers/ecosim/EcoSIMAPI.F90:184`) floors the update at the hygroscopic potential `PSIHY = -2500` MPa (`:1137`; `f90src/Utils/EcoSimConst.F90:42`), mirroring the cap; with it off the update is unchanged.
 
-**Supply side.** Each iteration checks transpiration against root uptake and canopy water storage and moves `PSICanopy_pft` until they agree (`:962-1137`); root uptake per layer is `(PSILC - PSIsoil)/SoilRootResist4H2O_pvr` limited by available water and air space (`:985-993`). The hydraulic resistances and the uptake are documented in [../plant_bgc/roots_and_uptake.md](../plant_bgc/roots_and_uptake.md#8-root-water-uptake-and-its-link-to-et). If the iteration fails with `DIFF > 0.5`, `HandlingDivergence` zeroes the PFT's transpiration and canopy evaporation for that hour (`UptakesMod.F90:603-613`).
+**Where stomatal resistance enters.** `CalcStomataResist4H2O` (`f90src/Plant_bgc/PlantMathFuncMod.F90:555-572`) returns `Rs = Rmin + (Rcut - Rmin)*exp(-PSICanopyTurg_pft/RCS_pft)` (`:569-570`). `Rcut = H2OCuticleResist_pft = RSMX/3600` (`f90src/Ecosim_mods/StartqMod.F90:176`, `InitShootGrowth`; `f90src/Plant_bgc/InitPlantMod.F90:189`); `Rmin = CanopyMinStomaResistH2O_pft` comes from the photosynthesis-limited CO2 resistance, bounded by `Rcut` (`f90src/Plant_bgc/StomatesMod.F90:1065`, `PhotoActivePFT`), and equals `Rcut` at night (`:275`, `StomatalDynamics`). Turgor is `PSICanopyTurg_pft = max(0, PSICanopy - PSIOsmo)` with `PSIOsmo = FDMP*(OSMO/FDMP0 - RGASC*T*CCPOLT/OSWT)` (`PlantMathFuncMod.F90:69-72`, `update_osmo_turg_pressure`, called at `UptakesMod.F90:833`). `StomatalDynamics` is re-called when the water iteration converges (`:1075`, `:1127`). The photosynthesis side of `Rmin` belongs to the plant photosynthesis page.
+
+**Supply side.** Each iteration checks transpiration against root uptake and canopy water storage and moves `PSICanopy_pft` until they agree (`:963-1140`); root uptake per layer is `(PSILC - PSIsoil)/SoilRootResist4H2O_pvr` limited by available water and air space (`:986-994`). The hydraulic resistances and the uptake are documented in [../plant_bgc/roots_and_uptake.md](../plant_bgc/roots_and_uptake.md#8-root-water-uptake-and-its-link-to-et). If the iteration fails with `DIFF > 0.5`, `HandlingDivergence` zeroes the PFT's transpiration and canopy evaporation for that hour (`UptakesMod.F90:604-614`).
 
 The canopy outputs `STOM_RSC_H2O_pft = CanPStomaResistH2O_pft*3600` and `BLYR_RSC_H2O_pft = RawCanopy2Atm_pft*3600` [s/m] are written at `HistUpdatePlant.F90:176-177`.
 
@@ -145,7 +147,7 @@ ResistAreodynOverSnow_col = RawIsoTSoil2ATM_col                                 
 ResistAreodynOverLitr_col = RawIsoTSoil2ATM_col + ResistanceLitrSurf (0.0139 h/m)         :422; :62
 ```
 
-`RACX = 0.0139` h/m here is an upper cap (`SurfPhysMod.F90:66`); a different constant with the same name, `RACX = 0.0278` h/m, caps the canopy-to-sink resistance of shorter PFTs (`UptakePars.F90:46`; used at `UptakesMod.F90:396-398`, `UpdateCanopyProperty`). The canopy-air resistance gets the Richardson correction `RawTAtm2CanopySinkZ_col = max(RAM, 0.8*R, min(1.2*R, R/(1-10*RI)))` (`SurfPhysMod.F90:281`).
+`RACX = 0.0139` h/m here is an upper cap (`SurfPhysMod.F90:66`); a different constant with the same name, `RACX = 0.0278` h/m, caps the canopy-to-sink resistance of shorter PFTs (`UptakePars.F90:46`; used at `UptakesMod.F90:397-399`, `UpdateCanopyProperty`). The canopy-air resistance gets the Richardson correction `RawTAtm2CanopySinkZ_col = max(RAM, 0.8*R, min(1.2*R, R/(1-10*RI)))` (`SurfPhysMod.F90:281`).
 
 Conductance prefactors (`:427-436`): `PAREX = AREA*dts_HeatWatTP` [m2 h] and `PARSX = 1.25E-3*AREA*dts_HeatWatTP` (air heat capacity 1.25E-3 MJ m-3 K-1). Snow latent/sensible: `PAREX*FracSurfAsSnow*XNPS`; **bare soil: `PAREX*FracSurfSnoFree` (the whole snow-free area, not the bare-soil fraction)**; litter: `PAREX*FracSurfSnoFree*FracSurfByLitR*XNPR`.
 
@@ -294,8 +296,8 @@ This page owns no plant or microbial file parameter as a hydrothermal lever. The
 | file name | Fortran variable | read at (file:line, subroutine) | every use site at cb243228 (subroutine, file:line, branch) | what it does (the equation, quoted) |
 |---|---|---|---|---|
 | RSMX | `CuticleResist_pft` -> `H2OCuticleResist_pft`, `CO2CuticleResist_pft` | `f90src/IOutils/PlantInfoMod.F90:1813` (`ReadPlantTraitTable`, live); copied `:815` (`SetPlantTraits`); `:643` (`ReadPlantTraitsNC`) is dead code | `InitShootGrowth`, `StartqMod.F90:176-177` and `InitPlantMod.F90:189-190`; `CalcStomataResist4H2O`, `PlantMathFuncMod.F90:570`; `StomatalDynamics`, `StomatesMod.F90:275`; `PhotoActivePFT`, `StomatesMod.F90:1062`, `:1065`; all branches (C3 and C4) | `H2OCuticleResist_pft = CuticleResist_pft/3600`; `Stomata_Resist = CanopyMinStomaResistH2O + (H2OCuticleResist - CanopyMinStomaResistH2O)*Stomata_Stress`; closed-stomata ceiling of the transpiration resistance in `Transpiration_pft = EX*Rb/(Rb+Rs)` |
-| RCS | `RCS_pft` | `PlantInfoMod.F90:1812` (`ReadPlantTraitTable`); copied `:814` (`SetPlantTraits`) | `CalcStomataResist4H2O`, `PlantMathFuncMod.F90:569`; `StagePlantForGrowth`, `GrosubsMod.F90:554`; all branches | `Stomata_Stress = EXP(-PSICanopyTurg_pft(NZ)/RCS_pft(NZ))` |
-| OSMO | `OrganOsmoPsi0pt_pft` | `PlantInfoMod.F90:1811` (`ReadPlantTraitTable`, into `CanOsmoPsi0pt_tab`); copied `:813` | `update_osmo_turg_pressure` calls in `CanopyEnergyH2OIter_func` (`UptakesMod.F90:832`, `:1141`), `HandlingDivergence` (`:624`, `:640`), `HandleBareSoil` (`:1430`, `:1449`), `UpdatePlantWaterVars` (`:1557`); initialisation `StartqMod.F90:152`, `:819`, `InitPlantMod.F90:971`, `:1050` | `PSIOsmo = FDMP*(OSMO/FDMP0 - RGASC*TKP*CCPOLT/OSWT)`, `PSITurg = AZMAX1(PSIOrgan - PSIOsmo)` (`PlantMathFuncMod.F90:71-72`) |
+| RCS | `RCS_pft` | `PlantInfoMod.F90:1812` (`ReadPlantTraitTable`); copied `:814` (`SetPlantTraits`) | `CalcStomataResist4H2O`, `PlantMathFuncMod.F90:569`; `StagePlantForGrowth`, `GrosubsMod.F90:555`; all branches | `Stomata_Stress = EXP(-PSICanopyTurg_pft(NZ)/RCS_pft(NZ))` |
+| OSMO | `OrganOsmoPsi0pt_pft` | `PlantInfoMod.F90:1811` (`ReadPlantTraitTable`, into `CanOsmoPsi0pt_tab`); copied `:813` | `update_osmo_turg_pressure` calls in `CanopyEnergyH2OIter_func` (`UptakesMod.F90:833`, `:1144`), `HandlingDivergence` (`:625`, `:641`), `HandleBareSoil` (`:1433`, `:1452`), `UpdatePlantWaterVars` (`:1560`); initialisation `StartqMod.F90:152`, `:819`, `InitPlantMod.F90:971`, `:1050` | `PSIOsmo = FDMP*(OSMO/FDMP0 - RGASC*TKP*CCPOLT/OSWT)`, `PSITurg = AZMAX1(PSIOrgan - PSIOsmo)` (`PlantMathFuncMod.F90:71-72`) |
 | IGTYP | `iPlantRootProfile_pft` | `PlantInfoMod.F90:1724` (`ReadPlantTraitTable`); copied `:715` | `CanopyInterceptPrecip`, `CanopyHydroMod.F90:57` (plus root-profile uses outside this topic) | `CanopyWatHeldCap = FoliarWatRetcap(iPlantRootProfile_pft)*LeafStalkAreaAct_pft`, classes 0/1/2 give 5.0E-4/2.5E-4/2.5E-4 |
 | ISNTYP | `iPlantSnowIntercepType_pft` | `PlantInfoMod.F90:1745` (`ReadPlantTraitTable`); copied `:741` | `CanopyInterceptPrecip`, `CanopyHydroMod.F90:58`, `:80`, `:81` | `CanopySnowHeldCap = FoliarSnowRetcap(iPlantSnowIntercepType_pft)*LeafStalkAreaAct_pft`; `BulkFactor4Snow_pft = BulkFactor4Snow(class)` |
 | ALBS (grid file) | `SoilAlbedo_col` | `f90src/IOutils/readimod.F90:440` (`readTopoNC`); copied `:553` | `SoilSRFEnerbyBalanceM`, `SurfPhysMod.F90:525`, `:529`; `InitAccumulators`, `StartsMod.F90:833` (to `SurfAlbedo_col`); `PlantAPICanMSend`, `PlantCanAPI.F90:123` -> `RadiationAtGround`, `SurfaceRadiationMod.F90:1355`, `:1362` | `AlbedoGrnd = (SoilAlbedo*VLSoilMicPMass + 0.06*VLWatGrnd + 0.30*VLIceGrnd)/(...)`; canopy model `GrndAlbedo = AMIN1(SurfAlbedo_col, SoilAlbedo + AZMAX1(SurfAlbedo_col-THETW1))`, which equals ALBS |

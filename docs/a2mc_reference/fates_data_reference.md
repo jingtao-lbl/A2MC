@@ -152,7 +152,7 @@ PFT9_fineroot    PFT9_leaf
 PFT10_fineroot   PFT10_leaf
 ```
 
-Defined in `use_cases/{site}/validation/` files. Parsed by `tools/evaluate_case.py:_parse_target_specs()` using regex `PFT(\d+)_(\w+)`. The variable part is resolved through `tools/fates_output_variables.py:resolve_target_name()` (e.g., `fineroot` → `froot`).
+Defined in `use_cases/<Model>_<Case>/validation/` files. Parsed by `tools/evaluate_case.py:_parse_target_specs()` using regex `PFT(\d+)_(\w+)`. The variable part is resolved through `tools/fates_output_variables.py:resolve_target_name()` (e.g., `fineroot` → `froot`).
 
 ### Morris Ensemble Parameter Shorthand
 
@@ -164,7 +164,7 @@ alloc_storage_cushion_10 → fates_alloc_storage_cushion (PFT#10)
 pid_kp              → fates_cnp_pid_kp (all PFTs)
 ```
 
-Defined in `use_cases/{site}/parameters/FATES_Parameter_List_*.txt`.
+Defined in `use_cases/<Model>_<Case>/parameters/FATES_Parameter_List_*.txt`.
 
 ### Discovery `affects` Field (Adaptive Memory)
 

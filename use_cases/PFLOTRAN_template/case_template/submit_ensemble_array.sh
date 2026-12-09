@@ -32,7 +32,7 @@
 #     own `case_template/README.md` states that the submit script is the only
 #     record of WHICH BINARY a run was bound to plus its run-time hash assertion
 #     ([[feedback_bind_runs_to_archived_binaries]]). One array script binds every
-#     task to whatever `$A2MC_PFLOTRAN_BINARY` resolved to at submit time.
+#     task to whatever `$A2MC_MODEL_BINARY` resolved to at submit time.
 #   * `#SBATCH` directives are static, so every task shares one walltime and one
 #     resource shape.
 #   * a mid-array failure has no per-case `job_id.txt` to make recovery idempotent.
@@ -81,13 +81,13 @@ export SLURM_CPUS_PER_TASK="${A2MC_HPC_CPUS_PER_TASK:-1}"
 
 # ---- Toolchain (runtime) -- must match what the binary was BUILT against ----
 # Build PETSc and PFLOTRAN with the same compiler, and run with the modules both
-# were built with; the case's site config carries them in A2MC_PFLOTRAN_MODULES.
+# were built with; the case's site config carries them in A2MC_MODEL_MODULES.
 # The Cray PE release is part of that pairing and NERSC retires releases
 # (cpe/23.12 went in 2026-09); the current recipe is models/pflotran/BUILD.md.
 # NEVER `module load PrgEnv-gnu` after `cpe/<release>` -- it silently reverts the swap.
 # NEVER `module purge` on Perlmutter -- it leaves MODULEPATH broken.
 # PETSc 3.23+ does not build the 157a26f7 pin (tested with 3.24: it FAILS).
-eval "${A2MC_PFLOTRAN_MODULES:?source the site config first}"
+eval "${A2MC_MODEL_MODULES:?source the site config first}"
 
 export OMP_NUM_THREADS="${A2MC_OMP_NUM_THREADS:-1}"   # parallelism is MPI, not OpenMP
 
@@ -97,7 +97,7 @@ export OMP_NUM_THREADS="${A2MC_OMP_NUM_THREADS:-1}"   # parallelism is MPI, not 
 # separate "deck name" variable and one must not be invented: two names for one
 # quantity is the shape that has already cost this project three wrong diagnoses.
 RUNROOT="${A2MC_OUTPUT_DIR:?source the site config first}"
-EXE="${A2MC_PFLOTRAN_BINARY:?source the site config first}"
+EXE="${A2MC_MODEL_BINARY:?source the site config first}"
 DECK_NAME="$(basename "${A2MC_BASE_PARAM_FILE:?source the site config first}")"
 RANKS="${A2MC_HPC_MPI_RANKS:-8}"
 

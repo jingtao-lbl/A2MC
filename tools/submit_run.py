@@ -15,6 +15,14 @@ WHAT IT REFUSES. A submission without `--purpose`, `--differences`, `--binary` a
 the fields that make a run reproducible and let `record_run_status.py settle` read the model's own
 verdict when the job ends. It also refuses to overwrite a record whose job is still in the queue.
 
+AND A RUN ON THE WRONG BINARY (`tools/round_binary.py`). When the case's
+`config/calibration_rounds.yaml` names the round's binary, the submit script must bind that
+archive for the run's cycle (an `adoptions` entry moves a round onto a newer one from a given
+cycle), the run's namelist must set the binary's runtime switches, and no verified,
+science-affecting change the binary lacks may be left without an `adoption` decision. A deliberate
+exception (a probe on an instrumented binary, a model-evolution verification arm, a bridge run)
+passes with `--binary-override "<why>"`, which the record keeps as `binary_override`.
+
 USAGE (everything after `--` is passed to sbatch unchanged):
 
     python tools/submit_run.py --case-dir use_cases/EcoSIM_Lusignan --round 2 --cycle 0 \
@@ -50,6 +58,8 @@ from datetime import datetime
 REPO = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 from tools import record_run_status as rrs  # noqa: E402
+from tools import round_binary  # noqa: E402
+from tools.model_knowledge_store import declared_case_model  # noqa: E402
 
 
 def _err(msg: str) -> None:
@@ -93,13 +103,16 @@ def main(argv=None) -> int:
     loc.add_argument("--run-dir", help="this simulation's directory")
     loc.add_argument("--run-root", help="the root of a whole submission (one ledger row)")
     ap.add_argument("--stem", default=None, help="the phase_results stem the run belongs to")
-    ap.add_argument("--model", default=None, help="onboarded model (default: the ledger's, or ecosim)")
+    ap.add_argument("--model", default=None,
+                    help="onboarded model (default: the one the case's own config/*.sh declares)")
     ap.add_argument("--job-id-file", default=None,
                     help="also write the job id here (e.g. <run_dir>/job_id.txt, which the "
                          "watchers read)")
     ap.add_argument("--field", action="append", default=[], help="extra k=v for the record")
     ap.add_argument("--resubmit", action="store_true",
                     help="replace an earlier submission of this record (its job id goes to history)")
+    ap.add_argument("--binary-override", default=None,
+                    help="why this run deliberately departs from the round's current binary (>= 10 characters)")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args(ours)
 
@@ -112,6 +125,23 @@ def main(argv=None) -> int:
         _err(f"ERROR: run location does not exist: {where}")
         return 2
 
+    script = next((t for t in sbatch_args if t.endswith(".sh")), sbatch_args[-1])
+    problems, notes = round_binary.check_run(a.case_dir, a.round, a.cycle, script=script,
+                                             run_dir=a.run_dir, binary=a.binary)
+    for n in notes:
+        _err(f"note: {n}")
+    override = (a.binary_override or "").strip()
+    if problems and len(override) < 10:
+        _err("ERROR: this run is not on the round's current binary, or a verified change awaits a decision:")
+        for pr in problems:
+            _err(f"  - {pr}")
+        _err("Rebase the run on the current binary (a bridge V0 arm when the base ran an older one), record "
+             "the adoption decision, or pass --binary-override \"<why>\" for a deliberate exception.")
+        return 2
+    if problems:
+        _err(f"binary override ({override}): " + "; ".join(problems))
+
+    rrs.lock_ledger(a.case_dir, a.round)   # held until exit, across sbatch, so no settle can interleave
     data = rrs.load(a.case_dir, a.round)
     prior = next((r for r in data["records"] if r.get("case") == a.case), None)
     if prior and not a.resubmit:
@@ -126,10 +156,24 @@ def main(argv=None) -> int:
                  f"cancel it first, or settle it, before resubmitting.")
             return 2
 
+    # The model `settle` will ask for the run's verdict. Read from the case's own configs, never
+    # defaulted to one model: a fixed default recorded an ATS run as EcoSIM, and `settle` then read
+    # EcoSIM's output tape in an ATS case and settled a completed run as failed.
+    if a.model:
+        model = a.model
+    else:
+        try:
+            model = declared_case_model(a.case_dir)
+        except ValueError as exc:
+            _err(f"ERROR: cannot tell which model {a.case_dir} runs: {exc}; pass --model")
+            return 2
+    if prior and prior.get("model") and prior.get("model") != model:
+        _err(f"note: the earlier submission recorded model {prior['model']!r}; this one records {model!r}")
+
     cmd = ["sbatch", "--parsable"] + sbatch_args
     if a.dry_run:
         _err("dry run, would submit: " + " ".join(shlex.quote(c) for c in cmd))
-        _err(f"and register {a.case} in round {a.round} as submitted")
+        _err(f"and register {a.case} in round {a.round} as submitted, model {model}")
         return 0
 
     proc = subprocess.run(cmd, capture_output=True, text=True)
@@ -144,6 +188,8 @@ def main(argv=None) -> int:
         return 1
 
     fields = rrs._kv(a.field)
+    if problems:
+        fields["binary_override"] = override
     if prior:
         hist = prior.get("history") or ""
         fields["history"] = (hist + "; " if hist else "") + (
@@ -151,7 +197,6 @@ def main(argv=None) -> int:
         for k in ("slurm_state", "fail_reason", "fail_mode", "void_reason", "outcome",
                   "settled_at", "n_cases", "n_completed", "n_failed"):
             prior.pop(k, None)
-    model = a.model or (prior or {}).get("model") or "ecosim"
     rrs.upsert(data, a.round, a.case, cycle=a.cycle, status="submitted", job_id=job,
                stem=a.stem, purpose=a.purpose, differences=a.differences,
                binary=_binary_label(a.binary), run_dir=a.run_dir, run_root=a.run_root,

@@ -27,6 +27,11 @@ A third hole surfaced in the same probe and is wider than either: `python3 -c "o
 was allowed even though the path IS in the text, because after matching a path the hook demanded a
 SHELL write verb (cp|mv|tee|...) and a Python `open(..., 'w')` is none of them.
 
+`>` IS A PATH BOUNDARY. A redirect with no space after it (`>`, `2>`, `>>`, `&>`, `1>` written
+straight against the path) is otherwise invisible to the path scan, so the redirect check below
+never runs; an input redirect (`<`) is a read and stays allowed. The account is in
+`memory/dev_logs_adapterkit/20261028r_The_Forbidden_Writes_Hook_Missed_Every_Redirect_Without_A_Space.md`.
+
 THE REAL FIX IS NOT THIS FILE. Pattern-matching command text is whack-a-mole: every language has
 its own temp API and its own way to build a path at runtime. TMPDIR is pointed at the clone's own
 tmp/ -- for the agent's shell by the SessionStart hook, for any other shell by sourcing a machine
@@ -51,7 +56,7 @@ statement was wrong, and what it was corrected to, is in
 import sys, json, re, os
 
 # Absolute system temp/scratch path at a token boundary — excludes .../A2MC/tmp, ./tmp
-ABS_RE = re.compile(r"""(?:^|[\s"'=(:|&;])(?:/tmp|/scratch|/dev/shm)(?:$|[/\s"'):|&;])""")
+ABS_RE = re.compile(r"""(?:^|[\s"'=(:|&;>])(?:/tmp|/scratch|/dev/shm)(?:$|[/\s"'):|&;])""")
 VAR_RE = re.compile(r"""\$\{?SCRATCH\}?""")
 TMPDIR_RE = re.compile(r"""\$\{?TMPDIR\}?""")
 REDIR_RE = re.compile(r""">>?\s*["']?(?:/tmp|/scratch|/dev/shm|\$\{?(?:SCRATCH|TMPDIR)\}?)""")

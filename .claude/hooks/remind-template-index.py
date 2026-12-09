@@ -5,7 +5,7 @@ visibility: public
 
 Why this exists
 ---------------
-A phase chooses its script from the case's template index in `use_cases/<Case>/scripts/README.md`,
+A phase chooses its script from the case's template index in `use_cases/<Model>_<Case>/scripts/README.md`,
 and its run files (launchers, namelists) from the one in `case_template/README.md`; both are generated
 by `tools/case_script_index.py` from each file's own first line. A template is added
 the moment a script is promoted on its second use -- by a Write, or more often by a `cp` from a phase
@@ -17,7 +17,7 @@ CHECK THE ARTIFACT, NOT THE COMMAND
 -----------------------------------
 Guessing from a command line whether it wrote into `scripts/` is fragile (`cp`, `mv`, `install`,
 redirections, a script that copies). So this hook only uses the tool call to find WHICH case to look
-at -- a path under `use_cases/<Case>/scripts/` named in the Write target or anywhere in the Bash
+at -- a path under `use_cases/<Model>_<Case>/scripts/` named in the Write target or anywhere in the Bash
 command -- and then asks the index itself whether it is current. It speaks only when a template in
 that folder is missing from the index, the index lists one that is gone, or a template's summary
 line changed. A command that merely READS a template (copying it into a phase folder) leaves the

@@ -74,7 +74,10 @@ class Graph:
             self.inn[e["target"]].append((e["source"], attrs))
 
     def find(self, kind: str, name: str) -> list[str]:
-        """Node ids for `name`: exact, then FATES's per-PFT copies, then case-insensitive."""
+        """Node ids for `name`: exact, then FATES's per-PFT copies, then case-insensitive, then the
+        node whose `addresses` lists it. A deck-addressed model (ATS, PFLOTRAN) keys a parameter
+        node by its name and attaches the deck addresses that are instances of it, while a case's
+        parameter list names the address, so an address resolves to the parameter it belongs to."""
         exact = f"{kind}:{name}"
         if exact in self.nodes:
             return [exact]
@@ -82,7 +85,11 @@ class Graph:
         if pft:
             return pft
         low = exact.lower()
-        return [n for n in self.nodes if n.lower() == low]
+        ci = [n for n in self.nodes if n.lower() == low]
+        if ci:
+            return ci
+        return [n for n, d in self.nodes.items()
+                if n.startswith(f"{kind}:") and name in (d.get("addresses") or [])]
 
     def edges_around(self, nid: str) -> list[tuple[str, str, str, dict]]:
         rows = [(nid, a["relation_type"], t, a) for t, a in self.out[nid] if a["relation_type"] != "contains"]
@@ -147,6 +154,10 @@ def seed_entries(seed_path: Path, kinds: dict[str, list[str]]) -> dict:
     for kind, block in (("params", "parameters"), ("mechanisms", "mechanisms"), ("outputs", "outputs")):
         for n in kinds.get(kind, []):
             e = (seed.get(block) or {}).get(n)
+            if e is None and kind == "params":      # a deck address: the parameter listing it
+                e = next((v for v in (seed.get(block) or {}).values() if isinstance(v, dict)
+                          and n in [i.get("address") for i in v.get("instances") or []
+                                    if isinstance(i, dict)]), None)
             if isinstance(e, dict):
                 out[n] = {k: (v if not isinstance(v, str) else v[:400]) for k, v in e.items() if not k.startswith("_")}
     return out
@@ -290,7 +301,7 @@ def main() -> int:
     ap.add_argument("--mechanisms", nargs="*", default=[])
     ap.add_argument("--outputs", nargs="*", default=[])
     ap.add_argument("--case", help="the case, e.g. EcoSIM_Lusignan, for the case-level adaptive memory "
-                                   "(a use_cases/<case> path is accepted too)")
+                                   "(a use_cases/<Model>_<Case> path is accepted too)")
     ap.add_argument("--hops", type=int, default=2, help="max edges on a parameter -> output path (default 2)")
     ap.add_argument("--rag-k", type=int, default=5, help="vector hits to keep (0 skips vector search)")
     ap.add_argument("--per-name", type=int, default=6, help="document lines kept per name (default 6)")
@@ -301,7 +312,7 @@ def main() -> int:
         return 2
     if a.case:
         # Accept the path form as well as the bare name, and refuse a case that is not there: a
-        # wrong value used to resolve to use_cases/use_cases/<case> and report the case layer as
+        # wrong value used to resolve to use_cases/use_cases/<Model>_<Case> and report the case layer as
         # "store absent", which reads as an empty store rather than as a typo.
         a.case = Path(a.case.rstrip("/")).name if "use_cases" in Path(a.case).parts else a.case.strip("/")
         if not (REPO / "use_cases" / a.case).is_dir():

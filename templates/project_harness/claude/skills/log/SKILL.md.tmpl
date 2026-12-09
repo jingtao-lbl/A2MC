@@ -1,0 +1,93 @@
+---
+name: log
+description: Write a __PROJECT__ log: a project-level log, an area log, or a correction of an earlier one. Use when the user says "write a log", "/log", "log this", "log this session", "record what we did", or when a task is being claimed or closed. Picks the folder, applies this project's naming and four-line header, runs check_log.py, and covers the supersede protocol. NOT for calibration phase logs under a case (use calibration-log) and NOT for changes to the A2MC framework itself, which are logged upstream.
+---
+
+# Write a __PROJECT__ log
+
+**This project's logs are for people, not for tooling.** There is no required-section contract and there should not be one: a barrier to writing costs more than a format gains. What *is* checked is the filename and the four header lines (`scripts/check_log.py`). Everything below the `---` is yours, which makes the content checklist in Step 3 the load-bearing part of this skill. A well-formed but hollow log is the failure a format cannot catch.
+
+**Writing one is enforced by count as well as by task.** The pre-commit hook warns on your 3rd commit to `__PROJECT__/` since your last log and refuses the 5th (`scripts/log_debt.py`; commits touching only generated files do not count), and in an agent session a PostToolUse hook says so right after the commit, while the reasoning is still in the conversation. Staging a log, even `**Status:** in progress`, resets the count. `python3 __PROJECT__/scripts/log_debt.py` shows where you stand.
+
+> **Do not apply A2MC's development-log contract here.** That contract is strict because tooling parses it (`tools/check_log_conformance.py`), and run on a log in this folder it fails rather than skips. Use `scripts/check_log.py`.
+
+## Step 0: resolve who you are, every session, before writing
+
+```bash
+python3 __PROJECT__/scripts/whoami.py --verbose
+```
+
+**Never infer the author** from git history, the hostname or the previous log's author. `whoami.py` exits 1 rather than guessing, and that failure is deliberate: ask the person you are working with. The name goes on the `**Author:**` line, not in the filename.
+
+## Step 1: which folder
+
+| If the work is… | Folder |
+|---|---|
+| project-level: a housekeeping sweep, a change to how the project works, onboarding a person or a machine | `__PROJECT__/logs/` |
+| one area's work, when the project is divided into areas | `__PROJECT__/<area>/logs/` |
+| a calibration phase, or reasoning about a case's results | **the case**, `use_cases/<Model>_<Case>/memory/logs/`, with the `calibration-log` skill |
+| a change to the A2MC framework itself | **upstream**, in the framework's development repository |
+
+**The boundary rule:** *if a calibration round's comparability or reproducibility depends on the record, it belongs to the case.* Everything else belongs here. When work genuinely spans both, write it where the rule puts it and leave a one-line pointer in the other place.
+
+## Step 2: name it, and write the four lines
+
+```
+YYYYMMDDx_Topic_In_Title_Case.md
+```
+
+`x` separates several logs written on the same day, scoped **per folder**: if `a` is taken in that folder today, take `b`. Past `z`, keep `z` and append a letter (`za`, `zb`), which stays sort-stable where `aa` would not.
+
+```markdown
+# Title
+
+**Date:** October 29, 2026
+**Author:** <from whoami.py>
+**Status:** in progress | complete | abandoned
+**Task:** <the board task this advances, or none>
+
+---
+```
+
+**Open the log when you begin, not at the end.** A log written afterwards records the conclusion; one written along the way records what was tried, which is the half that saves the next person.
+
+**`**Task:**` is load-bearing.** `state.py set <id> completed` refuses unless some log's header names the task, and `state.py check` errors on a completed task no log names.
+
+## Step 3: what to capture
+
+| Capture | Notes |
+|---|---|
+| **What you did** | one honest paragraph, leading with the outcome |
+| **The problem or question** | why it was worth doing |
+| **How** | enough that someone could redo it |
+| **Commands you ran** | the actual command and its output, not a paraphrase |
+| **Files you wrote or changed** | path plus one line of purpose |
+| **Artifacts generated** | name the file *and* its folder |
+| **Results** | quote the number. **If it failed, say so with the output** |
+| **Decisions and alternatives** | what you rejected and why |
+| **What is left** | open threads, so the next session can resume |
+
+**Record what did NOT work, with the evidence.** A refuted approach is a real result, and writing down the test is the only thing that stops the next person re-deriving the belief it refuted.
+
+**Cite the thing you are claiming**: a `file:line`, a job id, a command and its output, a figure filename. A claim with no source is the one a reader cannot check.
+
+## Step 4: check it, and record it on the board
+
+```bash
+python3 __PROJECT__/scripts/check_log.py <your log>
+python3 __PROJECT__/scripts/state.py note <id> "what someone picking this up needs"
+```
+
+The note and the log are different jobs: the note is what someone reads when they pick the task up next, the log is where the reasoning lives. When the work is finished, set `**Status:** complete` in the log, then `state.py set <id> completed`.
+
+## Step 5: correcting an earlier log (supersede protocol)
+
+**Never edit an old log's body to change its conclusion in place.** A silently corrected log is invisible to a date-ordered search, and a reader who lands on it by date trusts the stale conclusion. Make the correction **bidirectional and dated**:
+
+1. **The new log carries the full corrected understanding**, self-contained, and names the log it revises in a banner right after its header: `> **Supersedes [IN PART]** <old log> (date): <one line on what changed>.`
+2. **The old log gets a banner too**, right after its header, pointing forward. Its body stays as written: it is the record of what was believed then.
+
+## What this skill does not cover
+
+- **Calibration phase logs**: `calibration-log`, and they live under the case.
+- **Making the log good.** The gates make absence visible and closing a task without a log deliberate. Whether the log says anything useful is Step 3, and only the writer controls it.

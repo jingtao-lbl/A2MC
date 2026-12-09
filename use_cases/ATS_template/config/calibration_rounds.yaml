@@ -48,22 +48,25 @@ rounds:
       salib_problem: use_cases/MySite/parameters/salib_problem_ats_mysite.txt
       base_param_file: <PATH_TO_CASE_DIR>/<deck>.xml       # $A2MC_BASE_PARAM_FILE
 
-    # ATS targets are hydrologic FLUXES and STATES, not PFT biomass -- one dict per
-    # target, matching validation/targets.yaml's own schema (kept here too so the round
-    # record is self-contained without cross-referencing the targets file).
-    # `observed: null` is DELIBERATE until real observations are wired
-    # ([[feedback_placeholder_targets_structure_not_values]]).
+    # ATS targets are hydrologic fluxes and states, not PFT biomass -- one dict per target,
+    # matching validation/targets.yaml (kept here too so the round record is self-contained).
+    # For a daily discharge series `observed` is the reduce's sentinel 1.0, not a flow.
     targets:
-      - name: surface_runoff
-        variable: "surface-total_runoff"
-        region: "[outlet]"
-        observed: null
-        units: "m^3 s^-1"
-      - name: evapotranspiration
-        variable: "surface-total_evapotranspiration"
-        region: "[domain]"
-        observed: null
-        units: "m s^-1"
+      - name: outlet_discharge
+        variable: surface-water_flux
+        region: "<REGION>"
+        reduce: discharge_series
+        metric: kge
+        observed: 1.0                              # SENTINEL: the reduce returns 1.0 + cost
+        units: "1 + (1 - KGE)"
+
+    validation_targets_file: use_cases/MySite/validation/targets.yaml
+
+    # A standalone binary has no CIME phases. Record what actually varies run to run.
+    protocol:
+      run_type: <single_continuous | restart_from_checkpoint | spin_up_then_run>
+      sim_years: <YYYY-YYYY>
+      parallelism: SLURM sbatch; each case A2MC_HPC_MPI_RANKS MPI ranks via srun
 
     # -- [AUTHORED] never overwritten by --write ------------------------------
     rationale: >-
@@ -77,18 +80,22 @@ rounds:
     # against. Record the ARCHIVED binary, never the live build path
     # ([[feedback_bind_runs_to_archived_binaries]]).
     ats_source:
-      commit: <COMMIT>
-      branch: <BRANCH>
-      binary: <PATH_TO_ARCHIVED_BINARY>
+      version: <COMMIT_SHORT>               # [DERIVED] the ATS commit, e.g. 88356cde
+      checkout: <PATH_TO_ATS_CHECKOUT>      # [DERIVED] $A2MC_MODEL_PATH
+      branch: ""                            # [AUTHORED] experiment branch, if not the anchor
+      binary: <PATH_TO_ARCHIVED_BINARY>     # [AUTHORED] the ARCHIVED binary the round ran
 
 # =============================================================================
-# model_change_ledger — one entry per MODEL-SOURCE change, if this case ever evolves
-# ATS's own C++ (as opposed to tuning parameters). Empty until then; the shape is here
-# so the first entry does not have to invent one. See use_cases/EcoSIM_BioCON's ledger
-# for a worked example, and the `model-evolution` skill for the workflow.
+# model_change_ledger — `changes`: one entry per MODEL-SOURCE change, if this case ever
+# evolves ATS's own C++ (as opposed to tuning parameters); empty until then.
+# `round_binaries`: each round's archived binary, read by tools/round_binary.py (which
+# tools/submit_run.py calls) and cross-checked against config/binary_archive_manifest.json
+# by tools/binary_archive_manifest.py --verify. Both live UNDER model_change_ledger, where
+# those tools read them. See use_cases/EcoSIM_Lusignan's ledger for a worked example, and
+# the `model-evolution` skill for the workflow.
 # =============================================================================
-model_change_ledger: []
-
-round_binaries: {}
+model_change_ledger:
+  changes: []
+  round_binaries: {}
 
 comparability: {}

@@ -1,14 +1,14 @@
 # Adapter Conformance Validator — ats
 
 **Adapter path:** `models/ats`
-**Timestamp:** 2026-07-28T02:38:59+00:00
-**Overall verdict:** **Yellow**
+**Timestamp:** 2026-11-26T02:16:17+00:00
+**Overall verdict:** **Green**
 
 ## Dimension summary
 
 | Dim | Name | Pass | Total | Ratio | Verdict |
 |-----|------|------|-------|-------|---------|
-| 1 | Required files present | 9 | 11 | 82% | WARN |
+| 1 | Required files present | 11 | 11 | 100% | PASS |
 | 2 | ModelSpec registered | 2 | 2 | 100% | PASS |
 | 3 | ModelBackend conformance | 10 | 10 | 100% | PASS |
 | 4 | TODO(adapter-kit) markers resolved | 1 | 1 | 100% | PASS |
@@ -28,14 +28,9 @@ Overall:
 - **Yellow** if any WARN, none FAIL
 - **Red** if any FAIL
 
-## Dimension 1: Required files present — WARN
+## Dimension 1: Required files present — PASS
 
-### Failures
-
-- **FAIL:** missing required file: curated_seed.yaml (models/ats/curated_seed.yaml)
-- **FAIL:** missing runtemplates/ directory (models/ats/runtemplates)
-
-### Passes (9)
+### Passes (11)
 
 - __init__.py present (models/ats/__init__.py)
 - spec.py present (models/ats/spec.py)
@@ -45,7 +40,9 @@ Overall:
 - version.py present (models/ats/version.py)
 - parameter_parser.py present (models/ats/parameter_parser.py)
 - output_parser.py present (models/ats/output_parser.py)
+- curated_seed.yaml present (models/ats/curated_seed.yaml)
 - README.md present (models/ats/README.md)
+- runtemplates/ has 1 template(s) (models/ats/runtemplates)
 
 ## Dimension 2: ModelSpec registered — PASS
 
@@ -79,19 +76,19 @@ Overall:
 
 ### Passes (1)
 
-- ATSParameterParser.parse() returned 62 record(s)
+- ATSParameterParser.parse() returned 153 record(s)
 
 ## Dimension 6: output_parser produces non-empty output — PASS
 
 ### Passes (1)
 
-- ATSOutputParser.parse() returned 9 record(s)
+- ATSOutputParser.parse() returned 243 record(s)
 
 ## Dimension 7: Datasets registered — PASS
 
 ### Passes (1)
 
-- 1 dataset version(s) registered: ['ats-b044298a']
+- 1 dataset version(s) registered: ['ats-88356cde']
 
 ## Triage discipline (per docs/a2mc_reference/rag_validation_workflow.md)
 

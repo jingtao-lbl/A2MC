@@ -1,6 +1,6 @@
 # `scripts/` — the case's canonical script TEMPLATES
 
-**Nothing here is run in place.** Every file is a **template**: copy it into the phase's own `memory/phase_results/{stem}/` and adapt it there. The adapted copy is the canonical script for that figure or analysis and ships beside its caption and data.
+**Nothing here is run in place, with three exceptions**, EcoSIM's own tools, kept here because only EcoSIM cases need them and run as they stand: `check_ecosim_validation_years.py` (a check `tools/check_setup_ready.py` runs before Phase 0; run it after any change to the scoring calendar), `ecosim_case_census.py` (which cases of a packed ensemble finished, stalled or died) and `extract_ecosim_forcing.py` (daily drivers from the hourly climate file, for a surrogate). Every other file is a **template**: copy it into the phase's own `memory/phase_results/{stem}/` and adapt it there. The adapted copy is the canonical script for that figure or analysis and ships beside its caption and data.
 
 ## Skills to use when working in this folder
 
@@ -24,7 +24,7 @@ memory/phase_results/{stem}/    the canonical SCRIPT for this figure, beside its
 
 1. **Read the template index below first, not the folder listing.** It is generated from each template's own docstring, so it lists every template. If one covers what the phase needs, copy it into `phase_results/{stem}/` and adapt it there. Do not run it from this folder, and do not edit the template to suit one phase. The copy names its template on a `Template:` line in its docstring (`Template: none (first use)` when nothing here fits); `tools/check_script_provenance.py` (pre-commit 33) refuses a new phase script without one.
 2. **No template? Write one from scratch** in the phase folder, with `Template: none (first use)`. That is the correct first-use state.
-3. **A script's SECOND use is the trigger** to promote it here, then copy it back and adapt. Second, not third. Drop the copy's `Template:` line from the promoted file, and regenerate the index with `python3 tools/case_script_index.py --case use_cases/<Case> --write` (pre-commit 32 refuses a `scripts/` change while the index is stale).
+3. **A script's SECOND use is the trigger** to promote it here, then copy it back and adapt. Second, not third. Drop the copy's `Template:` line from the promoted file, and regenerate the index with `python3 tools/case_script_index.py --case use_cases/<Model>_<Case> --write` (pre-commit 32 refuses a `scripts/` change while the index is stale).
 
 `tools/check_case_script_tier.py` (pre-commit 15, WARN) flags a duplicated script.
 
@@ -34,7 +34,10 @@ memory/phase_results/{stem}/    the canonical SCRIPT for this figure, beside its
 
 | template | what it is (its own first docstring line) |
 |---|---|
-| _(none yet)_ | the first script written for a second time is promoted here |
+| `check_ecosim_validation_years.py` | Assert an EcoSIM case's SCORING calendar matches the calendar it actually ran on. |
+| `ecosim_case_census.py` | Case-level census for a node-packed or task-farmed EcoSIM ensemble. |
+| `extract_ecosim_forcing.py` | Daily meteorological drivers from an EcoSIM hourly climate file, in KGML's feature form. |
+| `plot_sim_vs_obs_timeseries.py` | one EcoSIM case against its observations over the whole run: every target of the case's targets.yaml, its tape series and its scored value year by year. |
 
 <!-- template-index:end -->
 

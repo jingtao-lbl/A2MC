@@ -1,5 +1,5 @@
 ---
-**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `0340d71b` (see the wiki `index.md`, Patches applied)
+**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `32f5f8c9` (see the wiki `index.md`, Patches applied)
 **Scope:** `f90src/Transport/` (Nonsalt and Salt)
 **Last verified:** 2026-10-15
 ---
@@ -12,7 +12,7 @@ Between `2dea74d9` and `cb243228` this tree changed by 18 lines: a nutrient hydr
 
 ## Call position
 
-`Run_EcoSIM_one_step` calls `TranspNoSalt` every hour after `watsub`, the microbial and plant models and, if enabled, `soluteModel` (`drivers/ecosim/EcoSIMAPI.F90:91`), then `TranspSalt` when `salt_model` is true (`:98-102`; default `.false.`, `f90src/Modelconfig/EcoSIMCtrlMod.F90:65`). `redist` then assembles the column emission totals (`f90src/Balances/RedistMod.F90:160-274`, `UpdateOutputVars`).
+`Run_EcoSIM_one_step` calls `TranspNoSalt` every hour after `watsub`, the microbial and plant models and, if enabled, `soluteModel` (`drivers/ecosim/EcoSIMAPI.F90:91`), then `TranspSalt` when `salt_model` is true (`:98-102`; default `.false.`, `f90src/Modelconfig/EcoSIMCtrlMod.F90:80`). `redist` then assembles the column emission totals (`f90src/Balances/RedistMod.F90:160-274`, `UpdateOutputVars`).
 
 ## Files
 

@@ -251,6 +251,14 @@ def parse_parameter_surface(spec, param_file: Path) -> Set[str]:
     parsed = parser.parse(param_file)
     names: Set[str] = set(parsed.keys())
 
+    # A parser whose `parse` returns ONE section of a file that holds several (one community
+    # type's block of a file with a block per community type) opts in to the whole file by
+    # exposing `surface_names(path)`: every name any section carries. A seed describes the
+    # model, so a name spelled only in another section is still a name of the model.
+    surface_names = getattr(parser, "surface_names", None)
+    if callable(surface_names):
+        names |= {str(n) for n in surface_names(param_file)}
+
     # PATH-ADDRESSED MODELS: admit the LEAF name too.
     #
     # For FATES and EcoSIM a parameter's key IS its name, so the loop below adds
@@ -272,8 +280,12 @@ def parse_parameter_surface(spec, param_file: Path) -> Set[str]:
     # the knob is the COLUMN (`vol_frac`, `surface_area`). Both are legitimate
     # things for a seed to describe, so both are admitted. Absent on parsers that
     # have no sub-address concept, so again a no-op for them.
+    # `parameter` is the name a parser says an address is an instance of, when that
+    # is not the leaf: ATS spells an evaluator's constant as `.../base_porosity/
+    # function/till/function/function-constant/value`, whose leaf `value` names
+    # nothing, so its parser names the parameter `base_porosity` (seed v0.3).
     for rec in parsed.values():
-        for attr in ("leaf", "field_name"):
+        for attr in ("leaf", "field_name", "parameter"):
             val = getattr(rec, attr, None)
             if val is None and isinstance(rec, dict):
                 val = rec.get(attr)

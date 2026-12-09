@@ -138,6 +138,22 @@ def save(case_dir: str, round_: int, data: dict) -> pathlib.Path:
     return p
 
 
+def lock_ledger(case_dir: str, round_: int) -> int:
+    """Take an exclusive lock for a `load()` ... `save()` read-modify-write; returns the descriptor.
+
+    `save()` rewrites the whole file from what `load()` read, so two writers whose read-modify-write
+    windows overlap lose one update, silently: two watchers' end hooks settling two records at once
+    leave one of them open. Every writer takes this lock before `load()` (this tool's CLI, and
+    `tools/submit_run.py`); it is released when the descriptor is closed or the process exits.
+    The lock is advisory and taken on the ledger's `memory/` directory, so no lock file appears
+    in the case.
+    """
+    import fcntl
+    fd = os.open(store_path(case_dir, round_).parent, os.O_RDONLY)
+    fcntl.flock(fd, fcntl.LOCK_EX)
+    return fd
+
+
 def table_path(case_dir: str, round_: int) -> pathlib.Path:
     return pathlib.Path(case_dir) / "memory" / TABLE_FILENAME.format(round=round_)
 
@@ -469,10 +485,57 @@ def settle_records(data: dict, model: str, job_id=None, states=None) -> list[str
     return report
 
 
+def figure_report(case_dir, records) -> list[str]:
+    """One FIGURES line per settled record that names its stem: the figures its job wrote there.
+
+    A job's figures pass through no plotting step of the author's, so nothing used to announce them
+    and they were committed uncaptioned (EcoSIM_Lusignan, 2026-10-23). Listed here at the job's end,
+    each with its caption state on disk, the line reaches whoever watches the watcher's log: an event
+    filter passes it on the word FIGURES. Walks only the record's own stem folder and never follows a
+    symlink, so a stem's links into a large-data directory are not traversed.
+    """
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+    from tools.figure_provenance import caption_state
+    out = []
+    for r in records:
+        stem, at = r.get("stem"), r.get("submitted_at")
+        d = pathlib.Path(case_dir) / "memory" / "phase_results" / str(stem)
+        if not stem or not at or not d.is_dir():
+            continue
+        try:
+            since = datetime.fromisoformat(str(at)).timestamp()
+        except ValueError:
+            continue
+        figs = []
+        for dirpath, _dirs, files in os.walk(d):                 # followlinks=False by default
+            for f in files:
+                p = pathlib.Path(dirpath) / f
+                if f.endswith(".png") and p.stat().st_mtime >= since:
+                    figs.append(p)
+        if not figs:
+            continue
+        states = {p: caption_state(p) for p in sorted(figs)}
+        line = f"  FIGURES {r['case']}: {len(figs)} written into {stem} since submission"
+        for label, key in (("without a caption", "missing"), ("with a caption still in draft", "draft")):
+            names = [p.relative_to(d).as_posix() for p, s in states.items() if s == key]
+            if names:
+                line += f"; {len(names)} {label}: " + ", ".join(names)
+        out.append(line)
+    return out
+
+
 def cmd_settle(args) -> int:
     data = load(args.case_dir, args.round)
+    before = json.dumps(data, sort_keys=True)
+    was = {id(r): r.get("settled_at") for r in data["records"]}
     rep = settle_records(data, args.model, args.job_id)
-    save(args.case_dir, args.round, data)
+    rep += figure_report(args.case_dir, [r for r in data["records"]
+                                         if r.get("settled_at") and r.get("settled_at") != was.get(id(r))])
+    # Write only if a record changed (a submitted -> running promotion changes one without a report
+    # line). A watcher's end hook settles a run that may already be settled, and rewriting the file
+    # then changes nothing but `_last_updated`, leaving the case's ledger dirty in git.
+    if json.dumps(data, sort_keys=True) != before:
+        save(args.case_dir, args.round, data)
     print("\n".join(rep) if rep else "  nothing to settle (no open record has a finished job)")
     return 0
 
@@ -497,7 +560,8 @@ def main() -> int:
             p.add_argument("--run-root", required=True,
                            help="the ensemble/experiment run root holding the per-case dirs")
         if name in ("refresh", "check", "settle"):
-            p.add_argument("--model", default=os.environ.get("A2MC_MODEL", "ecosim"))
+            p.add_argument("--model", default=os.environ.get("A2MC_MODEL"),
+                           help="default $A2MC_MODEL, else the model the case's own config/*.sh declares")
 
     st = sub.choices["settle"]
     st.add_argument("--job-id", default=None,
@@ -553,6 +617,15 @@ def main() -> int:
     a = ap.parse_args()
     if not a.case_dir:
         raise SystemExit("ERROR: no --case-dir and no $A2MC_USE_CASE_DIR. Refusing to guess.")
+    if a.cmd in ("refresh", "check", "settle") and not a.model:
+        # Not a fixed model: a fixed "ecosim" default reads EcoSIM's tape check in another model's case.
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+        from tools.model_knowledge_store import declared_case_model
+        try:
+            a.model = declared_case_model(a.case_dir)
+        except ValueError as exc:
+            raise SystemExit(f"ERROR: cannot tell which model {a.case_dir} runs: {exc}; pass --model")
+    lock_ledger(a.case_dir, a.round)       # held until exit: every subcommand below reads, then writes
     data = load(a.case_dir, a.round)
 
     if a.cmd == "refresh":

@@ -74,13 +74,24 @@ def param_names(paths):
     return out
 
 
+def parameter_id(nodes, name):
+    """The parameter node a parameter-list name refers to: `parameter:<name>`, else the node whose
+    `addresses` lists it. A deck-addressed model (ATS, PFLOTRAN) keys the node by the parameter's
+    name and attaches its deck addresses, while a case's parameter list names an address."""
+    pid = f"parameter:{name}"
+    if pid in nodes:
+        return pid
+    return next((i for i, d in nodes.items()
+                 if i.startswith("parameter:") and name in (d.get("addresses") or [])), pid)
+
+
 def coverage(nodes, links, names):
     out = {}
     for e in links:
         out.setdefault(e["source"], []).append(e)
     rows = []
     for n in names:
-        pid = f"parameter:{n}"
+        pid = parameter_id(nodes, n)
         node = nodes.get(pid)
         ctrl = [e["target"].split(":", 1)[1] for e in out.get(pid, [])
                 if e["relation_type"] == "controls"]
@@ -113,8 +124,9 @@ def subgraph_for(nodes, links, names, hops=3):
     for e in links:
         out.setdefault(e["source"], []).append(e)
     keep = set()
+    tested_nodes = {parameter_id(nodes, n).split(":", 1)[1] for n in names}
     for n in names:
-        pid = f"parameter:{n}"
+        pid = parameter_id(nodes, n)
         if pid not in nodes:
             continue
         keep.add(pid)
@@ -127,7 +139,7 @@ def subgraph_for(nodes, links, names, hops=3):
                     if nodes.get(t, {}).get("node_type") == "Category":
                         continue
                     if nodes.get(t, {}).get("node_type") == "Parameter" and e["relation_type"] == "depends_on":
-                        if t.split(":", 1)[1] not in names:
+                        if t.split(":", 1)[1] not in tested_nodes:
                             continue
                     nxt.add(t)
             keep |= nxt
@@ -341,7 +353,9 @@ def main() -> int:
                  f"{len(inert)} are inert in the model (no controls edge, by design); {len(bad)} have a gap.</p>"
                  "<table><thead><tr><th>parameter</th><th>node</th><th>controls</th><th>shortest path to an output</th>"
                  f"<th>read at (live path)</th></tr></thead><tbody>{rows}</tbody></table></div>")
-        sub = page(a.profile, nodes, links, keep, tested, a.targets, a.case,
+        # the page marks a tested node by its label, which is the parameter's name, not an address
+        marked = list(dict.fromkeys(nodes.get(parameter_id(nodes, n), {}).get("name") or n for n in tested))
+        sub = page(a.profile, nodes, links, keep, marked, a.targets, a.case,
                    f"{a.case or 'Case'} tested parameters in {a.profile}",
                    f"The {len(tested)} parameters {a.case or 'the case'} tests, the mechanisms they control, and the outputs "
                    f"reachable within three hops. {stamp}.", table, [])

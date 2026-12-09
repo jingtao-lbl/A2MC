@@ -1,5 +1,5 @@
 ---
-**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `0340d71b` (see the wiki `index.md`, Patches applied)
+**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `32f5f8c9` (see the wiki `index.md`, Patches applied)
 **Scope:** `drivers/mockbatch/`, `drivers/plantbgc/`, `drivers/tools/`
 **Last verified:** 2026-10-15
 ---
@@ -88,7 +88,7 @@ Nine executables are built (`drivers/tools/CMakeLists.txt:15-24`, `EcoATSTest.x`
 | `ClimReader.F90` (32) | `ClimReader.x` | `<climate.nc> <year>` (`drivers/tools/ClimReader.F90:23-24`) | Reads record 1 of one year for layer 2 as a smoke test of the climate reader (`:26-29`) | `ReadClimNC(iyear, irec, L, atmf)` |
 | `PlantManagementReader.F90` (81) | `PlantManagementReader.x` | `<namelist>` (`drivers/tools/PlantManagementReader.F90:38`) | Reads `/pft_mgmnt/` (`year0`, `yearf`, grid bounds, `pft_mgmt_in`, `NPS`, `lverb`, `nyears`, `:29`) and loops `ReadPlantManagementNC` over years (`:78`) | `InitPlantMngmtData` (`:52`), `ReadPlantManagementNC` |
 | `SoilManagementReader.F90` (30) | `SoilManagementReader.x` | `<soil management file>` (`drivers/tools/SoilManagementReader.F90:20`) | Reads the soil management schedule for one year | `ReadManagementFiles(iyear)` (`:28`) |
-| `SoilWarmReadTest.F90` (26) | `SoilWarmReadTest.x` | none | Configures a hard-coded warming string and tests years 2013-2020 with `check_warming_dates(year,1,1)` (`drivers/tools/SoilWarmReadTest.F90:17-25`). The main driver now calls `check_warming_year` instead (`drivers/ecosim/EcoSIMAPI.F90:453`). | `config_soil_warming` |
+| `SoilWarmReadTest.F90` (26) | `SoilWarmReadTest.x` | none | Configures a hard-coded warming string and tests years 2013-2020 with `check_warming_dates(year,1,1)` (`drivers/tools/SoilWarmReadTest.F90:17-25`). The main driver now calls `check_warming_year` instead (`drivers/ecosim/EcoSIMAPI.F90:455`). | `config_soil_warming` |
 | `etimerTest.F90` (47) | `etimerTest.x` | `<namelist>` (`drivers/tools/etimerTest.F90:27`) | Reads `/ecosim_time/` with `year0 = 1984`, steps the clock, and tests `get_steps_from_ymdhs` (`:29-42`) | `etimer%Init`, `update_time_stamp` |
 | `NamelistTest.F90` (134) | `NamelistTest.x` | none; reads the hard-coded file `example_nl` (`drivers/tools/NamelistTest.F90:26`) | Exercises an old control group `/ecosys_ctrl/` (`hist_config`, `sim_yyyymmdd`, `forc_year0`, `forc_periods(5)`, `NPXS`, `NPYS`, `continue_run`, `:17-18`). This is not the current `/ecosim/` format: `forc_periods` there has 15 elements. | |
 | `HFileTest.F90` (122) | `HFileTest.x` | `<namelist>` with `/hist_nml/` (`drivers/tools/HFileTest.F90:25-29`) | Writes synthetic history samples without physics | `HistFileMod` |

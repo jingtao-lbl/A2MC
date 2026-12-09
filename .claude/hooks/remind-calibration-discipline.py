@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """PostToolUse hook: the offline calibration loop just moved, and the bookkeeping may not have.
 
+visibility: public
+
 Why this exists
 ---------------
 `calibration-discipline` is a per-cycle checklist, i.e. a CONDITIONAL instruction whose condition
 becomes true repeatedly during a session. That is the same shape `remind-arm-monitoring.py` and
 `remind-setup-stage.py` exist for: the moment it becomes true goes unobserved.
 
-TWO triggers, and the second is the one that matters
----------------------------------------------------
+THREE triggers, and the second is the one that matters
+-----------------------------------------------------
 A. **The state file was written** -> validate it immediately (`check_workflow_state_offline.py`).
    A corrupt state is worse than none: the resume brain is what a cold session trusts.
 
@@ -16,6 +18,16 @@ B. **Phase work landed and the state did NOT follow.** Keying only on (A) would 
    to the exact failure it should catch -- an agent that forgets to update the state never triggers a
    hook that watches state writes. So (B) watches the WORK (a `phase{N}` log, a `phase_results/`
    artifact) and compares the newest artifact against the state's `updated_at`.
+
+C. **A `phase_results/<stem>/` folder is written and its log does not exist** -> open the log now,
+   as a living record. Pre-commit check 38 refuses a commit that stages files under such a folder
+   without its record, which is late: the job IDs, the monitoring and the failures a log should carry
+   are gone by commit time. Which folders are held, and what counts as the record, come from
+   `tools/check_stem_pairing.py` (`classify`, `RECORD_DIRS`), loaded by path so the reminder and
+   the check apply one rule. Once per stem, remembered under `tmp/.harness_governs/`. Independent of
+   the offline state: a case with no campaign still pairs its folders. DEGRADES to silence when the
+   checker cannot be loaded. Added by checker-wiring task T3.4
+   (memory/dev_logs_adapterkit/20261027g_Commit_Time_Gates_For_Stem_Pairing_And_Retired_Doc_Claims.md).
 
 Why `updated_at` and not the phase number
 -----------------------------------------
@@ -100,6 +112,83 @@ def _emit(msg):
         "hookEventName": "PostToolUse", "additionalContext": msg}}))
 
 
+FOLDER_RE = re.compile(r"(use_cases/[^/]+)/memory/phase_results/([^/]+)/")
+REMINDED = os.path.join(REPO, "tmp", ".harness_governs", "stem_log_reminders.txt")
+
+
+def _stem_rule():
+    """`classify` and `RECORD_DIRS` from tools/check_stem_pairing.py, or None when it cannot load."""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "_stem_pairing", os.path.join(REPO, "tools", "check_stem_pairing.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod.classify, mod.RECORD_DIRS
+    except Exception:
+        return None
+
+
+def _trigger_c(path, case_root):
+    """C: a write under a held phase_results/<stem>/ folder whose record does not exist yet."""
+    m = FOLDER_RE.search(path)
+    if not m:
+        return ""
+    rule = _stem_rule()
+    if rule is None:
+        return ""
+    classify, record_dirs = rule
+    stem = m.group(2)
+    if classify(stem) not in ("phase", "new"):
+        return ""
+    if any(os.path.isfile(os.path.join(case_root, "memory", d, stem + ".md")) for d in record_dirs):
+        return ""
+    key = "%s/%s" % (os.path.basename(case_root), stem)
+    try:
+        with open(REMINDED) as fh:
+            if key in {l.strip() for l in fh}:
+                return ""
+    except OSError:
+        pass
+    try:
+        os.makedirs(os.path.dirname(REMINDED), exist_ok=True)
+        with open(REMINDED, "a") as fh:
+            fh.write(key + "\n")
+    except OSError:
+        pass
+    log = "%s/memory/logs/%s.md" % (m.group(1), stem)
+    return ("A PHASE_RESULTS FOLDER WITH NO LOG — `calibration-log`: open %s NOW, as a living record "
+            "(the submission, job IDs, monitoring, failures and restarts, early plots), not at the end "
+            "of the phase. Pre-commit check 38 (tools/check_stem_pairing.py --staged) refuses a commit "
+            "that stages files under this folder without that log, or memory/model_evolution/%s.md "
+            "for a model-evolution stem. Mint both from ONE string S: "
+            "PhaseLogger.topic_artifact_dir(phase, S) and log_*(title=S)." % (log, stem))
+
+
+def _trigger_b(path, case_root):
+    """B: phase work landed after the state's last update. "" when silent."""
+    if not WORK_RE.search(path):
+        return ""
+    state_file, state = _newest_state(case_root)
+    if not state_file:
+        return ""                             # no offline campaign here -> not our business
+    updated = (state.get("updated_at") or "").replace("-", "")[:8]
+    work = _newest_work_date(case_root)
+    if not work or not updated or work <= updated:
+        return ""                             # state kept up, or undatable -> silent
+    case = os.path.basename(case_root)
+    if not _fresh("stale:%s:%s>%s" % (case, work, updated)):
+        return ""
+    return ("PHASE WORK LANDED, STATE NOT UPDATED — `calibration-discipline` item 5.\n"
+            "  newest phase artifact: %s   state `updated_at`: %s (%s)\n"
+            "The offline state is the resume brain: a cold session reads it to learn where the "
+            "loop is, so work it does not record is work the next session cannot see.\n"
+            "Write the phase transition into %s, then validate:\n"
+            "  python3 tools/check_workflow_state_offline.py"
+            % (work, state.get("updated_at"), os.path.basename(state_file),
+               os.path.relpath(state_file, REPO)))
+
+
 def _fresh(key):
     """True the first time this exact condition is seen; suppresses repeats."""
     try:
@@ -136,10 +225,12 @@ def main():
         if STATE_RE.search(path):
             import subprocess
             full = os.path.join(REPO, path) if not os.path.isabs(path) else path
+            # PIPE + universal_newlines, not capture_output + text (3.7+): the system python3 is 3.6.
             r = subprocess.run(
                 [sys.executable, os.path.join(REPO, "tools", "check_workflow_state_offline.py"),
                  "--file", full, "--quiet"],
-                capture_output=True, text=True, timeout=30, cwd=REPO)
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True,
+                timeout=30, cwd=REPO)
             # A CRASHED validator is not a failing check. Without this, a missing import or a
             # wrong cwd makes the hook announce "STATE INVALID" over a traceback -- crying wolf
             # about the user's data because our own tool broke. Measured 2026-08-19: a synthetic
@@ -152,28 +243,11 @@ def main():
                       "Fix before the next phase: python3 tools/check_workflow_state_offline.py")
             sys.exit(0)
 
-        # --- B. phase work landed; did the state follow?
-        if not WORK_RE.search(path):
-            sys.exit(0)
-        state_file, state = _newest_state(case_root)
-        if not state_file:
-            sys.exit(0)                       # no offline campaign here -> not our business
-        updated = (state.get("updated_at") or "").replace("-", "")[:8]
-        work = _newest_work_date(case_root)
-        if not work or not updated or work <= updated:
-            sys.exit(0)                       # state kept up, or undatable -> silent
-
-        case = os.path.basename(case_root)
-        if _fresh("stale:%s:%s>%s" % (case, work, updated)):
-            _emit(
-                "PHASE WORK LANDED, STATE NOT UPDATED — `calibration-discipline` item 5.\n"
-                "  newest phase artifact: %s   state `updated_at`: %s (%s)\n"
-                "The offline state is the resume brain: a cold session reads it to learn where the "
-                "loop is, so work it does not record is work the next session cannot see.\n"
-                "Write the phase transition into %s, then validate:\n"
-                "  python3 tools/check_workflow_state_offline.py"
-                % (work, state.get("updated_at"), os.path.basename(state_file),
-                   os.path.relpath(state_file, REPO)))
+        # --- C. a held phase_results folder with no log, and B. did the state follow? Both can
+        # apply to one write, so their messages are joined into one reply.
+        msgs = [m for m in (_trigger_c(path, case_root), _trigger_b(path, case_root)) if m]
+        if msgs:
+            _emit("\n\n".join(msgs))
     except Exception:
         pass                                  # a hook must never break a session
     sys.exit(0)

@@ -53,8 +53,9 @@ from tools.model_evaluate_case import evaluate_model_case          # noqa: E402
 #: one that crashed inside a script that kept going. Both leave no final restart.
 DEFAULT_DONE_GLOB = "*.r.2023-*.nc"
 
-#: The reducers need the window's start year; without it they assume 365 records/year.
-REQUIRED_ENV = ("A2MC_VALIDATION_START_YEAR",)
+#: Environment a model's reducers read, by model. EcoSIM's need the window's start year; without it
+#: they assume 365 records/year. A model whose backend reads none of these is not refused for them.
+REQUIRED_ENV = {"ecosim": ("A2MC_VALIDATION_START_YEAR",)}
 
 
 def load_targets(path: pathlib.Path) -> list[dict]:
@@ -102,7 +103,7 @@ def main() -> int:
     ap.add_argument("--out", default="variant_scores.csv")
     a = ap.parse_args()
 
-    missing = [v for v in REQUIRED_ENV if not os.environ.get(v)]
+    missing = [v for v in REQUIRED_ENV.get(a.model, ()) if not os.environ.get(v)]
     if missing:
         print(f"  ✘ unset: {missing}. Source the machine, site and round configs first. Without the")
         print("    start year the reducers assume 365 records/year, and a real Gregorian calendar")
@@ -128,7 +129,7 @@ def main() -> int:
                 print(f"    ✘ {k}: not produced"); ok = False; continue
             rel = abs(got - want) / abs(want) if want else abs(got)
             print(f"    {'ok' if rel <= a.tol else 'MISMATCH':8s} {k:10s} got {got:10.2f}  "
-                  f"known {want:10.2f}  rel {rel:.4f}")
+                  f"known {want:10.2f}  rel {rel:.2e}")
             ok &= rel <= a.tol
         if not ok:
             print("\n  ✘ the scorer does not reproduce the known numbers. Every variant reading below")

@@ -168,7 +168,7 @@ The `check_upwind_saturation` argument is `PETSC_FALSE` at boundaries
 
 The separate `option%transport%couple_co2` branch
 (`src/pflotran/reactive_transport.F90:3800-3840`) instead copies the *interior cell's*
-`xx_loc_p` into the boundary auxvar for `ZERO_GRADIENT`/`MEMBRANE` and for
+`xx_loc_p` into the boundary auxvar for `ZERO_GRADIENT`/`MEMBRANE_FILTER` and for
 `DIRICHLET_ZERO_GRADIENT` on outflow — a genuinely different implementation of the same
 semantics.
 

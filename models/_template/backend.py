@@ -84,7 +84,7 @@ class TemplateBackend(ModelBackend):
         raise NotImplementedError(
             f"TemplateBackend.create_case({case_name}) is a stub. "
             f"Adapt your model's case-setup workflow into this method. "
-            f"See use_cases/<site>/scripts/ for the rendered run template."
+            f"See use_cases/<Model>_<Case>/scripts/ for the rendered run template."
         )
 
     def submit_ensemble(

@@ -1,243 +1,313 @@
-#!/usr/bin/env python
-"""Generate the index of every script in `tools/` and `scripts/`, and name the ORPHANS.
+#!/usr/bin/env python3
+"""Index every script in `tools/` and `scripts/`, and name the ORPHANS no agent-facing doc mentions.
 
-Author: Jing Tao with Claude on Perlmutter
+WHY THIS EXISTS. The capability surface is indexed unevenly. Memories have `MEMORY.md`, loaded every
+session; skills have four registries and a checker; tools have `tools_reference.md`, a hand-written
+narrative covering some of them. Without an index a session can work a case for hours without
+knowing that a validator for exactly its problem exists and is already failing: discovery by "a
+skill happens to mention the tool" works only if you enter at that skill. Account:
+`memory/dev_logs_adapterkit/20261114g_The_Tool_Index_Is_Kept_Current_And_Shown_Before_A_New_Script_Is_Written.md`.
 
-WHY THIS EXISTS. A2MC's capability surface is indexed asymmetrically, and the unindexed half is
-where the agent keeps re-deriving work that already exists:
+WHAT IT PRODUCES. One line per script: the first line of its own docstring (or, for a shell script,
+its first comment line), whether it is a CLI or a library, and WHICH agent-facing document names it.
+A script named by none is an ORPHAN: a candidate to be cited from the skill that should own it, or
+to be retired. Being listed is not being read, and being read is not being run; the index fixes
+only the first.
 
-    memories   126   `.claude_memory/MEMORY.md`, ~2.5k words, LOADED EVERY SESSION
-    skills      50   four registries + `check_skill_registry.py` + `check_skill_claims.py`
-    tools      124   `docs/a2mc_reference/tools_reference.md` describes 2 of them
+The agent-facing documents are the skills, the memories, `docs/a2mc_reference/`, the phase
+`CLAUDE.md` files (Rule 9 says to read them), and the root CLAUDE.md, AGENTS.md, README.md and
+TODO.md. The git hooks and the Claude Code hooks count too, labelled `hook:`: a checker the
+pre-commit hook runs is enforced without anyone having to find it, and its output names it when it
+fires. Other tools are deliberately not: a tool that only another tool knows about is the case this
+exists to surface. A name matches only as a whole file name (`plot.py` does not match inside
+`extract_and_plot.py`).
 
-Measured on 2026-09-12: a session worked an EcoSIM case for hours without knowing that
-`tools/validate_curated_yaml.py` existed or that it was ALREADY FAILING on that model.
-`check_graph_coverage.py` and `validate_seed_coverage.py` were each found only because a skill
-happened to name them -- `rebuild-rag` says of the latter that it was "previously named by NO
-skill". Discovery by skill-mentions-tool is a chain that works only if you enter at the right skill.
+Enumeration is through `git ls-files`, never a filesystem walk, so the answer is the branch's and
+not the clone's (feedback_a_gate_must_measure_the_branch_not_the_disk). Subfolders (`tools/reports/`,
+`tools/model_evolution/`) and `.sh` scripts are included.
 
-**AND THE INDEX IMMEDIATELY CORRECTED ITS OWN AUTHOR.** The first draft of this docstring said the
-validator was "named by no onboarding path". The generated `named by` column says
-`skill:onboard-model`, `skill:wire-knowledge-graph` -- it IS named, in the onboarding skill, and it
-was simply not run. That is a worse finding than an undiscoverable tool and **no index fixes it**;
-what the index fixes is the other 18, which are named nowhere at all. Stating the limit here so the
-tool is not oversold: being listed is not being read, and being read is not being run.
+WHERE THE INDEX GOES. `docs/a2mc_reference/tools_index.md`, committed. A committed index drifts the
+moment a tool is added unless something regenerates it, so the pre-commit hook does: when a commit
+touches a script or a document that can name one and the index no longer matches the tree, the hook
+regenerates it and adds it to that commit, saying so in one line. It regenerates instead of refusing
+because the "named by" column changes whenever a document mentions a tool, and a refusal would fire
+on most commits.
 
-WHAT IT PRODUCES. `docs/a2mc_reference/tools_index.md`: one line per script -- its summary from its
-own module docstring, whether it is a CLI or a library, and **which agent-facing document names
-it**. A script named by nothing is flagged `ORPHAN`, and that list is the discoverability debt: it is
-the set of tools the agent cannot find when it needs them, so each is a candidate either to be cited
-from the skill that should own it or to be retired.
+    python tools/generate_tool_index.py                 # write docs/a2mc_reference/tools_index.md
+    python tools/generate_tool_index.py --orphans       # just the orphan list
+    python tools/generate_tool_index.py --like NAME     # the indexed scripts whose name or summary
+                                                        # shares words with NAME (before writing a new one)
+    python tools/generate_tool_index.py --out F --check # exit 1 if F no longer matches the tree
 
-GENERATED, NEVER HAND-EDITED. `tools_reference.md` drifted to 2-of-124 precisely because it was
-hand-maintained; an index that must be updated by hand is an index that goes stale silently. Run
-with `--check` in CI or a pre-commit hook to fail when the committed file no longer matches the
-tree.
+Runs under Python 3.6.
 
-NOT a replacement for `tools_reference.md`, which is a hand-written narrative reference (APIs,
-worked usage) for a handful of tools. This is the complete one-line lookup; that is the deep dive.
-
-Run:  python tools/generate_tool_index.py            # write the index
-      python tools/generate_tool_index.py --check    # exit 1 if the committed index is stale
-      python tools/generate_tool_index.py --orphans  # just the orphan list
+Author: Jing Tao with Claude
 """
-from __future__ import annotations
-
 import argparse
 import ast
+import fnmatch
 import re
+import subprocess
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-OUT = REPO / "docs/a2mc_reference/tools_index.md"
-SCAN = ("tools", "scripts")
+DEFAULT_OUT = "docs/a2mc_reference/tools_index.md"
+SCAN = ("tools/", "scripts/")
+SUFFIXES = (".py", ".sh")
 
-# The agent-facing surfaces. A script named in ANY of these is discoverable; one named in none is
-# an orphan. Deliberately excludes other tools and scripts: a tool that only another tool knows
-# about is exactly the case this index exists to surface.
 DOC_GLOBS = (
     ".claude/skills/*/SKILL.md",
     ".claude_memory/*.md",
     "docs/a2mc_reference/*.md",
+    "phases/CLAUDE.md", "phases/*/CLAUDE.md",
     "CLAUDE.md", "AGENTS.md", "README.md", "TODO.md",
+    ".githooks/*", ".claude/hooks/*",
 )
 
 GROUPS = [
-    ("check_",     "Checkers and gates"),
-    ("validate_",  "Validators"),
-    ("build_",     "Builders (RAG, indexes, cases)"),
-    ("extract_",   "Extraction"),
-    ("plot_",      "Plotting"),
-    ("generate_",  "Generators"),
-    ("submit_",    "Submission"),
-    ("run_",       "Runners"),
-    ("diagnose_",  "Diagnostics"),
-    ("promote_",   "Knowledge promotion"),
-    ("write_",     "Writers"),
-    ("sync_",      "Sync"),
+    ("check_", "Checkers and gates"),
+    ("validate_", "Validators"),
+    ("build_", "Builders (RAG, indexes, cases)"),
+    ("extract_", "Extraction"),
+    ("plot_", "Plotting"),
+    ("generate_", "Generators"),
+    ("submit_", "Submission"),
+    ("run_", "Runners"),
+    ("diagnose_", "Diagnostics"),
+    ("promote_", "Knowledge promotion"),
+    ("sync_", "Sync"),
 ]
 
 
-def summary_of(path: Path) -> str:
-    """First meaningful line of the module docstring -- the author's own one-liner."""
+def git_ls(root):
+    out = subprocess.run(["git", "ls-files"], cwd=str(root), stdout=subprocess.PIPE,
+                         universal_newlines=True, check=True).stdout
+    return [l for l in out.splitlines() if l]
+
+
+#: a module docstring before any code: optional shebang/comments/blank lines, then the string.
+_LEADING_DOC = re.compile(r'\A(?:[ \t]*(?:#[^\n]*)?\n)*[ \t]*[rRuU]?("""|\'\'\')(.*?)\1', re.S)
+
+
+def _first_text(lines):
+    for line in lines:
+        line = line.strip()
+        if line and re.search(r"[A-Za-z]", line):
+            return re.sub(r"\s+", " ", line).rstrip(".")
+    return None
+
+
+def summary_of(path):
+    """The author's own one-liner: a Python module docstring's first line, or a shell script's first
+    comment line with words in it (skipping the shebang and ruler lines)."""
     try:
-        doc = ast.get_docstring(ast.parse(path.read_text(errors="replace")))
+        txt = path.read_text(errors="replace")
+    except OSError:
+        return "_(unreadable)_"
+    if path.suffix == ".sh":
+        comments = [l.lstrip("#") for l in txt.splitlines()[:40]
+                    if l.startswith("#") and not l.startswith("#!")]
+        return _first_text(comments) or "_(no header comment)_"
+    try:
+        doc = ast.get_docstring(ast.parse(txt))
     except (SyntaxError, ValueError):
-        return "_(unparseable)_"
+        # Syntax newer than the running interpreter (3.6 under the hook's fallback) must not change
+        # the index, so read the leading docstring directly.
+        m = _LEADING_DOC.match(txt)
+        if not m:
+            return "_(unparseable)_"
+        doc = m.group(2)
     if not doc:
         return "_(no module docstring)_"
-    for line in doc.splitlines():
-        line = line.strip()
-        if line:
-            return re.sub(r"\s+", " ", line).rstrip(".")
-    return "_(empty docstring)_"
+    return _first_text(doc.splitlines()) or "_(empty docstring)_"
 
 
-def is_cli(path: Path) -> bool:
+def is_cli(path):
+    if path.suffix == ".sh":
+        return True
     txt = path.read_text(errors="replace")
     return "argparse" in txt or '__name__ == "__main__"' in txt or "__name__ == '__main__'" in txt
 
 
-def namers(stem_file: str, corpus_by_doc: dict[str, str]) -> list[str]:
-    """Which agent-facing documents name this script. Matches `tools/foo.py` AND a bare `foo.py`,
-    because skills legitimately use both forms (measured: 17 path-qualified for one tool, bare
-    names for the RAG builders)."""
-    hits = []
-    for label, txt in corpus_by_doc.items():
-        if stem_file in txt:
-            hits.append(label)
-    return hits
+#: a script-like file name in a document, taken whole: `extract_and_plot.py` is one name, so it never
+#: counts as a mention of `plot.py`. A path prefix (`tools/`) ends at the slash, so it does not matter.
+_NAME = re.compile(r"(?<![\w-])([\w-]+\.(?:py|sh))(?!\w)")
 
 
-def collect():
-    corpus_by_doc: dict[str, str] = {}
-    for g in DOC_GLOBS:
-        for p in sorted(REPO.glob(g)):
-            # THE OUTPUT MUST NOT BE PART OF THE INPUT. `docs/a2mc_reference/*.md` is in the corpus
-            # and the index lands there, so on the second run every script was "named by"
-            # tools_index.md and the orphan count fell 18 -> 0. A detector matching text the tool
-            # itself wrote -- the third instance of that shape in one day, after a `pgrep -f`
-            # self-match and an abort check that matched its own echoed namelist comment. Caught
-            # here only because `--check` was negative-controlled instead of assumed.
-            if p.resolve() == OUT.resolve():
-                continue
-            try:
-                txt = p.read_text(errors="replace")
-            except OSError:
-                continue
-            if g.startswith(".claude/skills"):
-                label = f"skill:{p.parent.name}"
-            elif g.startswith(".claude_memory"):
-                label = f"memory:{p.stem}"
-            else:
-                label = p.name
-            corpus_by_doc[label] = txt
+def names_in(text):
+    return set(_NAME.findall(text))
 
+
+def namers(filename, names_by_doc):
+    """Which agent-facing documents name this script, as `tools/foo.py` or a bare `foo.py`."""
+    return [label for label, names in names_by_doc.items() if filename in names]
+
+
+def _label(rel):
+    if rel.startswith(".claude/skills/"):
+        return "skill:" + rel.split("/")[2]
+    if rel.startswith(".claude_memory/"):
+        return "memory:" + Path(rel).stem
+    if rel.startswith((".githooks/", ".claude/hooks/")):
+        return "hook:" + Path(rel).name
+    return rel
+
+
+def collect(root=REPO, out_rel=DEFAULT_OUT):
+    files = git_ls(root)
+    corpus = {}
+    for rel in files:
+        # The output must not be part of the input: an index written into a scanned folder would
+        # name every script on the next run (adapter-kit's second run fell from 18 orphans to 0).
+        if rel == out_rel or not any(fnmatch.fnmatchcase(rel, g) and rel.count("/") == g.count("/")
+                                     for g in DOC_GLOBS):
+            continue
+        try:
+            corpus[_label(rel)] = names_in((root / rel).read_text(errors="replace"))
+        except OSError:
+            continue
     rows = []
-    for d in SCAN:
-        for p in sorted((REPO / d).glob("*.py")):
-            if p.name == "__init__.py":
-                continue
-            rel = f"{d}/{p.name}"
-            rows.append({
-                "rel": rel, "dir": d, "name": p.name,
-                "summary": summary_of(p),
-                "cli": is_cli(p),
-                "namers": namers(p.name, corpus_by_doc),
-            })
+    for rel in sorted(files):
+        if not rel.startswith(SCAN) or not rel.endswith(SUFFIXES):
+            continue
+        p = root / rel
+        if p.name == "__init__.py" or not p.is_file():
+            continue
+        rows.append({"rel": rel, "name": p.name, "summary": summary_of(p), "cli": is_cli(p),
+                     "namers": namers(p.name, corpus)})
     return rows
 
 
-def render(rows) -> str:
+def _row(r):
+    kind = "CLI" if r["cli"] else "lib"
+    nm = ", ".join("`%s`" % x for x in r["namers"][:3]) or "**ORPHAN**"
+    if len(r["namers"]) > 3:
+        nm += " +%d" % (len(r["namers"]) - 3)
+    return "| `%s` | %s | %s | %s |" % (r["rel"], kind, r["summary"].replace("|", "\\|"), nm)
+
+
+def render(rows):
     orphans = [r for r in rows if not r["namers"]]
     n_cli = sum(1 for r in rows if r["cli"])
     out = [
-        "# A2MC Tool Index (GENERATED — do not hand-edit)",
+        "# A2MC Tool Index (GENERATED; do not hand-edit)",
         "",
-        "**Regenerate:** `python tools/generate_tool_index.py` · **Verify:** `--check` (exit 1 if stale)",
+        "**Regenerate:** `python tools/generate_tool_index.py`",
         "",
-        "Every script in `tools/` and `scripts/`, with its own module docstring's first line, and "
-        "**which agent-facing document names it**. A script named by no skill, memory, or top-level "
-        "doc is flagged **ORPHAN** — that is the discoverability debt, not a bug: each orphan is a "
-        "candidate either to be cited from the skill that should own it, or to be retired.",
+        "Every script in `tools/` and `scripts/`, with the first line of its own docstring or header "
+        "comment, and **which agent-facing document or hook names it**. A script named by no skill, "
+        "memory, reference doc, phase `CLAUDE.md`, top-level doc or hook is an **ORPHAN**: a candidate to be cited "
+        "from the skill that should own it, or to be retired. `tools_reference.md` is the hand-written "
+        "narrative reference for a subset; this is the complete one-line lookup.",
         "",
-        "This is the complete one-line lookup. `tools_reference.md` is the hand-written narrative "
-        "reference (APIs, worked usage) for a handful of them — the two are complementary.",
-        "",
-        f"**{len(rows)} scripts** ({n_cli} CLI, {len(rows) - n_cli} library) · "
-        f"**{len(orphans)} orphans** ({100 * len(orphans) // max(1, len(rows))} %)",
+        "**%d scripts** (%d CLI, %d library) · **%d orphans** (%d %%)" % (
+            len(rows), n_cli, len(rows) - n_cli, len(orphans), 100 * len(orphans) // max(1, len(rows))),
         "",
         "---",
         "",
-        "## Orphans — named by no skill, memory or top-level doc",
+        "## Orphans",
         "",
     ]
     if orphans:
-        out += ["| script | summary |", "|---|---|"]
-        out += [f"| `{r['rel']}` | {r['summary']} |" for r in orphans]
+        out += ["| script | | summary | named by |", "|---|---|---|---|"] + [_row(r) for r in orphans]
     else:
-        out.append("_None — every script is named by at least one agent-facing document._")
+        out.append("_None: every script is named by at least one agent-facing document._")
     out += ["", "---", "", "## All scripts, by purpose", ""]
-
     used = set()
-    for prefix, title in GROUPS:
-        grp = [r for r in rows if r["name"].startswith(prefix)]
+    groups = [(p, t, [r for r in rows if r["name"].startswith(p)]) for p, t in GROUPS]
+    for _p, title, grp in groups + [("", "Other", None)]:
+        if grp is None:
+            grp = [r for r in rows if r["rel"] not in used]
         if not grp:
             continue
         used |= {r["rel"] for r in grp}
-        out += [f"### {title}", "", "| script | | summary | named by |", "|---|---|---|---|"]
-        for r in grp:
-            kind = "CLI" if r["cli"] else "lib"
-            nm = ", ".join(f"`{x}`" for x in r["namers"][:3]) or "**ORPHAN**"
-            if len(r["namers"]) > 3:
-                nm += f" +{len(r['namers']) - 3}"
-            out.append(f"| `{r['rel']}` | {kind} | {r['summary']} | {nm} |")
-        out.append("")
-
-    rest = [r for r in rows if r["rel"] not in used]
-    if rest:
-        out += ["### Other", "", "| script | | summary | named by |", "|---|---|---|---|"]
-        for r in rest:
-            kind = "CLI" if r["cli"] else "lib"
-            nm = ", ".join(f"`{x}`" for x in r["namers"][:3]) or "**ORPHAN**"
-            if len(r["namers"]) > 3:
-                nm += f" +{len(r['namers']) - 3}"
-            out.append(f"| `{r['rel']}` | {kind} | {r['summary']} | {nm} |")
-        out.append("")
+        out += ["### " + title, "", "| script | | summary | named by |", "|---|---|---|---|"]
+        out += [_row(r) for r in grp] + [""]
     return "\n".join(out) + "\n"
 
 
-def main() -> int:
+#: words too common in script names and summaries to say what a script is about.
+COMMON = frozenset("""a an and are as at be by case cases check each every file files for from generate get in is
+it its make new of on one or per py run script scripts sh test that the this to tool tools use with""".split())
+
+
+def words(text):
+    """The telling words of a name or a summary: lower case, three letters or more, not common ones.
+    A plural matches its singular (`figures` and `figure`)."""
+    out = set()
+    for w in re.findall(r"[A-Za-z][A-Za-z0-9]+", text.replace("_", " ").replace("-", " ").lower()):
+        if len(w) >= 3 and w not in COMMON:
+            out.add(w[:-1] if w.endswith("s") and len(w) > 4 else w)
+    return out
+
+
+def alike(name, pairs, limit=6):
+    """The (script, summary) pairs that share telling words with `name`, best first. A script must
+    share two words, or one word that is in its own file name; ties go to the shorter path."""
+    want = words(Path(name).stem)
+    scored = []
+    for rel, summary in pairs:
+        in_name = want & words(Path(rel).stem)
+        shared = in_name | (want & words(summary))
+        if len(shared) >= 2 or in_name:
+            scored.append((-len(in_name), -len(shared), len(rel), rel, summary))
+    return [(rel, summary) for _a, _b, _c, rel, summary in sorted(scored)[:limit]]
+
+
+#: one script row of a written index: its path and its summary.
+INDEX_ROW = re.compile(r"^\| `((?:tools|scripts)/[^`]+)` \| (?:CLI|lib) \| (.*) \| [^|]*\|$")
+
+
+def index_pairs(text):
+    """(script, summary) for every script row of a written index, each script once."""
+    seen, out = set(), []
+    for line in text.splitlines():
+        m = INDEX_ROW.match(line)
+        if m and m.group(1) not in seen:
+            seen.add(m.group(1))
+            out.append((m.group(1), m.group(2).replace("\\|", "|")))
+    return out
+
+
+def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--check", action="store_true", help="exit 1 if the committed index is stale")
+    ap.add_argument("--out", default=DEFAULT_OUT, help="repo-relative output (default %(default)s)")
+    ap.add_argument("--check", action="store_true", help="exit 1 if --out no longer matches the tree")
     ap.add_argument("--orphans", action="store_true", help="print only the orphan list")
-    a = ap.parse_args()
+    ap.add_argument("--like", metavar="NAME", help="print the indexed scripts that share words with NAME")
+    a = ap.parse_args(argv)
 
-    rows = collect()
+    out_rel = a.out
+    rows = collect(REPO, out_rel)
     orphans = [r for r in rows if not r["namers"]]
-
+    if a.like:
+        found = alike(a.like, [(r["rel"], r["summary"]) for r in rows])
+        print("%d indexed script(s) share words with %s:" % (len(found), a.like))
+        for rel, summary in found:
+            print("  %-52s %s" % (rel, summary[:80]))
+        return 0
     if a.orphans:
-        print(f"{len(orphans)} orphan(s) of {len(rows)} script(s) — named by no skill, memory or top-level doc:")
+        print("%d orphan(s) of %d script(s), named by no agent-facing document or hook:" % (len(orphans), len(rows)))
         for r in orphans:
-            print(f"  {r['rel']:52s} {r['summary'][:80]}")
+            print("  %-52s %s" % (r["rel"], r["summary"][:80]))
         return 0
 
     new = render(rows)
+    out = REPO / out_rel
     if a.check:
-        old = OUT.read_text() if OUT.exists() else ""
+        old = out.read_text() if out.is_file() else ""
         if old != new:
-            print(f"STALE: {OUT.relative_to(REPO)} does not match the tree.")
-            print("Regenerate with: python tools/generate_tool_index.py")
+            print("STALE: %s does not match the tree. Regenerate with:" % out_rel)
+            print("  python tools/generate_tool_index.py --out %s" % out_rel)
             return 1
-        print(f"index up to date ({len(rows)} scripts, {len(orphans)} orphans)")
+        print("index up to date (%d scripts, %d orphans)" % (len(rows), len(orphans)))
         return 0
-
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(new)
-    print(f"wrote {OUT.relative_to(REPO)}: {len(rows)} scripts, {len(orphans)} orphans "
-          f"({100 * len(orphans) // max(1, len(rows))} %)")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(new)
+    print("wrote %s: %d scripts, %d orphans (%d %%)" % (
+        out_rel, len(rows), len(orphans), 100 * len(orphans) // max(1, len(rows))))
     return 0
 
 

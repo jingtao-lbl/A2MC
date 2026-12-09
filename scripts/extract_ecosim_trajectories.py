@@ -14,6 +14,11 @@ record of a year, which is that year's total. The daily flux is therefore the wi
 difference, with the year's first record kept as-is. Summing the daily flux over a year returns the
 year-end value exactly, and `--self-check` asserts that rather than assuming it.
 
+A STOCK IS NOT A FLUX, AND IS NEITHER DE-CUMULATED NOR SELF-CHECKED. A state such as the column
+soil organic C (`tSoilOrgC_col`, gC/m2) is written as its daily value; differencing it would return
+its daily change, not the stock. Name such targets in `--stock-targets` and they are kept as written,
+and their `scalars` entry is the annual MEAN, since an annual sum of a stock means nothing.
+
 CALENDAR. EcoSIM runs a REAL Gregorian calendar, not a 365-day one, so day indices are built with
 `datetime` and leap years carry 366 records. A fixed-365 stride silently drifts by one day per leap
 year, which over a 28-year tape is a seven-day error by the end.
@@ -62,7 +67,7 @@ def decumulate(cum: np.ndarray, years: np.ndarray) -> np.ndarray:
 
 
 def one_case(args):
-    case, path, tape_vars, targets, y0, y1, start = args
+    case, path, tape_vars, targets, y0, y1, start, stocks = args
     import netCDF4 as nc
     try:
         with nc.Dataset(path) as d:
@@ -75,6 +80,9 @@ def one_case(args):
     keep = (years >= y0) & (years <= y1)
     series = []
     for t in targets:
+        if t in stocks:
+            series.append(raw[t][keep].astype("f4"))                 # a state: kept as written
+            continue
         if t in RAW:
             var, fac = RAW[t]
             series.append((raw[var] * fac)[keep].astype("f4"))     # already a flux
@@ -99,6 +107,8 @@ def main() -> int:
                     default=["ECO_GPP_col", "ECO_RA_col", "ECO_RH_col", "ECO_ET_col"])
     ap.add_argument("--target-vars", nargs="+", default=["ECO_GPP_col", "Reco", "ECO_ET_col"],
                     help="per target: a tape variable name, or a key of DERIVED")
+    ap.add_argument("--stock-targets", nargs="*", default=[],
+                    help="targets whose tape variable is a STATE (a stock), kept as written")
     ap.add_argument("--start-date", default="1996-01-01")
     ap.add_argument("--years", nargs=2, type=int, required=True, metavar=("Y0", "Y1"))
     ap.add_argument("--workers", type=int, default=8)
@@ -111,6 +121,13 @@ def main() -> int:
     if len(a.target_vars) != len(a.targets):
         raise SystemExit(f"--targets ({len(a.targets)}) and --target-vars "
                          f"({len(a.target_vars)}) must have the same length")
+    unknown = set(a.stock_targets) - set(a.targets)
+    if unknown:
+        raise SystemExit(f"--stock-targets names {sorted(unknown)}, which are not in --targets")
+    # one_case reads a stock by its TAPE variable, so pass the variable names it will look up
+    stock_vars = {tv for t, tv in zip(a.targets, a.target_vars) if t in a.stock_targets}
+    if stock_vars & (set(RAW) | set(DERIVED)):
+        raise SystemExit("a stock target must name a plain tape variable, not a RAW or DERIVED key")
 
     root = Path(a.ensemble_root)
     start = dt.date.fromisoformat(a.start_date)
@@ -124,6 +141,8 @@ def main() -> int:
     for t in a.target_vars:
         if t in RAW and RAW[t][0] not in a.tape_vars:
             a.tape_vars = list(a.tape_vars) + [RAW[t][0]]
+        if t in stock_vars and t not in a.tape_vars:
+            a.tape_vars = list(a.tape_vars) + [t]
 
     jobs, missing = [], []
     for c in cases:
@@ -131,7 +150,7 @@ def main() -> int:
         tapes = sorted(d.glob(a.tape_glob))
         if not tapes:
             missing.append(c); continue
-        jobs.append((c, str(tapes[0]), a.tape_vars, a.target_vars, y0, y1, start))
+        jobs.append((c, str(tapes[0]), a.tape_vars, a.target_vars, y0, y1, start, stock_vars))
     print(f"cases: {len(cases)} COMPLETED, {len(jobs)} with a tape, {len(missing)} without",
           flush=True)
 
@@ -157,7 +176,8 @@ def main() -> int:
     # year_end recomputed from the SAME arrays the surrogate will train on, so the scalar the
     # surrogate reduces to is derived from its own inputs rather than carried over from elsewhere.
     yrs = np.array([d_.year for d_ in axis])
-    ye = np.stack([[traj[:, t, yrs == y].sum(axis=1) for y in range(y0, y1 + 1)]
+    ye = np.stack([[(traj[:, t, yrs == y].mean(axis=1) if a.targets[t] in a.stock_targets
+                     else traj[:, t, yrs == y].sum(axis=1)) for y in range(y0, y1 + 1)]
                    for t in range(traj.shape[1])])              # (T, Y, N)
     scalars = ye.mean(axis=1).T                                 # (N, T) mean annual
 
@@ -170,7 +190,7 @@ def main() -> int:
         n = len(next(iter(raw.values())))
         allyrs = np.array([d_.year for d_ in day_index(n, start)])
         for t, tv in enumerate(a.target_vars):
-            if tv in RAW:
+            if tv in RAW or a.targets[t] in a.stock_targets:
                 continue            # not cumulative, so there is no year_end to check against
             if tv in DERIVED:
                 names, sign = DERIVED[tv]; cum = sign * sum(raw[v] for v in names)

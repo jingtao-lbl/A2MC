@@ -62,6 +62,15 @@ def test_the_scaffold_declares_exactly_the_contract_statuses(scaffold, contract_
         % (sorted(contract_statuses), sorted(got)))
 
 
+def test_the_case_board_declares_exactly_the_contract_statuses(contract_statuses):
+    """tools/case_state.py, the case board, adopts the same task-status contract; bound to the
+    same sentence of the skill so a change to either side alone fails here."""
+    from tools import case_state
+    assert set(case_state.STATUSES) == contract_statuses, (
+        "the case board and create-project-agent Step 6 disagree about the task-status enum.\n"
+        "  skill says:       %s\n  case board has:   %s" % (sorted(contract_statuses), sorted(case_state.STATUSES)))
+
+
 def _seed_task_block(scaffold: str) -> str:
     """The seed board's tasks array ONLY.
 

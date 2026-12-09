@@ -3,8 +3,8 @@
 [![CAF Agent of the Week](https://img.shields.io/badge/CAF-Agent%20of%20the%20Week-blue)](https://github.com/AI-ModCon/BaseCAF_agent_of_the_week/blob/main/AotW-05-A2MC.md)
 
 **Status:** Implementation Complete <br>
-**Version:** 2.549 <br>
-**Purpose:** Fully autonomous multi-target calibration of process-based environmental models using AI API + HPC + RAG/GraphRAG + Adaptive Memory. This repo is the **non-CIME line** (EcoSIM, PFLOTRAN, ATS); for a CIME-configured Earth system model see **Which A2MC do you want?** below.
+**Version:** 2.826 <br>
+**Purpose:** Fully autonomous multi-target calibration of process-based environmental models using AI API + HPC + RAG/GraphRAG + Adaptive Memory. This repo is the **non-CIME line** (EcoSIM, PFLOTRAN, ATS, DVM-DOS-TEM, ecosys); for a CIME-configured Earth system model see **Which A2MC do you want?** below.
 
 > **New here? Start with the [Getting Started tutorial](https://jingtao-lbl.github.io/A2MC/tutorial/A2MC_Getting_Started.html).** It takes you from a machine with nothing installed to a calibration case ready for its first round: installing and signing in to Claude Code, cloning, the Python environment, building your model, and creating your case with the agent. In a clone it is `docs/tutorial/A2MC_Getting_Started.html`, one self-contained page you can open directly in a browser. For the full operational detail afterwards — configuration reference, per-phase behavior, module APIs, knowledge-system internals, state persistence, cost, and reporting — see the [**A2MC User Guide**](docs/a2mc_reference/user_guide.md).
 
@@ -17,11 +17,11 @@ A2MC ships as **two public repositories**, split by **how your model is built an
 | | [**A2MC-elm**](https://github.com/jingtao-lbl/A2MC-elm) | [**A2MC**](https://github.com/jingtao-lbl/A2MC) (this repo) |
 |---|---|---|
 | **use it for** | **CIME-configured Earth system models** | **models that are not CIME-configured** |
-| models today | ELM, ELM-FATES | EcoSIM, PFLOTRAN, ATS |
+| models today | ELM, ELM-FATES | EcoSIM, PFLOTRAN, ATS, DVM-DOS-TEM, ecosys |
 | how a case is built and run | CIME | each model's own backend under `models/<name>/` |
 | machine config to source | `a2mc_config.sh` | `a2mc_noncime_config.sh` |
 | adding a model | the built-in FATES path | the `models/` registry + the `onboard-model` workflow |
-| worked reference case (**developed against**, not shipped) | `ELM-FATES_Kougarok` — and it SHIPS on this line | `EcoSIM_BioCON` — a collaborator case, shipped to nobody |
+| worked reference case (**developed against**, to be shipped) | `ELM-FATES_Kougarok` | `EcoSIM_Kougarok` |
 
 **If your model runs under CIME, use A2MC-elm.** That is where the CIME workflow, the FATES adapter and the Kougarok reference case are developed and shipped, and where that work is strongest.
 
@@ -66,10 +66,10 @@ A2MC is **one agent you run two ways**. The intelligence lives in the repo's sha
 | Best for | The repetitive, well-defined calibration loop | Open-ended, exploratory, one-off, judgment-heavy tasks |
 | Curated memory | **Proposes** (auto-learned lessons staged for review) | **Promotes** (the sole writer of curated knowledge) |
 
-A2MC is **mode-aware**: the same repo runs ELM with or without FATES, different FATES API milestones, and different nutrient schemes (ECA vs RD). Both runtimes resolve the active configuration (`python tools/describe_mode.py`) and adapt, and both read and write the **same knowledge substrate**, so discoveries made by one agent compound in the other.
+A2MC is **model-aware**: the same repo calibrates several models, and each has its own adapter, run scripts and knowledge base. Both runtimes establish the active model, its checkout and the knowledge-base profile that matches it (`python tools/describe_mode.py`, after sourcing the case's site config) and adapt, and both read and write the **same knowledge substrate**, so discoveries made by one agent compound in the other.
 
 - **Online agent:** the Quick Start below. `python orchestrator.py --run` drives the full Phase 0→7 loop.
-- **Offline agent:** any coding-agent harness opened in a clone of this repo. Its operating contract is [`AGENTS.md`](AGENTS.md) (harness-neutral); on startup the harness auto-loads the operating rules plus the capability catalog of skills in `.claude/skills/` (indexed in [`docs/a2mc_reference/skills_catalog.md`](docs/a2mc_reference/skills_catalog.md)), then you drive it by conversation. It is the tool for work the fixed loop cannot do (forensics, synthesis, triage, one-off analysis) and, because of the curated-memory gate, the **only** writer of vetted knowledge.
+- **Offline agent:** any coding-agent harness opened in a clone of this repo. Its operating contract is [`AGENTS.md`](AGENTS.md) (harness-neutral); on startup the harness auto-loads the operating rules plus the capability catalog of skills in `.claude/skills/` (indexed in [`docs/a2mc_reference/skills_catalog.md`](docs/a2mc_reference/skills_catalog.md)). Once a case is calibrating, the agent is driven by the same Phase 0→7 loop, held as state on disk and advanced by the calibration skills, with optional human-in-the-loop guidance; outside the loop you drive it by conversation. It is also the tool for work the fixed loop cannot do (forensics, synthesis, triage, one-off analysis) and, because of the curated-memory gate, the **only** writer of vetted knowledge.
 
 **The knowledge loop** — the two agents are two writers on one knowledge substrate, so improvements compound across both:
 
@@ -123,7 +123,7 @@ python tools/create_use_case.py --list
 python tools/create_use_case.py --model <model> --case YourSite
 
 # 2. Fill in the case's site config, targets and parameter list (every <PLACEHOLDER>).
-#    EcoSIM/PFLOTRAN/ATS: the model checkout, binary, HPC account and output root go in the SITE config.
+#    EcoSIM, PFLOTRAN, ATS, DVM-DOS-TEM, ecosys: the model checkout, binary, HPC account and output root go in the SITE config.
 #    ELM-FATES: the E3SM checkout (A2MC_E3SM_ROOT) and HPC project go in a2mc_config.sh.
 
 # 3. Set the API key for your provider (one-time)
@@ -204,6 +204,7 @@ Details: [User Guide → Knowledge system](docs/a2mc_reference/user_guide.md#6-k
 
 - [**Getting Started tutorial**](https://jingtao-lbl.github.io/A2MC/tutorial/A2MC_Getting_Started.html) — the step-by-step walkthrough from a bare machine to a case ready for its first round (in a clone: `docs/tutorial/A2MC_Getting_Started.html`)
 - [**A2MC User Guide**](docs/a2mc_reference/user_guide.md) — full operational reference (config, phases, modules, knowledge system, state, cost, reporting)
+- [`docs/a2mc_graph/A2MC_Config_Card.md`](docs/a2mc_graph/A2MC_Config_Card.md) — every configuration variable: what it means, which layer sets it, which setup step asks for it, and how each model binds the shared names
 - [`AGENTS.md`](AGENTS.md) — operating contract for the offline interactive agent
 - [`docs/a2mc_reference/skills_catalog.md`](docs/a2mc_reference/skills_catalog.md) — offline-agent skills catalog
 - `docs/a2mc_reference/` — mode-aware workflow, version association, validation playbook, RAG build roadmap, FATES data reference

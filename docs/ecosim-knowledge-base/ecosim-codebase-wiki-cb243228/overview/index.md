@@ -1,5 +1,5 @@
 ---
-**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `0340d71b` (see the wiki `index.md`, Patches applied)
+**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `32f5f8c9` (see the wiki `index.md`, Patches applied)
 **Scope:** `f90src/` + `drivers/` (full repository, overview level)
 **Last verified:** 2026-10-15
 ---
@@ -18,7 +18,7 @@ The commit documented here is the fork branch `fix/r2-plant-balance`: upstream `
 
 ### 1. Standalone (`drivers/ecosim/`)
 
-`drivers/ecosim/ecosim.F90` is the production driver (`program main`, `:1`). It reads the runfile into a buffer and parses it (`:77`, `:80`), builds the mesh (`SetMesh`, `:98`), allocates and initialises (`InitModules`, `:100`), reads site and soil input (`readi`, `:103`), sets the run type and length (`:107-111`), builds history tapes (`:126`), loops over forcing periods, repeats and climate years calling `AdvanceModelOneYear` (`:140-167`, call at `:156`), and tears down (`DestructEcoSIM`, `:172`). `AdvanceModelOneYear` (`drivers/ecosim/EcoSIMAPI.F90:343-571`) runs the day and hour loops; each hour calls `PrepHourlyWeather` (`:518`) and then `Run_EcoSIM_one_step` (`:37-128`):
+`drivers/ecosim/ecosim.F90` is the production driver (`program main`, `:1`). It reads the runfile into a buffer and parses it (`:77`, `:80`), builds the mesh (`SetMesh`, `:98`), allocates and initialises (`InitModules`, `:100`), reads site and soil input (`readi`, `:103`), sets the run type and length (`:107-111`), builds history tapes (`:126`), loops over forcing periods, repeats and climate years calling `AdvanceModelOneYear` (`:140-167`, call at `:156`), and tears down (`DestructEcoSIM`, `:172`). `AdvanceModelOneYear` (`drivers/ecosim/EcoSIMAPI.F90:345-573`) runs the day and hour loops; each hour calls `PrepHourlyWeather` (`:520`) and then `Run_EcoSIM_one_step` (`:37-128`):
 
 | step | line | call | guard |
 |---|---|---|---|
@@ -82,7 +82,7 @@ The per-file list is [../reference/module_inventory.md](../reference/module_inve
 
 ## Behaviour a new user should know first
 
-- STARTS, STARTQ and STARTE initialise once, in the start year (`EcoSIMAPI.F90:410`, `:434`, `:441`).
+- STARTS, STARTQ and STARTE initialise once, in the start year (`EcoSIMAPI.F90:412`, `:436`, `:443`).
 - The runfile must fit in 4096 bytes and must contain the `&bbgcforc` and `&Microbes` groups ([../core/model_config.md](../core/model_config.md) §1).
 - An abort ends with `ENDRUN:` and exit status 0 ([../core/utilities.md](../core/utilities.md) §2).
 - Four hourly checks can abort: WATSUB water, plant C/N/P, transport gas mass, end-of-hour soil water and gas tracers; energy is not checked ([../balances_and_disturbances/mass_balance.md](../balances_and_disturbances/mass_balance.md)).

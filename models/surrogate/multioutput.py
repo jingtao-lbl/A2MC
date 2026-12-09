@@ -315,6 +315,9 @@ def make_multi_output_learner(spec: Any, **kw: Any) -> Any:
 class VectorSurrogate(SurrogateModel):
     """Viability classifier + ONE joint regressor + per-target split-conformal intervals + gate."""
 
+    #: Windows never start blind here: no time axis: several scalars per case.
+    STARTS_WINDOWS_BLIND = False
+
     def __init__(self, spec: SurrogateSpec, learner: Any = "mlp_multi", classifier: Any = "rf",
                  alpha: float = 0.05, calibration_fraction: float = 0.3,
                  random_state: int = 0, hull_k: int = 5, hull_quantile: float = 0.99,
@@ -335,30 +338,37 @@ class VectorSurrogate(SurrogateModel):
         self.random_state, self.hull_k, self.hull_quantile = random_state, hull_k, hull_quantile
         self._model: Any = None
         self._clf: Any = None
+        self.viability_status_ = "none"     # as S1Surrogate: "none", "fitted" or "unknown"
         self._q = np.array([])
         self._gate = HullGate(k=hull_k, quantile=hull_quantile)
         self.n_viable_train = 0
         self.n_dropped_incomplete = 0
 
     def fit(self, X: np.ndarray, Y: np.ndarray,
-            viable: Optional[np.ndarray] = None) -> "VectorSurrogate":
+            viable: Optional[np.ndarray] = None,
+            viability_unknown: bool = False) -> "VectorSurrogate":
         from .tiers import _SIGMA_FLOOR
 
         X = self._check_X(X)
         Y = np.atleast_2d(np.asarray(Y, dtype=float))
         if Y.shape != (X.shape[0], len(self.spec.targets)):
             raise ValueError(f"Y must be ({X.shape[0]}, {len(self.spec.targets)}), got {Y.shape}")
-        if viable is None:
-            viable = np.all(np.isfinite(Y), axis=1)
-        viable = np.asarray(viable, dtype=bool)
-        self._clf = None if viable.all() else make_classifier(
-            self.classifier, random_state=self.random_state, **self.classifier_kw
-        ).fit(X, viable.astype(int))
+        from .tiers import _valid_rows
+        viable = _valid_rows(viable, Y, "VectorSurrogate")
+        # valid (1) and collapsed (0) rows only (`models/surrogate/viability.py`)
+        if viability_unknown:
+            self._clf, self.viability_status_ = None, "unknown"
+        elif viable.all():
+            self._clf, self.viability_status_ = None, "none"
+        else:
+            self._clf = make_classifier(self.classifier, random_state=self.random_state,
+                                        **self.classifier_kw).fit(X, viable.astype(int))
+            self.viability_status_ = "fitted"
 
         complete = viable & np.all(np.isfinite(Y), axis=1)
         self.n_dropped_incomplete = int((viable & ~complete).sum())
         if self.n_dropped_incomplete:
-            warnings.warn(f"VectorSurrogate: {self.n_dropped_incomplete} viable row(s) miss at least "
+            warnings.warn(f"VectorSurrogate: {self.n_dropped_incomplete} valid row(s) miss at least "
                           "one target and are left out of the joint fit.", RuntimeWarning)
         Xv, Yv = X[complete], Y[complete]
         self.n_viable_train = len(Xv)
@@ -405,7 +415,8 @@ class VectorSurrogate(SurrogateModel):
             half = self._q[None, :] * np.maximum(self._model.predict_std(X), _SIGMA_FLOOR)
         else:
             half = np.broadcast_to(self._q[None, :], vals.shape)
-        viab = (np.ones(len(X)) if self._clf is None
+        viab = (np.full(len(X), np.nan) if self.viability_status_ == "unknown"
+                else np.ones(len(X)) if self._clf is None
                 else self._clf.predict_proba(X)[:, list(self._clf.classes_).index(1)])
         dist = self._gate.distance(X)
         return BatchPrediction(spec=self.spec, values=vals, lower=vals - half, upper=vals + half,
@@ -422,7 +433,8 @@ class VectorSurrogate(SurrogateModel):
                      "random_state": self.random_state, "hull_k": self.hull_k,
                      "hull_quantile": self.hull_quantile, "model": self._model, "clf": self._clf,
                      "q": self._q, "gate": self._gate, "n_viable_train": self.n_viable_train,
-                     "n_dropped_incomplete": self.n_dropped_incomplete},
+                     "n_dropped_incomplete": self.n_dropped_incomplete,
+                     "viability_status": self.viability_status_},
                     Path(directory) / "vector.joblib")
 
 
@@ -441,5 +453,6 @@ def load_vector(directory: Path, spec: SurrogateSpec, device: Optional[str] = No
                         **b["learner_kw"])
     m._model, m._clf, m._q, m._gate = b["model"], b["clf"], b["q"], b["gate"]
     m.n_viable_train, m.n_dropped_incomplete = b["n_viable_train"], b["n_dropped_incomplete"]
+    m.viability_status_ = b.get("viability_status", "none" if m._clf is None else "fitted")
     m.fitted = True
     return m

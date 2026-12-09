@@ -1,5 +1,5 @@
 ---
-**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `0340d71b` (see the wiki `index.md`, Patches applied)
+**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `32f5f8c9` (see the wiki `index.md`, Patches applied)
 **Scope:** `f90src/APIs/` (13 files), callers in `drivers/ecosim/EcoSIMAPI.F90` and `f90src/Modelforc/Hour1Mod.F90`
 **Last verified:** 2026-10-15
 ---
@@ -78,7 +78,7 @@ All three kernels run every hour in a standard run. The order inside the hour is
 
 ### 3.1 Consequences for parameters
 
-- **Traits are pushed every hour and never pulled back.** `SendPlantTraits` copies every per-PFT trait into the `plt_*` containers on each call of `PlantAPISend`, and there is no `ReceivePlantTraits`. A kernel that modifies a trait inside `plt_*` (for example `UpdateRootProperty` in prescribed-phenology ATS mode, `f90src/Plant_bgc/UptakesMod.F90:485-488`) changes it for the current hour only.
+- **Traits are pushed every hour and never pulled back.** `SendPlantTraits` copies every per-PFT trait into the `plt_*` containers on each call of `PlantAPISend`, and there is no `ReceivePlantTraits`. A kernel that modifies a trait inside `plt_*` (for example `UpdateRootProperty` in prescribed-phenology ATS mode, `f90src/Plant_bgc/UptakesMod.F90:486-489`) changes it for the current hour only.
 - **Only derived values reach the kernel for some traits.** `SendPlantTraits` sends `RootSingleVesselRstaxial_pft` (`f90src/APIs/PlantTraitsTransferMod.F90:112`), computed in STARTQ from ARSRA and RVSR; `AlphaVesselAxialResist_pft` and `RootVesselRadius_pft` themselves are not sent. Examples of directly sent traits: `PlantInitThermoAdaptZone_pft` (`:70`), `VmaxSpecRubCarboxyRef_pft` (`:74`), `LeafProtein2Chl_pft` (`:83`), `SLA1_pft` (`:95`), `VmaxNH4Root_pft` for every root type (`:121`), `ShootRootNonstElmConduts_pft` (`:132`), `RootBiomGrosYld_pft` (`:146`), `rNCRoot_pft` (`:157`), `HourReq4LeafOut_brch` per branch (`:191`).
 - **Fluxes come back as accumulators.** `ReceivePlantState` adds the hour's gross fixation into the column year-to-date GPP, `Eco_GPP_CumYr_col = Eco_GPP_CumYr_col + AZERO(plt_bgcr%GrossCO2Fix_pft(NZ))` (`f90src/APIs/PlantStateTransferMod.F90:58`), and copies `GrossCO2Fix_pft` (`:123`), `NetPrimProduct_pft` (`:243`), `ShootElms_pft` (`:84`), `RootElms_pft` (`:67`), `LeafStrutElms_pft` (`:85`), `CanopyLeafArea_pft` (`:94`) back to the grid arrays. `ReceivePlantColumns` copies the kernel's running `Eco_AutoR_CumYr_col` back (`f90src/APIs/PlantColumnTransferMod.F90:64`); `SendPlantColumnState` sent it in (`:328`).
 
@@ -101,7 +101,7 @@ Each transfer module starts with the comment "Ordered ... transfers used by Plan
 
 ## 5. `PlantAPI4Uptake.F90`: prescribed phenology
 
-Used when `ldo_sp_mode` is true (`f90src/APIs/PlantMod.F90:60`), which also switches microbes and chemistry off (`drivers/ecosim/EcoSIMAPI.F90:307-312`). `PlantUptakeAPISend` (`f90src/APIs/PlantAPI4Uptake.F90:55-231`) sends leaf and stalk area, canopy height and leaf area as prescribed inputs (`:66`, `:81`, `:144-147`) and sets the rooting depth to the column maximum, `plt_morph%MaxSoilLays4Root_pft(NZ) = NK_col(NY,NX)` (`:148`). In the full model the same variable is the state value updated by phenology (`f90src/Plant_bgc/PlantPhenolMod.F90:453`, `StagePlantPhenology`) and by root growth (`f90src/Plant_bgc/RootMod.F90:5459`, `GetInLayerRootDepth`), copied in by `SendPlantState` (`f90src/APIs/PlantStateTransferMod.F90:391`). `PlantUPtakeAPIRecv` (`f90src/APIs/PlantAPI4Uptake.F90:234-283`) returns uptake-related fields only.
+Used when `ldo_sp_mode` is true (`f90src/APIs/PlantMod.F90:60`), which also switches microbes and chemistry off (`drivers/ecosim/EcoSIMAPI.F90:309-314`). `PlantUptakeAPISend` (`f90src/APIs/PlantAPI4Uptake.F90:55-231`) sends leaf and stalk area, canopy height and leaf area as prescribed inputs (`:66`, `:81`, `:144-147`) and sets the rooting depth to the column maximum, `plt_morph%MaxSoilLays4Root_pft(NZ) = NK_col(NY,NX)` (`:148`). In the full model the same variable is the state value updated by phenology (`f90src/Plant_bgc/PlantPhenolMod.F90:453`, `StagePlantPhenology`) and by root growth (`f90src/Plant_bgc/RootMod.F90:5459`, `GetInLayerRootDepth`), copied in by `SendPlantState` (`f90src/APIs/PlantStateTransferMod.F90:391`). `PlantUPtakeAPIRecv` (`f90src/APIs/PlantAPI4Uptake.F90:234-283`) returns uptake-related fields only.
 
 ## 6. `MicBGCAPI.F90`: microbial kernel, per layer
 
@@ -147,7 +147,7 @@ An empty module (13 lines) with no public routines. Surface energy and water phy
 
 1. Read into `AlphaVesselAxialResist_tab` (`f90src/IOutils/PlantInfoMod.F90:1797`), copied to `AlphaVesselAxialResist_pft` each year (`:794`).
 2. Used only in STARTQ, first simulated year: `RootSingleVesselRstAxial_pft = AlphaVesselAxialResist_pft*Rax_ref*(1.e-6/RootVesselRadius_pft)**4` (`f90src/Ecosim_mods/StartqMod.F90:580`).
-3. Each hour `SendPlantTraits` sends the derived `RootSingleVesselRstaxial_pft` (`f90src/APIs/PlantTraitsTransferMod.F90:112`), which `CalcPlantHydroResistance` uses for primary and medium root axial resistance (`f90src/Plant_bgc/UptakesMod.F90:1310`, `:1312`).
+3. Each hour `SendPlantTraits` sends the derived `RootSingleVesselRstaxial_pft` (`f90src/APIs/PlantTraitsTransferMod.F90:112`), which `CalcPlantHydroResistance` uses for primary and medium root axial resistance (`f90src/Plant_bgc/UptakesMod.F90:1313`, `:1315`).
 
 ## 11. Changes since 2dea74d9
 

@@ -130,7 +130,7 @@ Each milestone profile has its own per-milestone YAML (`rag/data/curated_relatio
 ### Workflow 1: First-time setup
 
 ```bash
-# In your site config (use_cases/<site>/config/<site>_config.sh):
+# In your site config (use_cases/<Model>_<Case>/config/<case>_config.sh):
 export A2MC_MODEL_PATH="/path/to/your/E3SM_FATES"
 
 # Then run A2MC normally (the site config auto-sources a2mc_config.sh):

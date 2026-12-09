@@ -22,6 +22,16 @@ from reasoning.retrieval_vocab import (
     retrieval_mechanisms,
 )
 
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _no_profile_pinned_by_a_sourced_case(monkeypatch):
+    """Each test names its model with A2MC_MODEL. A site config sourced in the shell also pins a
+    knowledge-base profile (A2MC_RAG_ACTIVE, e.g. pflotran-157a26f7), which the registry reads
+    first and which would resolve another model's dataset."""
+    monkeypatch.delenv("A2MC_RAG_ACTIVE", raising=False)
+
 
 # --- FATES path (no A2MC_MODEL / unregistered "fates") = byte-identical legacy ----
 

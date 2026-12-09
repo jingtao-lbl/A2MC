@@ -291,7 +291,7 @@ A detailed report drops at `docs/a2mc_reference/phase4_verification.md`. Any Red
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| `EnvironmentError: A2MC_MODEL_PATH is required` | Site config not sourced | `source use_cases/<site>/config/<site>_config.sh` |
+| `EnvironmentError: A2MC_MODEL_PATH is required` | Site config not sourced | `source use_cases/<Model>_<Case>/config/<case>_config.sh` |
 | `A2MC_RAG_ACTIVE is required` from a RAG module | Calling RAG modules outside the orchestrator | `export A2MC_RAG_ACTIVE=<profile>` |
 | Loader prints "WARNING: explicit wiki_subdir 'X' not found" | Wiki subdir name in metadata doesn't match disk | Check `rag/metadata/<profile>.json` against `ls docs/*-knowledge-base/` |
 | `mode: no_match` | No milestone covers your checkout's epoch | Run `rag_bump.py --target-milestone api-<your-epoch>` |

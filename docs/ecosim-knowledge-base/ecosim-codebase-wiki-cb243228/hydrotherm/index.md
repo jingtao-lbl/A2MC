@@ -1,5 +1,5 @@
 ---
-**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `0340d71b` (see the wiki `index.md`, Patches applied)
+**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `32f5f8c9` (see the wiki `index.md`, Patches applied)
 **Scope:** `f90src/HydroTherm/` (all subdirectories), with the canopy energy-water solver in `f90src/Plant_bgc/UptakesMod.F90` and the ET bookkeeping in `f90src/Balances/RedistMod.F90`
 **Last verified:** 2026-10-15
 ---
@@ -54,8 +54,8 @@ Inside `hour1` (`f90src/Modelforc/Hour1Mod.F90:85-250`), for each column: soil m
 
 Three timing facts follow directly from this order:
 
-1. **Ground fluxes see last hour's canopy.** The canopy-air vapour pressure and temperature used by the ground, litter and snow, `VPQ_col = VPA_col - TLEX_col/(EvapLHTC*AREA)` and `TKQ_col = TairK_col - TSHX_col/(SpecHeatCapAir*AREA)` (`SurfPhys/SurfPhysMod.F90:275-276`, `SetCanopyProperty`), are built from the previous hour's total latent and sensible flux times resistance, accumulated in `RootUptakes` for the canopy (`Plant_bgc/UptakesMod.F90:219-221`) and in `UpdateOutputVars` for the ground (`Balances/RedistMod.F90:221-222`).
-2. **The canopy does not see canopy air.** Canopy transpiration and evaporation are driven by the reference-height forcing `VPA_col` and `TairK_col` (`f90src/APIs/PlantAPI4Uptake.F90:79`, `:84`; `Plant_bgc/UptakesMod.F90:857`, `CanopyEnergyH2OIter_func`), never by `VPQ_col` or `TKQ_col`.
+1. **Ground fluxes see last hour's canopy.** The canopy-air vapour pressure and temperature used by the ground, litter and snow, `VPQ_col = VPA_col - TLEX_col/(EvapLHTC*AREA)` and `TKQ_col = TairK_col - TSHX_col/(SpecHeatCapAir*AREA)` (`SurfPhys/SurfPhysMod.F90:275-276`, `SetCanopyProperty`), are built from the previous hour's total latent and sensible flux times resistance, accumulated in `RootUptakes` for the canopy (`Plant_bgc/UptakesMod.F90:220-222`) and in `UpdateOutputVars` for the ground (`Balances/RedistMod.F90:221-222`).
+2. **The canopy does not see canopy air.** Canopy transpiration and evaporation are driven by the reference-height forcing `VPA_col` and `TairK_col` (`f90src/APIs/PlantAPI4Uptake.F90:79`, `:84`; `Plant_bgc/UptakesMod.F90:858`, `CanopyEnergyH2OIter_func`), never by `VPQ_col` or `TKQ_col`.
 3. **Root water leaves the soil one hour after the transpiration it supplies is booked.** Root uptake from hour h is copied into `TWaterPlantRoot2SoilPrev_vr` in hour h+1 (`Modelforc/Hour1Mod.F90:862`, `SetArrays4PlantSoilTransfer`) and withdrawn from each layer during that hour's `watsub` iterations (`SoilPhys/WatsubMod.F90:572`, `InitSoilHydrauics`; `:1356-1371`, `UpdateSoilMoistTempM`). The canopy water store absorbs the lag.
 
 ## The watsub iteration
@@ -79,11 +79,11 @@ ExitMassBalanceM              :169
 
 After the loop it sets `NLF_col` to the shallowest layer whose ice fraction exceeds 0.9 (`:184-187`; this index is never reset and controls ebullition, see [../transport/gas_transport.md](../transport/gas_transport.md)) and copies the iteration state back (`:191-196`).
 
-Time steps (`f90src/Ecosim_mods/StartsMod.F90:963-978`, `set_ecosim_solver`): `dts_HeatWatTP = 0.99999/NPH`, `dts_wat = AMIN1(1, 10*dts_HeatWatTP)*0.99999`, `XNPR = 0.99999/NPR`, `XNPS = 0.99999/NPS`, `dts_sno = dts_wat*XNPS`. `NPH` and `NPT` come from the site file (`NPXS1`, `NPYS1`, `:960-961`); `NPR = NCYC_LITR` and `NPS = NCYC_SNOW` default to 20 (`drivers/ecosim/EcoSIMAPI.F90:204-205`, `readnamelist`).
+Time steps (`f90src/Ecosim_mods/StartsMod.F90:963-978`, `set_ecosim_solver`): `dts_HeatWatTP = 0.99999/NPH`, `dts_wat = AMIN1(1, 10*dts_HeatWatTP)*0.99999`, `XNPR = 0.99999/NPR`, `XNPS = 0.99999/NPS`, `dts_sno = dts_wat*XNPS`. `NPH` and `NPT` come from the site file (`NPXS1`, `NPYS1`, `:960-961`); `NPR = NCYC_LITR` and `NPS = NCYC_SNOW` default to 20 (`drivers/ecosim/EcoSIMAPI.F90:206-207`, `readnamelist`).
 
 ## Evapotranspiration in one paragraph
 
-`ECO_ET_col` [mm] is a year-to-date cumulative, `m2mm*QEvap_CumYr_col/AREA` (`f90src/IOutils/HistData/HistUpdateColumn.F90:213`, `update_hist_columns`; registered with avgflag `I` at `HistRegisterColumn.F90:560`), reset to zero on day 1 (`f90src/Modelforc/YearMod.F90:53`, `:68`, `SetAnnualAccumlators`). Each hour `HandleSurfaceBoundary` subtracts `VapXAir2GSurf_col + QVegET_col` (both positive into the surface) from `QEvap_CumYr_col` (`Balances/RedistMod.F90:408-410`). `VapXAir2GSurf_col` is bare-soil, snow and litter vapour exchange summed over the `NPH` iterations (`SurfPhys/SurfPhysMod.F90:1096`, `:1596`); `QVegET_col` is transpiration plus canopy evaporation and sublimation summed over active PFTs (`Plant_bgc/ExtractsMod.F90:398`). Dew and condensation enter with the opposite sign and reduce `ECO_ET_col`. The full decomposition with every producing equation is in [surface_energy_balance_and_snow.md](surface_energy_balance_and_snow.md#1-eco_et_col-producing-equation-and-decomposition).
+`ECO_ET_col` [mm] is a year-to-date cumulative, `m2mm*QEvap_CumYr_col/AREA` (`f90src/IOutils/HistData/HistUpdateColumn.F90:213`, `update_hist_columns`; registered with avgflag `I` at `HistRegisterColumn.F90:560`), reset to zero on day 1 (`f90src/Modelforc/YearMod.F90:53`, `:68`, `SetAnnualAccumlators`). Each hour `HandleSurfaceBoundary` subtracts `VapXAir2GSurf_col + QVegET_col` (both positive into the surface) from `QEvap_CumYr_col` (`Balances/RedistMod.F90:408-410`). `VapXAir2GSurf_col` is bare-soil, snow and litter vapour exchange summed over the `NPH` iterations (`SurfPhys/SurfPhysMod.F90:1096`, `:1596`); `QVegET_col` is transpiration plus canopy evaporation and sublimation summed over active PFTs (`Plant_bgc/ExtractsMod.F90:409`). Dew and condensation enter with the opposite sign and reduce `ECO_ET_col`. The full decomposition with every producing equation is in [surface_energy_balance_and_snow.md](surface_energy_balance_and_snow.md#1-eco_et_col-producing-equation-and-decomposition).
 
 ## Compile-time and run-time switches that change the physics
 
@@ -92,11 +92,11 @@ Time steps (`f90src/Ecosim_mods/StartsMod.F90:963-978`, `set_ecosim_solver`): `d
 | `zm_ecosys_retention` | `.true.` parameter (`SoilPhys/SoilHydroParaMod.F90:34`) | Forces `SRP_vr = 0.67` for every layer (`:158`), overriding the 0.25/0.33/1.00 texture branch (`:148-155`). |
 | `zm_ecosys_airentry` | `.true.` parameter (`SoilHydroParaMod.F90:35`) | Air-entry potential and saturation set where vertical K falls below 0.1 Ksat (`:266-276`; litter `:450-458`). |
 | `zm_ecosys_outlet` | `.true.` parameter (`SoilPhys/WatsubMod.F90:62`) | Legacy-ecosys micropore discharge gate and outlet conductivity for the external water table (`:1689-1712`, `:2369-2380`). |
-| `fixWaterLevel` | `.false.` (`f90src/Modelconfig/EcoSIMCtrlMod.F90:78`) | When true: no Darcy, macropore or vapour flow, `HeatAdv_scal = 0`. |
+| `fixWaterLevel` | `.false.` (`f90src/Modelconfig/EcoSIMCtrlMod.F90:93`) | When true: no Darcy, macropore or vapour flow, `HeatAdv_scal = 0`. |
 | `LMacPoreOff` | `.false.` (`EcoSIMCtrlMod.F90:12`) | Turns macropore flow off (`WatsubMod.F90:747`, `:2089`). |
-| `plantOM4Heat` | `.false.` (`EcoSIMCtrlMod.F90:77`) | Adds root organic matter to layer heat capacity (`WatsubMod.F90:494-497`, `:2594-2599`). |
-| `snowRedist_model` | `.true.` (`EcoSIMCtrlMod.F90:73`) | Lateral snow redistribution (`SurfPhysMod.F90:1641`). |
-| `mod_snow_albedo` | `.false.` (`EcoSIMCtrlMod.F90:81`) | When true, snow albedo comes from `SnowAlbedo_col` instead of the dry/ice/water mix (`SnowPhys/SnowPhysMod.F90:800-805`). |
+| `plantOM4Heat` | `.false.` (`EcoSIMCtrlMod.F90:92`) | Adds root organic matter to layer heat capacity (`WatsubMod.F90:494-497`, `:2594-2599`). |
+| `snowRedist_model` | `.true.` (`EcoSIMCtrlMod.F90:88`) | Lateral snow redistribution (`SurfPhysMod.F90:1641`). |
+| `mod_snow_albedo` | `.false.` (`EcoSIMCtrlMod.F90:96`) | When true, snow albedo comes from `SnowAlbedo_col` instead of the dry/ice/water mix (`SnowPhys/SnowPhysMod.F90:800-805`). |
 
 The three `zm_ecosys_*` parameters are commented in source as an "ECOSIM_ZM" experiment emulating legacy ecosys; changing them requires a rebuild.
 
@@ -112,12 +112,12 @@ Verified at cb243228; the full audit is `memory/dev_logs_adapterkit/ecosim_wiki_
 | Macropore water freezes at bulk `TFICE`; denominator `1 + 6.2913E-3*T` | Both pore classes freeze at the depressed `TFREEZ`; denominator `1 + 6.2913E-3*(TFREEZ - TFICE)` (`SoilPhys/WatsubMod.F90:2623`, `:2646`) | [subsurface page §5](subsurface_water_and_heat.md#5-freeze-thaw) |
 | Snowfall is not intercepted | Snow is intercepted by ISNTYP class and unloaded by wind and warmth (`CanopyPhys/CanopyHydroMod.F90:58-79`) | [surface page §2](surface_energy_balance_and_snow.md#2-canopy-interception-of-rain-and-snow) |
 | `FreezeThawIterateM` is called from `UpdateSoilMoistTempM` | Called from `Summarize3DFlowM` (`WatsubMod.F90:1185`) | [subsurface page §5](subsurface_water_and_heat.md#5-freeze-thaw) |
-| `HYCDMicP4RootUptake_vr` is used in `NutUptakeMod` | Used in `CalcPlantHydroResistance` (`Plant_bgc/UptakesMod.F90:1280`) | [subsurface page §1](subsurface_water_and_heat.md#1-water-potentials) |
+| `HYCDMicP4RootUptake_vr` is used in `NutUptakeMod` | Used in `CalcPlantHydroResistance` (`Plant_bgc/UptakesMod.F90:1283`) | [subsurface page §1](subsurface_water_and_heat.md#1-water-potentials) |
 | (not covered) | `ECO_ET_col` is a year-to-date cumulative reset on day 1; canopy radiation uses a moisture-independent ground albedo; ground roughness is hard-coded; root water reaches the soil one hour after its transpiration | [surface page §1](surface_energy_balance_and_snow.md#1-eco_et_col-producing-equation-and-decomposition) |
 
 ## Coupling with other subsystems
 
-- **Plant_bgc.** Supplies canopy transpiration, interception evaporation and root uptake (`UptakesMod.F90`), the canopy radiation model and roughness (`SurfaceRadiationMod.F90:82-183`, `CalcBoundaryLayerProperties`), and the ground SW `RadSWGrnd_col` (`SurfaceRadiationMod.F90:567`). Receives `HYCDMicP4RootUptake_vr` (`SoilHydroParaMod.F90:122-123`), consumed in `CalcPlantHydroResistance` (`UptakesMod.F90:1280`).
+- **Plant_bgc.** Supplies canopy transpiration, interception evaporation and root uptake (`UptakesMod.F90`), the canopy radiation model and roughness (`SurfaceRadiationMod.F90:82-183`, `CalcBoundaryLayerProperties`), and the ground SW `RadSWGrnd_col` (`SurfaceRadiationMod.F90:567`). Receives `HYCDMicP4RootUptake_vr` (`SoilHydroParaMod.F90:122-123`), consumed in `CalcPlantHydroResistance` (`UptakesMod.F90:1283`).
 - **Transport.** Consumes `WaterFlow2MicPM_3D`, `WaterFlow2MacPM_3D`, the per-iteration pore volumes and the soil-air gas conductance `CondGasXSnowM_col` (`SurfPhysMod.F90:1155`, `InitSurfModelM`).
 - **Microbial_bgc and Geochem.** Read water-filled and air-filled porosity, temperatures and potentials produced here.
 - **Balances.** `redist` calls `SnowMassUpdate` (`Balances/RedistMod.F90:127`), `HandleSurfaceBoundary` (`:129`), `SnowpackLayering` (`:145`) and, through `AddFlux2SurfaceResidue`, `UpdateLitRPhys` (`:1364`).

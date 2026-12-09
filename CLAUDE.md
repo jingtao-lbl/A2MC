@@ -1,8 +1,8 @@
 # CLAUDE.md - Context for Claude AI Assistants
 
 **Project:** A2MC (Agentic Adaptive Multi-target Calibration)
-**Purpose:** Fully autonomous multi-target calibration of process-based environmental models using AI API + HPC + Adaptive Memory. **This line is the NON-CIME one** (EcoSIM · PFLOTRAN · ATS, via the `models/` adapter registry); the CIME-configured ESMs (ELM, ELM-FATES) are developed in the sibling **[`A2MC-elm`](https://github.com/jingtao-lbl/A2MC-elm/)**. See §"What is A2MC?" below.
-**Status:** Implementation Complete (v2.549)
+**Purpose:** Fully autonomous multi-target calibration of process-based environmental models using AI API + HPC + Adaptive Memory. **This line is the NON-CIME one** (EcoSIM · PFLOTRAN · ATS · DVM-DOS-TEM · ecosys, via the `models/` adapter registry); the CIME-configured ESMs (ELM, ELM-FATES) are developed in the sibling **[`A2MC-elm`](https://github.com/jingtao-lbl/A2MC-elm/)**. See §"What is A2MC?" below.
+**Status:** Implementation Complete (v2.826)
 **Last Updated:** September 15, 2026
 ---
 
@@ -25,11 +25,11 @@ A2MC is released as **two public repositories**, and which one a user wants is d
 |---|---|---|
 | public face of | the `main` line | the `adapter-kit` line |
 | **use it for** | **CIME-configured Earth system models** | **models that are not CIME-configured** |
-| models today | ELM, ELM-FATES | EcoSIM, PFLOTRAN, ATS |
+| models today | ELM, ELM-FATES | EcoSIM, PFLOTRAN, ATS, DVM-DOS-TEM, ecosys |
 | a case is built and run by | CIME (`create_newcase` / build / submit) | each model's own backend under `models/<name>/` |
 | machine config | `a2mc_config.sh` | `a2mc_noncime_config.sh` |
 | adding a model | the built-in FATES path | the `models/` registry + `onboard-model` |
-| worked reference case (**developed against**, not shipped) | `ELM-FATES_Kougarok` — and it SHIPS on this line | `EcoSIM_BioCON` — a collaborator case, shipped to nobody |
+| worked reference case (**developed against**, to be shipped) | `ELM-FATES_Kougarok` | `EcoSIM_Kougarok` |
 
 **The split is structural, not packaging.** The `models/` registry holds **only** non-CIME adapters — there is no `models/fates/` module. FATES reaches the workflow as the **default built-in path** (`registry.py` defaults `A2MC_MODEL` to `"fates"`), served by `tools/evaluate_case.py`, `tools/fates_utils.py` and `tools/create_case.sh`. So the adapter layer is by construction the non-CIME layer.
 
@@ -46,7 +46,7 @@ A2MC is **one agent that runs in two runtimes** over the same shared substrate (
 - **Autonomous (online) agent** — `python orchestrator.py --run`, the fixed Phase 0→7 state machine calling the model in a loop. Unattended, at scale. Runs its `MemoryManager` in **`propose`** mode (auto-learned lessons staged to `auto_discovered_pending.json`, never written straight to the curated KB).
 - **Interactive (offline) agent** — a coding-agent harness (e.g. Claude Code) operating in the repo by conversation — *this is you when working here*. For open-ended, judgment-heavy, one-off work the loop cannot do, and the **sole writer of curated knowledge** (it reviews + promotes the autonomous agent's proposals via `tools/review_pending_knowledge.py`).
 
-The interactive agent's **public-safe, harness-neutral operating contract** is [`AGENTS.md`](AGENTS.md); its capability catalog is `.claude/skills/` (indexed in [`docs/a2mc_reference/skills_catalog.md`](docs/a2mc_reference/skills_catalog.md)). `AGENTS.md` is the shareable distillation; this `CLAUDE.md` is the fuller dev-repo guide (its private regions — clone topology, sync legs, host paths — are stripped on public sync). When working interactively, follow `AGENTS.md` + this file, and **resolve the run mode first** (`python tools/describe_mode.py`) since A2MC is mode-aware (ELM with/without FATES, different FATES API milestones, ECA vs RD). Each skill's `modes:` frontmatter declares where it applies. `AGENTS.md` + `.claude/skills/` ship to the public repo (sync includes them, behind a fatal leak-scan gate); dev logs and internal planning do not (this `CLAUDE.md` ships with its private regions stripped).
+The interactive agent's **public-safe, harness-neutral operating contract** is [`AGENTS.md`](AGENTS.md); its capability catalog is `.claude/skills/` (indexed in [`docs/a2mc_reference/skills_catalog.md`](docs/a2mc_reference/skills_catalog.md)). `AGENTS.md` is the shareable distillation; this `CLAUDE.md` is the fuller dev-repo guide (its private regions — clone topology, sync legs, host paths — are stripped on public sync). When working interactively, follow `AGENTS.md` + this file, and **establish the model first** (`python tools/describe_mode.py`, after sourcing the case's site config): it prints the active model, its checkout, the knowledge-base profile that matches the checkout and the model's run skill. On the CIME line the same command prints the ELM/FATES mode instead. Each skill's `modes:` frontmatter declares where it applies. `AGENTS.md` + `.claude/skills/` ship to the public repo (sync includes them, behind a fatal leak-scan gate); dev logs and internal planning do not (this `CLAUDE.md` ships with its private regions stripped).
 
 ---
 
@@ -98,7 +98,7 @@ Rules that govern **calibration work**. They apply to **both agents** — the au
 1. **NEVER ASSUME — ALWAYS VERIFY** - Do NOT make assumptions about project structure, parameters, or FATES behavior. Read the source of truth (configs, scripts, the FATES knowledge base) before stating what is or isn't included/allowed.
 2. **VERIFY FATES BEHAVIOR FIRST** - Never infer a parameter, flag, or mechanism's effect from its name. Query the RAG/GraphRAG knowledge base, `docs/elm-knowledge-base`, and `docs/fates-knowledge-base/` before writing comments, docs, or code that assert how ELM and ELM-FATES works.
 3. **READ THE PHASE CONTEXT DOC** - When working in a phase folder, read its `CLAUDE.md` (overview in `phases/CLAUDE.md`) before editing or running there.
-4. **NO HARDCODED PATHS** - Machine settings live in `a2mc_config.sh`, site settings in `use_cases/{site}/config/{site}_config.sh`; access them in Python via `tools/config.py`. Source the SITE config before running anything; since v2.306 it auto-sources the machine config, so one command is enough and the explicit machine-config-first form is a no-op.
+4. **NO HARDCODED PATHS** - Machine settings live in `a2mc_noncime_config.sh`, site settings in `use_cases/{Model}_{Case}/config/<case>_config.sh`, which for an adapter model also holds the model checkout, binary, binary archive root, HPC account and output root; access them in Python via `tools/config.py`. Source the SITE config before running anything; since v2.306 it auto-sources the machine config, so one command is enough and the explicit machine-config-first form is a no-op. What every `A2MC_*` variable means, which layer sets it, which setup step asks for it, and each model's own name for the shared concept variables (`A2MC_MODEL_<ROLE>`) are in the configuration card, `docs/a2mc_graph/A2MC_Config_Card.md`, generated from the code by `tools/generate_config_graph.py`; read it before setting, reading or naming a variable.
 5. **CHECK EXISTING STRUCTURE** - Verify actual folder/file names by reading existing code or listing directories before writing paths. Never assume folder names (e.g., `data` vs `gained_knowledge`, `logs` vs `phase_results`). See A2MC reference documents in `docs/a2mc_reference`.
 
 ---
@@ -254,7 +254,7 @@ Test hypotheses using existing ensemble data without running new HPC simulations
 **The three loop limits are MACHINE-CONFIG settings, not literals.** `A2MC_MAX_SKIP_TESTING`,
 `A2MC_MAX_EXPERIMENTS` and `A2MC_CONFIDENCE_THRESHOLD` are exported by `a2mc_config.sh` (CIME
 models) and `a2mc_noncime_config.sh` (non-CIME adapter models) and by **nothing else** — a site or
-round config such as `use_cases/<site>/config/<site>_config_r<N>.sh` does not set them, so a session
+round config such as `use_cases/<Model>_<Case>/config/<case>_config_r<N>.sh` does not set them, so a session
 that sourced only the site config has none of them in its environment. `orchestrator.py:3567-3571`
 reads all three as its argparse defaults. Quote the variable rather than a number: on 2026-08-22 the
 offline checker and four skill documents each carried their own copy of `10`, agreeing with the
@@ -294,7 +294,7 @@ python orchestrator.py --run \
 | `tools/create_case.sh` | Create CIME case for ensemble member |
 | `tools/submit_ensemble.sh` | Submit ensemble jobs to HPC |
 | `tools/diagnose_ensemble_status.py` | Check completion status of ensemble |
-| `tools/phase_logger.py` | Standardized Markdown logging to use_cases/{site}/memory/logs/ |
+| `tools/phase_logger.py` | Standardized Markdown logging to use_cases/<Model>_<Case>/memory/logs/ |
 | `tools/workflow_status.py` | Master workflow status tracker |
 | `tools/extract_knowledge.py` | AI-powered knowledge extraction from logs |
 | `tools/session_report.py` | Collect session artifacts and generate AI-powered session report |
@@ -315,17 +315,18 @@ These skills are the **interactive (offline) agent's capability catalog** (the o
 | Skill | Modes | When to use |
 |-------|-------|-------------|
 | `a2mc-init` | any | First run in a CLONE: wire the clone (commit hooks, name), get + build + verify the model on this machine, fork-safe remotes, machine config, then route onward (distinct from `onboard-session`, which resumes an existing setup) |
-| `onboard-model` | any | Add a model A2MC does not have yet: adapter package, source-grounded knowledge chain, milestone, the model's build guide (`models/<m>/BUILD.md`) and its case template, then hand off to `onboard-case` |
+| `onboard-model` | any | Add a model A2MC does not have yet: adapter package, source-grounded knowledge chain, milestone and the model's build guide (`models/<m>/BUILD.md`), then hand off to `onboard-case` for its first case, and from that case's test run write its run skill and build its template case |
 | `onboard-case` | any | Create a NEW case for an already-onboarded model: interview → research plan → `use_cases/<Model>_<Case>/` from that model's template → param list → Phase 0 |
 | `onboard-session` | any | Cold-start: orient at session start or after a compaction/reset |
 | `calibration-goal` | any | Run-to-convergence driver — the conductor above the phase skills; drives the offline 7-phase loop to CONVERGED, pausing only at the human gates (docs/43; harness-neutral) |
 | `calibration-discipline` | any | Per-cycle/per-round DISCIPLINE checklist (definition-of-done) that keeps a long offline campaign stable — the HABITS layer the driver honors (log+self-document each phase, arm monitors after every launch, validate state, per-cycle report, round summary WITH next-round plan); distinct from `calibration-goal` (loop mechanics) |
 | `setup-discipline` | any | Per-STAGE definition-of-done for the setup arc (`a2mc-init` / `onboard-model` / `onboard-case`) — which stage am I in, and is it actually finished or only look finished; the setup-side counterpart of `calibration-discipline`. |
+| `self-evals` | any | Self-evaluation against ONE checklist — checks run as commands, every lapse tagged with its mistake class from `tools/step_preflight.py` `CLASSES`, the score computed by `tools/self_eval_score.py`; target 90 of 100, red alarm on anything invented. Run by every scheduled self-review firing |
 | `curate-knowledge` | any | Review + promote staged Tier-3 knowledge proposals (the write-gate loop) |
 | `round-housekeeping` | any | Post-round curation AFTER the gate, before the next Phase 0 — curate the round's verified findings, promote/discard staged proposals, emit the open-questions list, record bound debt, and ASSERT the KB is non-empty. FULLER on convergence |
 | `inject-knowledge` | any | Inject a human-originated discovery / parameter / relationship into curated knowledge |
 | `port-param-file` | any | Port a calibrated/tuned parameter file across model/API versions — remap PFT identity by functional type, transfer overlapping tuned values (api-31 `.nc` → api-43 `.json` and beyond) |
-| `calibration-log` | any | Log interactive calibration/exploration for a site — a PhaseLogger phase log or a free-form session log under `use_cases/{site}/memory/logs/` |
+| `calibration-log` | any | Log interactive calibration/exploration for a site — a PhaseLogger phase log or a free-form session log under `use_cases/<Model>_<Case>/memory/logs/` |
 | `create-project-agent` | any | Stand up a PROJECT AGENT — an `A2MC-<Name>` repo, its framework half arriving by sync, its one project folder holding everything the project authors; for a project where calibration is one step among others or absent entirely (`docs/46`) |
 | `diagnose-forensics` | any | Triage ONE anomaly — real or artifact? — then root-cause it (a whole round -> `phase3-diagnosis`) |
 | `query-knowledge-base` | any | Query the three KB tiers network-first (`tools/kb_network.py`), then confirm in source — required by Phase 3/4/6 logs and forensics findings |
@@ -337,22 +338,26 @@ These skills are the **interactive (offline) agent's capability catalog** (the o
 | `arm-hpc-monitoring` | any (HPC) | Set up real-time monitoring of an in-flight ensemble at session start (Rule #6) |
 | `arm-local-monitoring` | any (local) | Watch an ensemble running on a WORKSTATION with no scheduler — dispatcher log, process-table liveness, and which of the HPC watcher contract does not transfer |
 | `restart-failed-jobs` | any (HPC) | Restart SLURM jobs that failed mid-run or at end-of-run (infra vs model failure) |
-| `restart-adapter-ensemble` | any (HPC) | Recover failed cases in a NON-CIME adapter ensemble (EcoSIM/PFLOTRAN/ATS) — classify why they died, persist the case list, relaunch only what is missing |
-| `pflotran-run-workflow` | any | Run + test PFLOTRAN (deck-driven) — deck-as-parameter-file, case assembly, `*-mas.dat` scoring, the 806-hour observation offset |
+| `restart-adapter-ensemble` | any (HPC) | Recover failed cases in a NON-CIME adapter ensemble (EcoSIM, PFLOTRAN, ATS, DVM-DOS-TEM, ecosys) — classify why they died, persist the case list, relaunch only what is missing |
+| `pflotran-run-workflow` | any | Run + test PFLOTRAN (deck-driven) — deck-as-parameter-file, case assembly, `*-mas.dat` scoring, the observation clock's offset from the model clock |
 | `ats-run-workflow` | any | Run + test ATS (XML-deck) — ParameterList-by-path, targets in the deck's `observations` block, honest about the v0.1 run wiring |
+| `dvmdostem-run-workflow` | any | Run + test DVM-DOS-TEM — a base workspace, parameter files read by position, one output file per variable, `run_status.nc` as the verdict |
+| `ecosys-run-workflow` | any | Run + test ecosys — a case is a deck, probed before submitting; the adapter writes plant-type files only; the lateral switch, the bottom boundary and a one-cell verdict on a multi-cell deck; scored per cell |
 | `build-rag-from-scratch` | any | Build the RAG/GraphRAG layer from scratch (new model or full reconstruction) |
-| `build-surrogate` | any | Build/score/hand over a learned surrogate from a finished ensemble — S0-S3 ladder, the Phase-0 hold-out design, acceptance + promotion + packaging |
+| `build-surrogate` | any | Build/score/interpret/hand over a learned surrogate from a finished ensemble — data assembly, capability audit, S0-S3 ladder, architecture comparison, constraints verified in the model's output, the Phase-0 hold-out design, attainable acceptance, attribution, proposals verified on the process model, packaging |
 | `rebuild-rag` | any | Rebuild/repair a model's RAG index — **one build script per model** (FATES/EcoSIM/PFLOTRAN), reindex, wiki bump, and how to actually COMMIT it |
 | `wire-knowledge-graph` | any | Audit/fix WHICH curated relations reach a model's knowledge graph — one `build_graph()` per model reading its own seed field names, and a field nothing reads fails silently |
 | `generate-codebase-wiki` | any | Produce a source-grounded codebase wiki for a model |
 | `validate-rag-chain` | any | Validate the source → wiki → curated-YAML → RAG chain before shipping |
 | `add-skill` | any | Scaffold + register a new skill (4-way registry parity) |
+| `add-tool` | any | Add, rename or retire a script: search the tool index and the templates first, choose its level, write its summary and visibility lines, cite it from its skill |
 | `refine-skill` | any | Refine an existing skill from accumulated evidence (human-gated) |
+| `update-harness-config` | any | A2MC's safe version of Claude Code's built-in update-config: change a hook, permission or env var in `.claude/settings.json` and `.claude/hooks/` (read first, merge, system-python3 hooks, test only that hook, a dev log) |
 | `summarize-calibration-round` | any | Single-round summary: ensemble graphs + evaluation + sensitivity + the round's MECHANISM inventory → report |
 | `compare-calibration-rounds` | any | Cross-round PARAMETER and MECHANISM ledgers (R1…RN) + performance/sensitivity overlays; required from R1 |
 | `offline-testing-workflow` | FATES | Design + launch + analyze a parameter-sweep HPC experiment (V0 reproducibility gate → KB injection) |
 | `add-fates-parameter` | FATES | Model-evolution — wire a new FATES parameter into EDParamsMod + the parameter file (experiment branch, default-off, V0-at-equality) |
-| `model-evolution` | any | Model-evolution umbrella — the workflow for evolving ANY onboarded model's source, ELM/FATES · EcoSIM · PFLOTRAN · ATS (branch, preserve the baseline binary, default-off, paired verify, fork-only push) |
+| `model-evolution` | any | Model-evolution umbrella — the workflow for evolving ANY onboarded model's source, ELM/FATES · EcoSIM · PFLOTRAN · ATS · DVM-DOS-TEM · ecosys (branch, preserve the baseline binary, default-off, paired verify, fork-only push) |
 | `phase0-design` | any | Offline Phase 0 — sample/materialize/submit + monitor the ensemble |
 | `phase1-exploration` | any | Offline Phase 1 — extract Y matrix + Morris sensitivity, interpret μ* |
 | `phase2-screening` | any | Offline Phase 2 — rank the ensemble vs validation targets |
@@ -367,104 +372,77 @@ These skills are the **interactive (offline) agent's capability catalog** (the o
 
 ```
 A2MC/
-├── README.md              # Full user documentation
-├── CLAUDE.md              # This file - AI assistant context
-├── a2mc_config.sh         # Machine-level config (auto-activates ~/a2mc_env)
-├── orchestrator.py        # Main workflow controller
-├── reasoning/             # Claude API interface (package)
-│   ├── __init__.py        # Backward-compatible re-exports, method attachment
-│   ├── schemas.py         # Diagnosis, Hypothesis, Experiment dataclasses
-│   ├── prompts.py         # DIAGNOSTIC_TOOLS_INVENTORY, CUSTOM_SCRIPT_TEMPLATE
-│   ├── base.py            # ReasoningModule class core (init, query, RAG)
-│   └── methods.py         # 8 phase methods (diagnose, hypothesis, etc.)
+├── README.md              # the user-facing overview
+├── AGENTS.md              # the interactive agent's operating contract (harness-neutral)
+├── CLAUDE.md              # this file (ships with its private regions stripped)
+├── LICENSE  VERSION  requirements.txt  pytest.ini
+├── a2mc_config.sh         # machine config for CIME models (ELM, ELM-FATES)
+├── a2mc_noncime_config.sh # machine config for the adapter models (EcoSIM, PFLOTRAN, ATS, DVM-DOS-TEM, ecosys)
+├── orchestrator.py        # the online agent: the Phase 0-7 state machine
+├── reasoning/             # the AI interface: base, methods, schemas, prompts, validation, retrieval_vocab
+├── phases/                # phase0_design ... phase6_refinement, each with its own CLAUDE.md
 │
-├── use_cases/             # Site-specific case studies
-│   ├── README.md          # Overview and instructions
-│   ├── TEMPLATE/          # Template for new sites
-│   └── Kougarok/          # Kougarok, Alaska (NGEE-Arctic)
-│       ├── README.md      # Site description and discoveries
-│       ├── config/
-│       │   └── kougarok_config.sh  # ALL site-specific settings
-│       ├── parameters/
-│       │   ├── FATES_Parameter_List_Full_162_Finalized.txt
-│       │   └── salib_problem_162params.txt
-│       ├── validation/
-│       │   └── validation_targets_leafroot.txt
-│       └── memory/        # SITE-SPECIFIC KNOWLEDGE
-│           ├── logs/      # Phase execution logs (Markdown)
-│           ├── extracted/ # Extracted lessons (YAML)
-│           └── gained_knowledge/  # Site-specific knowledge (JSON)
+├── models/                # the adapter registry (non-CIME models; FATES is the built-in path)
+│   ├── base.py            # ModelSpec, ModelBackend, ModelDataset; CONCEPT_ROLES, concept_value()
+│   ├── registry.py        # register and look up models; concept_from_env()
+│   ├── _template/         # the scaffold scripts/init_adapter.py copies for a new model
+│   ├── surrogate/         # learned surrogates of a model, tiers S0-S3
+│   └── ecosim/  pflotran/  ats/  dvmdostem/  ecosys/   # one package per onboarded model:
+│       ├── spec.py        # what the model is: names, surfaces, config_bindings
+│       ├── backend.py     # how a case is made, submitted, checked and read
+│       ├── parameter_parser.py  output_parser.py  version.py  datasets.py  prompts.py
+│       ├── curated_seed.yaml   # the curated knowledge its graph is built from
+│       ├── reference_bounds/   # parameter ranges, published or carried from cases (all but PFLOTRAN)
+│       ├── runtemplates/  # the run scripts the backend renders into each case
+│       └── BUILD.md  README.md   # how to build and run the model; the adapter's notes
 │
-├── phases/                # Phase-specific scripts
-│   ├── CLAUDE.md          # Phase overview for AI assistants
-│   ├── phase0_design/     # Morris sampling, case creation
-│   ├── phase1_exploration/# Sensitivity analysis (wired to orchestrator)
-│   │   ├── extract_sensitivity_outputs.py
-│   │   └── morris_sensitivity_analysis.py
-│   ├── phase2_screening/  # Ensemble ranking
-│   ├── phase3_diagnosis/  # Root cause analysis
-│   ├── phase4_hypothesis/ # Hypothesis generation
-│   ├── phase5_testing/    # Run experiments
-│   └── phase6_refinement/ # Learn from results
+├── use_cases/             # one folder per case: use_cases/<Model>_<Case>/
+│   ├── README.md
+│   ├── TEMPLATE/          # the generic case template, with each model's template config
+│   ├── EcoSIM_template/  PFLOTRAN_template/  ATS_template/   # per-model case templates,
+│   ├── DVM-DOS-TEM_template/  Ecosys_template/  ELM-FATES_template/   # one per model
+│   └── <Model>_<Case>/    # a real case (never ships), laid out as:
+│       ├── README.md  research_plan.md
+│       ├── config/        # site config, round wrappers, calibration_rounds.yaml, binary manifest
+│       ├── parameters/    # the parameter list and the SALib problem
+│       ├── validation/    # targets.yaml and the observations
+│       ├── case_template/ # run files: job scripts, namelists or decks
+│       ├── scripts/       # script templates a phase copies into its stem folder
+│       ├── reports/       # cycle and round reports
+│       └── memory/
+│           ├── logs/                  # phase and session logs
+│           ├── phase_results/<stem>/  # each log's scripts, figures and run records
+│           ├── model_evolution/       # records of changes to the model's source
+│           ├── gained_knowledge/      # case-level knowledge (JSON)
+│           └── workflow_state_offline_r<NN>.json   # the offline agent's state per round
 │
-├── tools/                 # Shared utilities
-│   ├── config.py          # Python config loader (reads a2mc_config.sh)
-│   ├── phase_logger.py    # Site-specific Markdown logging
-│   ├── workflow_status.py # Master workflow status
-│   ├── cost_functions.py  # Error metrics (RE, RMSE, NSE, KGE)
-│   ├── optimize_function.py  # Ensemble ranking
-│   ├── fates_utils.py     # FATES data utilities
-│   ├── hpc_utils.py       # HPCConfig, HPCExecutor, ParameterManager
-│   ├── modify_fates_parameters.py
-│   ├── diagnose_ensemble_status.py
-│   └── extract_knowledge.py  # Knowledge extraction from logs
+├── memory/                # MemoryManager and the model-level knowledge stores
+│   ├── __init__.py  manager.py  store.py
+│   ├── gained_knowledge/  # FATES (unprefixed: FATES is the built-in path)
+│   ├── ecosim/  pflotran/  ats/  dvmdostem/  ecosys/   # <model>/gained_knowledge/ for each adapter model
 │
-├── memory/                # GENERIC KNOWLEDGE (framework-level)
-│   ├── __init__.py        # Package exports
-│   ├── store.py           # JSON persistence utilities
-│   ├── manager.py         # MemoryManager class
-│   ├── gained_knowledge/  # Generic FATES knowledge (JSON)
-│   │   ├── discoveries.json
-│   │   ├── experiments.json
-│   │   ├── parameters.json
-│   │   └── failed_approaches.json
-│   ├── extracted/         # Generic extracted lessons (YAML)
-│   └── workflow_log.json  # Master workflow status
+├── rag/                   # retrieval over each profile: a vector index and a knowledge graph
+│   ├── loader.py  vector_store.py  knowledge_graph.py  graph_builder.py  hybrid_retriever.py
+│   ├── milestones.json    # the profiles, each pinned to a model commit
+│   ├── graphs/<profile>.json  metadata/<profile>.json  chroma_db/<profile>/
+│   └── data/              # FATES curated relationships (adapter models keep theirs in models/<m>/)
 │
-├── rag/                   # RAG/GraphRAG System
-│   ├── loader.py, vector_store.py, knowledge_graph.py
-│   ├── graph_builder.py, hybrid_retriever.py
-│   ├── parameter_parser.py, output_parser.py
-│   ├── data/
-│   │   └── curated_relationships.yaml  # Curated mechanistic relationships
-│   └── chroma_db/         # Vector index
+├── docs/
+│   ├── a2mc_reference/    # reference docs, including user_guide.md
+│   ├── tutorial/          # A2MC_Getting_Started.html
+│   ├── a2mc_graph/        # generated graphs: skills, the harness, the configuration
+│   └── fates-  elm-  ecosim-  pflotran-  ats-  dvmdostem-  ecosys-knowledge-base/   # codebase wiki and official docs
 │
-├── templates/             # AI output & documentation templates
-│   ├── reasoning/         # JSON schemas for AI output structure
-│   └── logging/           # Markdown templates for reasoning documentation
-│
-├── docs/                  # Documentation
-│   ├── A2MC_System_Master_Plan.md
-│   ├── a2mc_reference/    # Detailed reference docs (extracted from CLAUDE.md)
-│   │   ├── rag_reference.md         # RAG/GraphRAG system details
-│   │   ├── fates_data_reference.md  # FATES dimensions, PFTs, SZPF, units
-│   │   └── tools_reference.md       # Tool APIs: logger, status, config, ensemble
-│   ├── 00-11_*.md         # Implementation plan docs
-│   └── fates-knowledge-base/  # FATES documentation (official + wiki)
-│
-├── scripts/               # Utility scripts
-│   ├── seed_memory_from_yaml.py
-│   ├── build_rag_index.py
-│   └── curated_knowledge_template.yaml
-│
-├── plot/                  # Visualization scripts
-│   └── visualize_a2mc_horizontal.py
-│
-└── tools/reports/         # Offline presentation pipeline
-    ├── WORKFLOW.md        # Full workflow documentation
-    ├── generate_presentation.py  # Automated: logs → slides → narration → PDF → video
-    ├── generate_video.py  # PDF + narration JSON → narrated MP4
-    └── examples/          # Reference examples
+├── tools/                 # checkers, validators, generators and utilities
+├── scripts/               # pipelines: sampling, materializing, knowledge-base builds, sync legs
+├── templates/             # reasoning and logging templates, modeler questionnaire, project harness, per-model script scaffolds
+├── tests/                 # the pytest suite
+├── plot/                  # workflow figures and their scripts
+├── .claude/               # the interactive agent's harness
+│   ├── skills/            # one folder per skill (SKILL.md)
+│   ├── hooks/             # the PreToolUse, PostToolUse, SessionStart and Stop hooks
+│   └── settings.json      # the hook registrations
+└── .githooks/             # the pre-commit and commit-msg checks
 ```
 
 **Each phase folder contains:**
@@ -499,7 +477,7 @@ Located at `memory/gained_knowledge/`. Despite the unprefixed path this is the *
 
 ### Site-Specific Knowledge
 
-Located at `use_cases/{site}/memory/gained_knowledge/`:
+Located at `use_cases/<Model>_<Case>/memory/gained_knowledge/`:
 
 | Store | Purpose |
 |-------|---------|
@@ -513,8 +491,8 @@ Located at `use_cases/{site}/memory/gained_knowledge/`:
 |----------|---------|
 | `memory/workflow_log.json` | Master workflow status (current phase, history) |
 | `memory/extracted/` | Generic extracted lessons (YAML) |
-| `use_cases/{site}/memory/logs/{session_id}/` | Phase **execution** logs with AI reasoning (session-scoped, Markdown) |
-| `use_cases/{site}/memory/extracted/` | Site-specific extracted lessons (YAML) |
+| `use_cases/<Model>_<Case>/memory/logs/{session_id}/` | Phase **execution** logs with AI reasoning (session-scoped, Markdown) |
+| `use_cases/<Model>_<Case>/memory/extracted/` | Site-specific extracted lessons (YAML) |
 
 ### Knowledge Promotion
 
@@ -535,7 +513,7 @@ Run/agent discovery → human review gate → Copy to use_cases/{Model}_{Case}/m
 {session_id}/phase3_diagnosis/ r{RR}_c{EE}_iter{II}_{session_id}_Title.md
 {session_id}/phase5_testing/   r{RR}_c{EE}_{session_id}_Title.md
 ```
-- Logs are stored under `use_cases/{site}/memory/logs/{session_id}/phase{N}_{name}/`
+- Logs are stored under `use_cases/<Model>_<Case>/memory/logs/{session_id}/phase{N}_{name}/`
 - `RR` = calibration_round (outermost Phase 0→7 loop, e.g., round 1=138 params, round 2=162 params)
 - `EE` = experiment_count (middle loop: full 3→4→5→6 experiment cycles)
 - `II` = iteration (Phase 3&4 only: skip_testing_count+1, inner loop counter)
@@ -593,7 +571,7 @@ templates/
 | **Purpose** | Define AI output structure | Document reasoning process |
 | **Format** | JSON schemas + sections | Markdown narratives |
 | **Audience** | Programmatic parsing | Human readers + future AI |
-| **Storage** | In-memory / API response | `use_cases/{site}/memory/logs/` |
+| **Storage** | In-memory / API response | `use_cases/<Model>_<Case>/memory/logs/` |
 
 **Reasoning templates** define WHAT to output (used by `reasoning/methods.py`).
 **Logging templates** define HOW to document (for persistent memory).
@@ -652,7 +630,7 @@ Validation targets and site-specific discoveries are documented in `use_cases/`:
 | `use_cases/ELM-FATES_Kougarok/` | Alaska, USA | Arctic tundra, 3 PFTs, NGEE-Arctic |
 | `use_cases/TEMPLATE/` | - | Template for new sites |
 
-**See `use_cases/{site}/README.md` for:**
+**See `use_cases/<Model>_<Case>/README.md` for:**
 - Site-specific validation targets (biomass, fluxes, etc.)
 - Key discoveries and mechanistic insights
 - Morris ensemble configuration
@@ -687,9 +665,9 @@ Detailed documentation for A2MC tools: cost functions, phase logger, workflow st
 
 **Workflow status:** `python tools/workflow_status.py` for quick status check.
 
-**Configuration:** Two-level — `a2mc_config.sh` (machine) + `use_cases/{site}/config/{site}_config.sh` (site). Case name pattern: `A2MC_CASE_NAME_PATTERN` with `{N}` and `{PHASE}` placeholders.
+**Configuration:** Two-level — `a2mc_noncime_config.sh` (machine) + `use_cases/{Model}_{Case}/config/<case>_config.sh` (site). Case name pattern: `A2MC_CASE_NAME_PATTERN` with `{N}` and `{PHASE}` placeholders.
 
-**AI config:** Set `A2MC_AI_PROVIDER` to `anthropic` (default), `openai`, or `cborg` (LBL proxy). Each provider auto-derives its API key env var (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `CBORG_API_KEY`). Override with `A2MC_AI_API_KEY_ENV`. Model defaults to `claude-opus-4-20250514`. CBorg uses the OpenAI SDK and auto-sets base URL to `https://api.cborg.lbl.gov`. See `a2mc_config.sh` for all settings.
+**AI config:** Set `A2MC_AI_PROVIDER` to `anthropic`, `openai`, or `cborg` (LBL proxy; the default in `a2mc_noncime_config.sh`). Each provider auto-derives its API key env var (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `CBORG_API_KEY`). Override with `A2MC_AI_API_KEY_ENV`. Each provider has its own default model (`A2MC_AI_MODEL`). CBorg uses the OpenAI SDK and auto-sets base URL to `https://api.cborg.lbl.gov`. See `a2mc_noncime_config.sh` for all settings.
 
 **Full details:** `docs/a2mc_reference/tools_reference.md`
 
@@ -732,10 +710,10 @@ python orchestrator.py --run --no-reasoning
 
 ### Switching AI Providers
 
-Set `A2MC_AI_PROVIDER` in `a2mc_config.sh`. Model and API key env var auto-derive from provider — only the provider needs to change:
+Set `A2MC_AI_PROVIDER` in `a2mc_noncime_config.sh`, which ships with `cborg`. Model and API key env var auto-derive from provider — only the provider needs to change:
 
 ```bash
-# Option 1: Direct Anthropic (default — no changes needed)
+# Option 1: Direct Anthropic
 export A2MC_AI_PROVIDER="anthropic"
 # → model: claude-opus-4-20250514, key: ANTHROPIC_API_KEY
 
@@ -743,7 +721,7 @@ export A2MC_AI_PROVIDER="anthropic"
 export A2MC_AI_PROVIDER="openai"
 # → model: gpt-4o, key: OPENAI_API_KEY
 
-# Option 3: CBorg (Berkeley Lab proxy)
+# Option 3: CBorg (Berkeley Lab proxy; the default in a2mc_noncime_config.sh)
 export A2MC_AI_PROVIDER="cborg"
 # → model: anthropic/claude-sonnet, key: CBORG_API_KEY
 ```
@@ -794,7 +772,7 @@ orch.run()
 
 ### Required Environment Variables
 
-A2MC requires several environment variables to be set before any orchestrator or RAG-aware module is imported. Set these in your site config (`use_cases/<site>/config/<site>_config.sh`) or shell environment:
+A2MC requires several environment variables to be set before any orchestrator or RAG-aware module is imported. Set these in your site config (`use_cases/<Model>_<Case>/config/<case>_config.sh`) or shell environment:
 
 | Variable | Required? | Purpose |
 |----------|-----------|---------|
@@ -803,10 +781,10 @@ A2MC requires several environment variables to be set before any orchestrator or
 | `A2MC_RAG_ACTIVE` | No (auto-set by orchestrator) | Active milestone profile name (e.g., `api-43-1`); the orchestrator's `_check_rag_alignment()` sets this from the milestone match. Override only for ad-hoc experimentation. |
 | `A2MC_RAG_AUTO_REBUILD` | No (default `false`) | If `true`, orchestrator auto-rebuilds on drift (T2 / T3-near only — T1 always auto, T3-distant always manual). If `false`, warns and continues. See docs/22 §3.1. |
 | `A2MC_RAG_T3_AUTO_DISTANCE` | No (default `100`) | Maximum FATES api-epoch distance to auto-rebuild for T3 drift. Distance formula: `\|major_a-major_b\|*100 + \|minor_a-minor_b\|`. Above this, orchestrator emits prompt-pack and aborts even with `A2MC_RAG_AUTO_REBUILD=true`. |
-| `A2MC_AI_PROVIDER` | No (default `anthropic`) | AI provider for reasoning calls; see `a2mc_config.sh` |
+| `A2MC_AI_PROVIDER` | No (default `cborg`) | AI provider for reasoning calls; see `a2mc_noncime_config.sh` |
 | `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `CBORG_API_KEY` | Yes (one of, depending on `A2MC_AI_PROVIDER`) | API key for the chosen provider |
 
-Sourcing `a2mc_config.sh` + `use_cases/<site>/config/<site>_config.sh` sets the values; see `docs/a2mc_reference/version_association_workflow.md` for the milestone-tier workflow.
+Sourcing the site config `use_cases/{Model}_{Case}/config/<case>_config.sh`, which loads `a2mc_noncime_config.sh` itself, sets the values; see `docs/a2mc_reference/version_association_workflow.md` for the milestone-tier workflow.
 
 ---
 

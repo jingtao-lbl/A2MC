@@ -27,7 +27,9 @@ WHAT GOES IN, AND WHAT DELIBERATELY DOES NOT.
 THE PROMOTION GATE APPLIES HERE TOO. Packaging is the act of handing the surrogate to someone else,
 which is exactly when `promotion.json` matters, so an unpromoted artifact is refused by default.
 `--allow-unpromoted` exists because an unpromoted artifact is legitimately shared for REVIEW, and
-it stamps the bundle's README so the recipient cannot mistake one for the other.
+it stamps the bundle's README so the recipient cannot mistake one for the other. A report marked
+SUPERSEDED (`tools/promote_surrogate.py supersede`) is refused even then: a later, harder test now
+decides what the artifact may be believed to do, so its old verdict is not handed to anyone.
 
 Usage::
 
@@ -554,6 +556,14 @@ def package(artifact: Path, out: Path, allow_unpromoted: bool = False,
         _refuse(f"{artifact} has no acceptance.json. An unmeasured surrogate must not be handed "
                 "to anyone; measure it first.")
 
+    from models.surrogate.validate import promotion_refusals
+    superseded = [r for r in promotion_refusals(acceptance) if "SUPERSEDED" in r]
+    if superseded:
+        _refuse(f"{artifact}: {superseded[0]}.\n"
+                "  A superseded verdict is not what this artifact may be believed to do, so it is not\n"
+                "  handed to anyone, for review or otherwise. Package the artifact the later test\n"
+                "  measured, or remove the supersession if it was recorded in error.")
+
     from tools.promote_surrogate import check_promotion
     promoted, why = check_promotion(artifact)
     if not promoted and not allow_unpromoted:
@@ -602,7 +612,7 @@ def package(artifact: Path, out: Path, allow_unpromoted: bool = False,
 
     # THE REPORT. Separate from --figure and from --include, because neither could carry it:
     # --include resolves inside the artifact directory, and a methodology report lives in
-    # use_cases/<Case>/reports/<stem>/; --figure copies one loose image into figures/. Both bundles
+    # use_cases/<Model>_<Case>/reports/<stem>/; --figure copies one loose image into figures/. Both bundles
     # shipped before this existed had their report copied in BY HAND after packaging, which put it
     # outside the manifest -- see the note there. Resolved against the CWD, like --figure.
     report_files: List[Path] = []

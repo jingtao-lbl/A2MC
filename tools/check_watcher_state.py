@@ -10,8 +10,10 @@ WHY THIS EXISTS
 ---------------
 On 2026-08-15 an array watcher stopped at complete=227/258 without writing its terminal line. Its
 log simply stopped growing, and nothing distinguishes that from "still running, nothing changed" --
-so a finished 258-case ensemble sat unnoticed. The watcher now publishes a state file whose MTIME
-is a heartbeat; this reads it and applies the one test the log cannot support.
+so a finished 258-case ensemble sat unnoticed. The watcher now rewrites a state file on every poll,
+with that poll's time in its `epoch` field, and `epoch` is the heartbeat; this reads it and applies
+the one test the log cannot support. The file's mtime is never read: it tracks `epoch` only while
+the file stays where the watcher writes it, and a copy or a checkout resets it.
 
 The load-bearing case is STALE: `status` still says RUNNING but the heartbeat has gone quiet. That
 is the SIGKILL / node-reboot / vanished-session death, which no shell trap can catch, so it is the
@@ -140,6 +142,7 @@ def main() -> int:
             if status == "DIED":
                 print("  The ARRAY's state is therefore unknown: the watcher stopped before the "
                       "array did. Query sacct directly.")
+            _report_hook_stopped(st)
         # DIED is NOT a pass. It is the same thing STALE reports, only self-announced, and the
         # array's outcome is equally unknown either way -- so it must not exit 0 and slip through
         # a gate that treats 0 as "nothing to do".
@@ -198,6 +201,18 @@ def _report_hook(st: dict) -> None:
         print(f"  refresh hook: {hs} for {streak} consecutive attempt(s). The scheduler signal is "
               f"still good, but the filesystem/science signal is NOT being updated -- do not read "
               f"an unchanging plot as an unchanging ensemble.")
+
+
+def _report_hook_stopped(st: dict) -> None:
+    """A terminal watcher that carried a refresh hook took the hook with it. That is right when the
+    run it served is over, and silently wrong when the run goes on in another job: a census riding on
+    the first node of a packed ensemble stops when that node ends, while the other nodes still run."""
+    hs = st.get("hook_status", "NONE")
+    if hs == "NONE":
+        return
+    print(f"  refresh hook: this watcher ran one (last status {hs}), and it stopped with the watcher. "
+          f"If the run it refreshed goes on in another job (the other nodes of an ensemble, a later "
+          f"array, a rerun), give that hook a watcher on that job; nothing else will run it.")
 
 
 def _bail(msg: str, quiet: bool) -> int:

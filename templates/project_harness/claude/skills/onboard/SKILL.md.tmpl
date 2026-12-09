@@ -1,0 +1,64 @@
+---
+name: onboard
+description: Set up a clone of this repository for someone working on __PROJECT__, and check an existing one is still wired. Use on a FIRST session in this repo, when someone says "I'm new here", "set me up", "/onboard", "what should I work on", "who am I here", or asks about the board for the first time, and ALWAYS when no board block appeared at session start or check_setup.py reports anything unwired.
+---
+
+# Onboard a clone, or check one is still wired
+
+## Why this is a skill and not only a document
+
+A clone carries settings git cannot: the memory symlink, which points at a path derived from the working directory, and `core.hooksPath`, which is local git config. So a fresh clone is **silently** short of them. The memory bucket is the sharp one: unwired, everything a session saves lands in a personal directory, reaches nobody, and nothing says so. A document cannot fix that, because opening it is already the step the reader does not know to take. A skill can: its description is matched against what the user actually says.
+
+## Start here
+
+```bash
+python3 __PROJECT__/scripts/check_setup.py
+```
+
+**All rows ok, exit 0?** Say so in one line and get on with the real work. **Do not re-onboard a wired clone.**
+
+**Anything else?** Work the order below. **Finishing the setup is the job**: carry out every step the checker names and keep going until it exits 0. Handing the commands back for the user to run later leaves the work half done.
+
+## The order
+
+Every step is agent-led. The last column is what comes back from the user, and for most steps nothing does.
+
+| | step | what you do | from the user |
+|---|---|---|---|
+| **1** | Identity | `python3 __PROJECT__/scripts/whoami.py`. Never infer the author from git history, the hostname or the last log | **nothing**, unless it cannot resolve: then ask |
+| **2** | Memory bucket | `bash __PROJECT__/scripts/setup_memory.sh --wire`, **before anything else this session writes**, so what it saves lands in the project's bucket | — |
+| **3** | Git hooks | `git config core.hooksPath __PROJECT__/.githooks`. The project's hook runs its own checks and then the framework's | — |
+| **4** | Agent hooks | nothing to do: they are registered in the committed root `.claude/settings.json`, and `check_setup.py` says whether each one is | — |
+| **5** | The documents | **read them yourself**: `__PROJECT__/RESEARCH_PLAN.md`, `__PROJECT__/CLAUDE.md`, the root `README.md`. Then say in a sentence or two what bears on the work they are picking up | — |
+| **6** | Orientation | `python3 __PROJECT__/scripts/state.py`, and read them what is ready and what it waits on | **a confirmation**: *is this what you are picking up?* |
+| **7** | Branch | follow the branch policy in `__PROJECT__/CLAUDE.md`; propose a name derived from the confirmed task | the branch name, if the policy uses one |
+| **8** | The loop | claim before starting (`state.py set <id> in_progress`), open the log at the start with `**Task:** <id>`, note as you go (`state.py note <id> "..."`), finish on evidence | — |
+| **9** | The validators | run them before committing: `state.py check`, `check_log.py` on the logs you wrote, `check_memory.py` | — |
+
+Steps 8 and 9 are the working contract rather than onboarding; they appear here because onboarding is where a session starts obeying them.
+
+## Say what changed, and how to undo it
+
+Wiring is not something to ask permission for, but it is something to report. `setup_memory.sh --wire` reverses with `--unwire` and moves any existing bucket aside to `<bucket>.pre-symlink-bak` rather than deleting it. Name each change and its undo. If the user wants one off, unwire it without argument and record it in a log.
+
+## The self-check
+
+Onboarding is a task you performed, so close it the way this project closes every task: with evidence a reader could check.
+
+| | step | done when |
+|---|---|---|
+| 1 | Identity | `whoami.py` printed a roster id, or the user said and you can name it |
+| 2-4 | The wiring | `check_setup.py` exits 0. **The checker is the evidence**; having run a wire command is not, because it can refuse |
+| 5 | The documents | you can say where a log goes and what the current phase is **without re-opening them** |
+| 6 | Orientation | you read them their ready work and what it waits on, **and they answered** |
+| 8 | The loop | the task is claimed and a log exists carrying `**Task:** <id>` |
+| 9 | The validators | all three pass |
+
+**Report the audit, not the claim.** Say what is ok, what is outstanding, and what is still owed from the user.
+
+## What this skill will not do
+
+- **Re-onboard a wired clone.** `check_setup.py` all ok means stop.
+- **Guess an identity.** That is the one failure nothing downstream catches.
+- **Wire silently.**
+- **Paste the documents into the conversation.** Read them, act on them, and leave the user the files.

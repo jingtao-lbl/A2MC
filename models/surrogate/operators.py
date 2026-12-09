@@ -41,6 +41,9 @@ from ._nn import (REDUCTIONS, blocks, channel_stats, column_stats, fit_torch, mi
 class DeepONetEmulator(SurrogateModel):
     """theta [+ input function] -> output channels at arbitrary coordinates. See the module docstring."""
 
+    #: Windows never start blind here: an operator over coordinates; no time windows.
+    STARTS_WINDOWS_BLIND = False
+
     def __init__(self, spec: SurrogateSpec, coord_dim: int,
                  input_function_names: Sequence[str] = (), n_sensors: int = 0, basis: int = 64,
                  branch_hidden: Sequence[int] = (128, 128), trunk_hidden: Sequence[int] = (128, 128),

@@ -70,14 +70,14 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 # already-public contact address). They stay tokens because `<user>`/`<project>` is strictly
 # BETTER public text than a literal that no reader can use -- the token is what reminds the
 # author to template it. A real personal path is still caught, because a real path necessarily
-# contains one: `~/...` trips both `m2467` and `jingtao`.
+# contains one: `/global/cfs/cdirs/m2467/jingtao/...` trips both `m2467` and `jingtao`.
 #
 # The agent does not lose the literal paths: they live in the site configs (`A2MC_MODEL_PATH`),
 # `CLAUDE.md`, and `.claude_memory/`, none of which this scan covers.
 # See `.claude_memory/feedback_scrub_paths_keep_the_example.md`.
 LEAK_TOKENS = re.compile(r"jingtao|m2467|m5199|m4218|kougarok_fates_demo")
-# The bare token `jingtao` above exists to catch HOST PATHS (~,
-# ~). The maintainer's CONTACT ADDRESS is a different thing and is already
+# The bare token `jingtao` above exists to catch HOST PATHS (/global/homes/j/jingtao,
+# /Users/jingtao). The maintainer's CONTACT ADDRESS is a different thing and is already
 # published — it is in the shipped (filtered) CLAUDE.md and in README.md — so a skill that
 # tells a reader how to reach them is not a leak. Stripped before the scan so the path
 # tokens stay strict. (2026-08-02: this fired on .claude/skills/README.md's note about

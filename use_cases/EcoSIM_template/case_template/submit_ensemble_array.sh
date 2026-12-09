@@ -62,11 +62,11 @@ set -uo pipefail
 # directory with the wrong binary, reporting nothing wrong. A missing variable must kill the
 # task instead of being guessed.
 : "${A2MC_OUTPUT_DIR:?source the round config first}"
-: "${A2MC_ECOSIM_BINARY:?not set — source the round config; it must name an ARCHIVED binary}"
-: "${A2MC_ECOSIM_BINARY_SHA256:?not set — source the round config; needed to verify the binary at run time}"
+: "${A2MC_MODEL_BINARY:?not set — source the round config; it must name an ARCHIVED binary}"
+: "${A2MC_MODEL_BINARY_SHA256:?not set — source the round config; needed to verify the binary at run time}"
 
 RUNROOT="$A2MC_OUTPUT_DIR"
-EXE="$A2MC_ECOSIM_BINARY"
+EXE="$A2MC_MODEL_BINARY"
 export OMP_NUM_THREADS=1
 
 # ---- The binary must be an ARCHIVE, and must still be the archive. -----------------------
@@ -78,8 +78,8 @@ case "$EXE" in
   */build/*) echo "REFUSING: $EXE is inside the live build tree. Bind to build_archive/<label>/." >&2; exit 3;;
 esac
 got=$(sha256sum "$EXE" | cut -d' ' -f1)
-if [ "$got" != "$A2MC_ECOSIM_BINARY_SHA256" ]; then
-  echo "BINARY MISMATCH: got $got, expected $A2MC_ECOSIM_BINARY_SHA256" >&2; exit 3
+if [ "$got" != "$A2MC_MODEL_BINARY_SHA256" ]; then
+  echo "BINARY MISMATCH: got $got, expected $A2MC_MODEL_BINARY_SHA256" >&2; exit 3
 fi
 
 # Case dir for this task. HARDCODED to match A2MC_CASE_NAME_PATTERN in the site config; keep the

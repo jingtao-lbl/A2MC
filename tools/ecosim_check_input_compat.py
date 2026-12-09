@@ -17,7 +17,7 @@ generalizing via a `spec` field is a distillation follow-up.
 
 Usage:
     python tools/ecosim_check_input_compat.py \
-        --checkout ~/EcoSIM \
+        --checkout /global/cfs/cdirs/m5199/jingtao/EcoSIM \
         --param-file Offline/EcoSIM_sample_files/input/ds_input__pft_test__ex1.nc
 
 Author: Jing Tao with Claude

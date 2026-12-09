@@ -177,7 +177,7 @@ def main(argv=None) -> int:
     )
     p.add_argument("--param-list", type=Path, required=True,
                    help="Path to the parameter list file (e.g., "
-                        "use_cases/<site>/parameters/FATES_Parameter_List_*.txt)")
+                        "use_cases/<Model>_<Case>/parameters/FATES_Parameter_List_*.txt)")
     p.add_argument("--api-json", type=Path, required=True,
                    help="Path to the target api JSON file (e.g., "
                         "fates_params_default.json from an api-43-1 checkout)")

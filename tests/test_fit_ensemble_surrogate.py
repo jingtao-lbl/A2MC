@@ -29,24 +29,43 @@ def _write_y(path: Path, rows, targets=("t1", "t2")):
     return path
 
 
-def test_viability_comes_from_status_not_from_finite_values(tmp_path):
-    """A FAILED case must be labelled FAILED even if its columns happen to parse.
+NONE = {"collapse": {"rule": "none"}}
+RULE = {"collapse": {"state": "plant_C_end", "condition": "<=", "value": 0.0, "meaning": "the stand died",
+                     "evidence": "x.png", "approved": "2026-10-30", "min_collapsed_runs": 1}}
 
-    S1Surrogate.fit falls back to "viable == every target finite" and its own comment calls that a
-    fallback only: a crash and a merely-missing output are different facts, and which
-    configurations crash is itself a result.
-    """
+
+def test_a_crashed_run_is_refused_with_its_route_and_trains_nothing(tmp_path):
+    """The PI's rule (2026-10-30): a crash is fixed and rerun; it is not a 'not viable' example."""
     p = _write_y(tmp_path / "y.csv", [
         {"case": 1, "status": "COMPLETED", "t1": "1.0", "t2": "2.0"},
         {"case": 2, "status": "FAILED", "t1": "nan", "t2": "nan"},
-        {"case": 3, "status": "COMPLETED", "t1": "3.0", "t2": "4.0"},
+        {"case": 3, "status": "TIMEOUT", "t1": "nan", "t2": "nan"},
     ])
-    cases, targets, Y, viable = load_y_csv(p)
-    assert cases == [1, 2, 3]
-    assert targets == ["t1", "t2"]
-    assert viable.tolist() == [True, False, True]
-    assert np.isnan(Y[1]).all()
-    assert Y[0].tolist() == [1.0, 2.0]
+    with pytest.raises(SystemExit) as e:
+        load_y_csv(p, NONE)
+    msg = str(e.value)
+    assert "2 run(s)" in msg and "1 crash (cases 2)" in msg and "1 incomplete (cases 3)" in msg
+    assert "model-evolution" in msg and "restart-adapter-ensemble" in msg
+
+
+def test_a_completed_run_that_collapsed_is_labelled_collapsed_and_its_state_is_not_a_target(tmp_path):
+    p = _write_y(tmp_path / "y.csv", [
+        {"case": 1, "status": "COMPLETED", "t1": "1.0", "t2": "2.0", "plant_C_end": "120.5"},
+        {"case": 2, "status": "COMPLETED", "t1": "0.1", "t2": "0.0", "plant_C_end": "0.0"},
+        {"case": 3, "status": "COMPLETED", "t1": "3.0", "t2": "4.0", "plant_C_end": "88.0"},
+    ], targets=("t1", "t2", "plant_C_end"))
+    cases, targets, Y, valid, lab = load_y_csv(p, RULE)
+    assert targets == ["t1", "t2"] and valid.tolist() == [True, False, True]
+    assert lab["counts"] == {"valid": 2, "collapsed": 1, "unresolved": 0}
+
+
+def test_a_case_declaring_none_labels_every_finished_run_valid(tmp_path):
+    p = _write_y(tmp_path / "y.csv", [
+        {"case": 1, "status": "COMPLETED", "t1": "1.0", "t2": "2.0"},
+        {"case": 2, "status": "COMPLETED", "t1": "0.001", "t2": "0.0"},
+    ])
+    cases, targets, Y, valid, lab = load_y_csv(p, NONE)
+    assert valid.tolist() == [True, True] and lab["classifier"]["policy"] == "none"
 
 
 def test_case_i_maps_to_row_i_minus_one(tmp_path):
@@ -101,7 +120,7 @@ def test_refuses_case_zero(tmp_path):
 def test_empty_y_file_is_refused(tmp_path):
     p = _write_y(tmp_path / "y.csv", [])
     with pytest.raises(SystemExit):
-        load_y_csv(p)
+        load_y_csv(p, NONE)
 
 
 # =============================================================================
@@ -164,3 +183,50 @@ def test_compare_learners_still_accepts_the_learners_keyword():
     assert sig.parameters["learners"].default == ("rf", "gbm", "gp", "mlp"), (
         "compare_learners' own default changed; the driver overrides it, but the tests and the "
         "docstrings that describe the difference need updating with it")
+
+
+# ---------------------------------------------------------------- the final-test read (docs/49, 6.2)
+
+def _saved_s1(d: Path) -> Path:
+    from models.surrogate.spec import Provenance, SurrogateSpec, TargetSpec
+    from models.surrogate.tiers import S1Surrogate
+    rng = np.random.default_rng(2)
+    X = rng.random((60, 2))
+    spec = SurrogateSpec(name="ft", use_mode="offline_search", tier="S1", input_names=("a", "b"),
+                         input_lower=(0.0, 0.0), input_upper=(1.0, 1.0), targets=(TargetSpec(name="y"),),
+                         provenance=Provenance(model="m"))
+    S1Surrogate(spec, learner="ridge").fit(X, X[:, :1]).save(d)
+    return d
+
+
+def test_a_final_test_block_records_the_weights_and_refuses_a_second_read(tmp_path):
+    from scripts.fit_ensemble_surrogate import final_test_block
+    from tools.promote_surrogate import artifact_digests
+    d = _saved_s1(tmp_path / "art")
+    part = {"cases": ["1", "2"], "periods": "all"}
+    block = final_test_block(d, part, None, "2026-10-28T12:00:00")
+    assert block["weights_sha"] == artifact_digests(d) and block["partition"] == part
+    with pytest.raises(SystemExit, match="already read"):
+        final_test_block(d, part, {"overall": {"final_test": block}}, "later")
+
+
+def test_the_final_test_partition_comes_from_the_ledger_or_the_lattice(tmp_path):
+    import json
+    from scripts.fit_ensemble_surrogate import final_test_partition
+    assert final_test_partition(None, [3, 7]) == {"cases": ["3", "7"], "periods": "all"}
+    led = tmp_path / "ledger.json"
+    led.write_text(json.dumps({"partitions": {"final_test": {"cases": "all", "periods": "all"}}}))
+    assert final_test_partition(str(led), [3]) == {"cases": "all", "periods": "all"}
+    led.write_text(json.dumps({"partitions": {"final_test": None}}))
+    with pytest.raises(SystemExit, match="declares no final test"):
+        final_test_partition(str(led), [3])
+
+
+def test_a_ranking_report_read_only_on_validation_cannot_be_promoted(tmp_path):
+    """The rule of a final test read once applies to ranking surrogates too, not only emulators."""
+    from models.surrogate.validate import promotion_refusals
+    validation = {"overall": {"use_mode": "offline_search", "read_on": "validation", "final_test": None}}
+    final = {"overall": {"use_mode": "offline_search", "read_on": "final test",
+                         "final_test": {"partition": {"cases": "all"}, "weights_sha": {"x": "y"}}}}
+    assert any("validation only" in r for r in promotion_refusals(validation))
+    assert promotion_refusals(final) == []

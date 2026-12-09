@@ -9,6 +9,30 @@ modes:
   nutrient_pathway: any
   scope: [analysis]
   summary: "Integrated, self-contained report for a zero-context human reader. Model-agnostic."
+gates:                     # the checkers that judge this skill's steps; the field runs nothing
+  - tool: tools/check_report_conformance.py   # check 16: the report follows this skill's contract
+    when: commit
+    blocks: true
+    args: --staged
+  - tool: tools/check_cycle_reports.py   # check 18: every closed experiment cycle has a cycle report
+    when: commit
+    blocks: false
+  - tool: tools/check_report_figure_freshness.py   # check 20: each embedded figure still matches its source figure
+    when: commit
+    blocks: true
+    args: --staged
+  - tool: tools/check_report_references.py   # check 21: every published reference carries a DOI or URL
+    when: commit
+    blocks: true
+    args: --staged
+  - tool: tools/check_report_figures.py   # check 46: each figure's caption cites the script that produced it; no copy
+    when: commit
+    blocks: true
+    args: --staged
+  - tool: tools/check_number_trace.py   # check 47: every number the report states is held by a file it cites nearby
+    when: commit
+    blocks: true
+    args: --staged
 ---
 
 # write-report — an integrated, self-contained report for a human reader
@@ -53,6 +77,13 @@ structure + discipline for that; the pieces (figures, PDF) come from sibling ski
 - **Every claim is a complete finding→mechanism→evidence sentence** — the plain finding, *why* (mechanism),
   and the *evidence* (a number, a figure, a cited source). No isolated jargon ("72 PARTEH failures are
   restart-eligible" fails; a stranger can't parse it).
+- **Every number names the file that holds it, close to the number.** A number in a paragraph, list
+  item or table is held, at the precision written, by a file cited in that block (or, if the block
+  cites none, in its section): a data file, a script's output, a log the report draws on, or an
+  embedded figure's data file beside it. An executive summary may restate a number that a later
+  section traces. Pre-commit check 47 (`tools/check_number_trace.py`) refuses a report that states a
+  number no cited file holds. It proves a number has a source; whether the claim around it is right
+  is step 3c's consistency pass.
 - **Stranger test:** could someone outside the project read a section and understand the claim + how you
   know it? If not, rewrite.
 - **An unverified claim is LABELLED, never stated flat.** If a claim is not backed by data, a citation
@@ -191,7 +222,7 @@ checkable against, all five of:
 5. **The mechanism network of every parameter the cycle TESTED, drawn as a figure, and the reasoning built on it** (PI, 2026-10-17). A list of verdicts says what moved, not through what, and a reader cannot tell a mechanism the knowledge graph holds from one the cycle inferred.
    - **Draw the FULL network** with `tools/plot_kb_network.py`, from the profile the round's binary resolves to: every stored `parameter -> controls -> mechanism -> affects -> output` path from the tested parameters to the scored outputs and their `depends_on` couplings, PLUS every link the cycle confirmed in model source that the graph lacks, drawn dashed with its id and `file:line` (the tool reads them from the gap file below). The figure shows the whole mechanism, not only the part the graph already holds. Name it `*mechanism_graph*.png` and embed it.
    - **Then reason per tested parameter from that network:** the route the source shows (`file:line`), what the ensemble analysis measured (sensitivity rank and sign, the skip-tests), what the paired runs measured at the base, and where they agree or conflict. A measured effect with no route in the network is either a gap (stage it) or a mechanism not yet understood (say so), never left implicit.
-   - **Stage every missing node or edge in the report's own folder**, `graph_gap_candidates.yaml` (schema and check: `tools/graph_gaps.py`; `candidates: []` when there is none). Each entry carries its source line, and the measurement that prompted the source read goes in `prompted_by`, because a measurement never justifies an edge (`phase6-refinement` Step 3). **A human reviews each entry at the end of the cycle** (`review: accepted | rejected`); `tools/graph_gaps.py promote` then moves the accepted ones to `models/<model>/graph_gap_candidates.yaml`, from where `wire-knowledge-graph` or `inject-knowledge` adds them to the curated seed. The agent never sets `accepted` itself and never edits the seed from a report.
+   - **Stage every missing node or edge in the report's own folder**, `graph_gap_candidates.yaml` (schema and check: `tools/graph_gaps.py`; `candidates: []` when there is none). Each entry carries its source line, and the measurement that prompted the source read goes in `prompted_by`, because a measurement never justifies an edge (`phase6-refinement` Step 3). **The agent reviews each entry at the end of the cycle** (PI, 2026-10-20): it re-verifies every citation at the round's model commit, states in the `claim` any condition the edge holds under (a switch, a flag value, C3 versus C4), sets `review: accepted` on each entry that holds and `rejected` on one that does not, with the basis in `review_note`, and runs `tools/graph_gaps.py promote`, which runs the SOURCE GATE first (every citation resolves at the entry's commit in the model checkout, lines in range, and at least one citation per entry names the routine that encloses its lines, written `File.F90:N (Routine)`; `graph_gaps.py annotate` adds routine names from source) and then moves the accepted ones to `models/<model>/graph_gap_candidates.yaml`; `wire-knowledge-graph` or `inject-knowledge` then adds them to the curated seed. Everything is committed, so the PI can revisit any entry later. The agent never edits the seed from a report.
    - **Checked by `tools/check_cycle_reports.py`** (WARN, report stems from `20261017c` on): no embedded `*mechanism_graph*` figure, no `graph_gap_candidates.yaml`, or a file failing `tools/graph_gaps.py check`.
 
 **ENFORCED since 2026-09-09: `tools/check_cycle_reports.py` asserts that every CLOSED experiment cycle has one.** A cycle is closed when its `_phase6_refinement_r{RR}_c{EE}_` log exists; the check looks for a directory under the case's `reports/` naming that round and cycle, accepting `c00`, `c0`, `cycle0` and `cycle13` because all four are live in this repo. It WARNs rather than blocks (six pre-existing gaps sit in one case), and it carries an anti-silent-pass guard that ERRORS if either naming convention moves, because a checker reporting clean forever is worse than none. **Signal:** three cycles of one round closed with no report, the omission was written into the round summary as "recorded as debt rather than written", and the round report then re-derived from raw phase logs -- the anti-pattern this section names. Every other Phase-6 requirement had a checker; this one did not.
@@ -230,11 +261,13 @@ Name them backticked on the `**Skills:**` line of the report's own capability se
 
 **SECTION 5 MUST DELIVER THE ROUND'S PRODUCT: the ranked SET of calibrated parameterizations, with a link and a PROVENANCE table** (PI, 2026-09-09). A calibration's product is its parameter sets, and a close that describes only the round's reasoning has not handed the result over. The section needs:
 
-- **the top-N table, ranked on the criterion the round actually STEERED BY and gated as the round gated it.** Not automatically the scored one: a scored criterion that every configuration already satisfies cannot rank them, and ranking on it returns what the round spent its cycles rejecting. If the round refused a configuration on physiological or structural grounds, carry that gate into the table.
+- **the top-N table, ranked on the criterion the round actually STEERED BY and gated as the round gated it.** Not automatically the scored one: a scored criterion that every configuration already satisfies cannot rank them, and ranking on it returns what the round spent its cycles rejecting. If the round refused a configuration on physiological or structural grounds, carry that gate into the table. **N is at least ten, ranked over every parameterization the round ran**, its ensemble cases and its tested runs together with the controls left out, so the table carries the round's top ten and not only the runs that met every target: those are its head, not the whole of the product.
 - **any second criterion in the same table**, with the disagreement stated rather than resolved silently.
 - **a PROVENANCE row per entry** — its origin, and where it is discussed — so a reader reaches the cycle report instead of reconstructing it. Say which entries were never individually examined: in the set because it SCORES is a different claim from in the set because the round studied it.
 - **a link to the `{stem}_FINAL_CONFIGURATION/` bundle** (`phase6-refinement` element 7), and **the cumulative figure with the set drawn on it**, so the delivered configurations sit on the same axes as the experiments.
 - **every metric in the table computed by the round's OWN function, imported, never rewritten** (`phase6-refinement`, the never-reimplement rule, which covers unscored metrics too). A report that recomputes the criterion it ranks on can disagree with every number the round recorded, and the disagreement looks like a finding.
+
+Pre-commit check 16 (`tools/check_report_conformance.py`, rule R10) refuses a round report dated 2026-11-28 or later without a table whose first column is `rank`, numbered 1 to at least 10 in order, or without an embedded figure whose caption paragraph names the top set ("top ten"). It cannot see whether the ranking used the right criterion or whether the figure draws the set against the whole round; those stay this section's to get right.
 
 **Section 4 is the point of the change.** The cycle ledger, the arc, the mechanism and the parameter reference are one argument: what was hypothesised, what was tested, what came back, and what the system is therefore now known to do. Scattered across four top-level headings they read as four bookkeeping exercises, and the mechanism, which is the only one of the four that is a scientific result, sits between two tables looking like a third table. Keep them together and the section states a finding.
 
@@ -252,7 +285,7 @@ Name them backticked on the `**Skills:**` line of the report's own capability se
 
 Signal: a round report described an iron and calcium trade-off in four places, correctly, and never once named the pH dependence that causes it, the fixed source ratio that creates it, or the saturation asymmetry that splits it. All of it was in that round's Phase-3 diagnosis with source citations. The omission was invisible because every other requirement in this section is a named structure with a checker, and this one was a clause in a sentence.
 
-**READ THE ROUND'S OFFLINE STATE FILE BEFORE WRITING, NOT ONLY THE CYCLE REPORTS** (2026-09-05). `use_cases/<Case>/memory/workflow_state_offline_r{NN}.json` is the reasoning chain in machine-readable form: `evidence.diagnoses[]`, `evidence.hypotheses[]` and `evidence.experiments[]` each carry a stem, an artifact path and a `one_line` written when the finding was fresh, and `decisions[]` carries every finding recorded as it was established. `compare-calibration-rounds` already reads this file for its `decisions`; this report needs it for the evidence entries too, because a `one_line` is the finding at full strength before four layers of synthesis have thinned it. Measured on the round above: **every one of the eight quantities missing from the report was sitting in that file**, in one diagnosis `one_line`, alongside 156 recorded decisions. Nothing in the report-writing path opened it.
+**READ THE ROUND'S OFFLINE STATE FILE BEFORE WRITING, NOT ONLY THE CYCLE REPORTS** (2026-09-05). `use_cases/<Model>_<Case>/memory/workflow_state_offline_r{NN}.json` is the reasoning chain in machine-readable form: `evidence.diagnoses[]`, `evidence.hypotheses[]` and `evidence.experiments[]` each carry a stem, an artifact path and a `one_line` written when the finding was fresh, and `decisions[]` carries every finding recorded as it was established. `compare-calibration-rounds` already reads this file for its `decisions`; this report needs it for the evidence entries too, because a `one_line` is the finding at full strength before four layers of synthesis have thinned it. Measured on the round above: **every one of the eight quantities missing from the report was sitting in that file**, in one diagnosis `one_line`, alongside 156 recorded decisions. Nothing in the report-writing path opened it.
 
 **A SENSITIVITY FIGURE AND DISCUSSION ARE REQUIRED, WHATEVER THE SAMPLING METHOD** (PI, 2026-08-24).
 The round report carries them; step 1 produces them. A round whose designed estimator failed to
@@ -324,10 +357,18 @@ This is what keeps the three layers from drifting apart:
   report-native **synthesis** figure, one that belongs to no single phase (a cross-cycle arc in a
   round report, say), is the documented exception and stays canonical in the report folder as
   `make_report_figures.py` — see §3, which owns that distinction.
-- **A report embeds the rendered PNG and cites the canonical script**; it does not copy the `.py`.
+- **A report embeds the rendered PNG and cites the script that produced it in that figure's own
+  `**Figure N.**` caption paragraph**, which is where a reader looks; it does not copy the `.py`.
+  Pre-commit check 46 (`tools/check_report_figures.py`) refuses a staged report whose caption names no
+  script or the wrong one, or whose folder holds a copy of a phase figure's script. It reads the
+  producing script from the source figure's provenance stamp, else from the source's caption, and
+  applies to report folders dated 2026-10-27 or later.
 - **A figure needs changing? Edit the script in `phase_results/{stem}/` and regenerate it there**,
   then re-copy the PNG. Never edit a copy next to the report, and never hand-patch a rendered figure:
   that is how a report ends up with a figure its cited script cannot reproduce.
+  Pre-commit check 20 (`tools/check_report_figure_freshness.py`) refuses a staged report whose
+  embedded figure no longer matches the source it was copied from; give a new report its source map
+  with `--init`.
 - The one exception stays the deliberate **graduated figure** (below), a frozen public snapshot.
 
 Two failures this prevents, both observed: a cycle report whose only figure showed **one** of three
@@ -348,14 +389,15 @@ logs (superseded conclusions, unit mismatches, count discrepancies):
 ```
 Agent (Explore): "Read logs L1..Ln. Extract a citation-backed fact sheet under headings
 A..H. For every number/mechanism/equation give the exact value + file:line. Flag any
-contradiction between logs and name the primary source. Read-only."
+contradiction between logs and name the data file, script or source line that would settle
+it. Read-only."
 ```
 
-**For a ROUND report the fact-gathering opens one more source: that round's offline state file**, `use_cases/<Case>/memory/workflow_state_offline_r{NN}.json`. Its `evidence.diagnoses[] / .hypotheses[] / .experiments[]` carry a `one_line` per finding written when the finding was fresh, and `decisions[]` carries each finding as it was established. That is the reasoning chain in machine-readable form, and it is the one source that has not been through a layer of synthesis. See the ROUND report section for the measured reason this is not optional.
+**For a ROUND report the fact-gathering opens one more source: that round's offline state file**, `use_cases/<Model>_<Case>/memory/workflow_state_offline_r{NN}.json`. Its `evidence.diagnoses[] / .hypotheses[] / .experiments[]` carry a `one_line` per finding written when the finding was fresh, and `decisions[]` carries each finding as it was established. That is the reasoning chain in machine-readable form, and it is the one source that has not been through a layer of synthesis. See the ROUND report section for the measured reason this is not optional.
 
 **If the report will cite published literature, gather those facts the same way, and FIRST.** Check whether the project keeps its own paper collection before searching outward: a directory of PDFs someone has already assembled is both the fastest source and the one most likely to hold the work closest to yours. Read each paper you intend to cite and take its bibliographic data off the paper rather than from memory. Route a genuine search through `literature-review`, whose Stage 2/4 rule (a resolvable DOI, validated before inclusion) governs every entry you end up with. Measured 2026-09-15: a report's closest prior work, a published surrogate for the very model it was emulating, sat unread in the project's paper directory while the report cited a paper nobody had opened.
 
-Then **reconcile the contradictions in the report** — don't silently pick one. (Worked example — the
+Then **reconcile the contradictions in the report** — don't silently pick one; trace each to the data, script or source that settles it (step 3c). (Worked example — the
 demo-branch R5 mass-balance report: the pass surfaced a per-patch-vs-per-m² `num_plant` unit mismatch, a
 superseded dropout %, and a stale "the fix is Option A" framing — all resolved in the report.)
 
@@ -378,10 +420,10 @@ other silently goes stale (a Phase-6 folder re-carrying a Phase-5 script; a repo
 `phase_results` script). So:
 - A figure that **originates in a phase log** — its script is canonical in `phase_results/{stem}/`. **Edit
   it there and regenerate in-place** (the script writes to its own folder via `HERE=Path(__file__).parent`),
-  then copy only the **rendered PNG** into the report and **cross-reference** the canonical script in
-  Provenance. Do NOT duplicate the `.py` into the report folder.
+  then copy only the **rendered PNG** into the report and **cite** the canonical script in the figure's
+  `**Figure N.**` caption (Provenance may list it again). Do NOT duplicate the `.py` into the report folder.
 - A figure the **report generates fresh** (a synthesis figure not tied to one phase) — its script
-  (`make_report_figures.py`) is canonical **in the report folder**.
+  (`make_report_figures.py`) is canonical **in the report folder**, and its caption names it.
 One script, one home; everywhere else references it or copies only the PNG. (A deliberate *graduation* of a
 cleared-for-public figure is the one allowed copy — a frozen snapshot, below.)
 
@@ -399,8 +441,9 @@ cleared-for-public figure is the one allowed copy — a frozen snapshot, below.)
 alt) followed by a `**Figure N. <caption>**` paragraph — NOT `![Figure N](figN.png)`. Pandoc's
 `implicit_figures` turns the alt text into a `<figcaption>`, so a "Figure N" alt text **plus** your bold
 caption renders the label twice ("Figure 1: Figure 1"). Put the caption only in the bold paragraph; leave
-the alt text empty. Enforced by `python3 tools/check_report_figures.py <report.md>` (run it before
-rendering; it flags any `![Figure ...](...)` alt text).
+the alt text empty. Enforced by rule R7 of pre-commit check 16 (`tools/check_report_conformance.py`),
+which refuses any non-empty alt text; run `python3 tools/check_report_conformance.py <report.md>` before
+rendering.
 
 ### 3b. Skeptical-reviewer pass — before you ship, not after
 
@@ -414,6 +457,14 @@ EcoSIM_Lusignan the carbon-versus-water contrast that justified the entire param
 to sit at p = 0.087 — the right sign, not significant — and nothing in the drafting process had asked.
 
 Full checklist: `manuscript-writing-style` §"Self-check before finalizing a section".
+
+### 3c. Consistency pass against the cited logs and folders — before you ship
+
+**After drafting, re-open every log, results folder and report the draft cites, and check each claim against it** (PI, 2026-10-20). Step 1 reads the logs to gather facts and to find contradictions BETWEEN them; it does not check what the draft finally says. Go section by section: for each claim that cites a log, a `phase_results/{stem}/` folder, an earlier report or a source line, open that artifact and confirm the claim, its number and its sign there.
+
+**On a disagreement, presume neither side is right, and trace it end to end**: the report, the log, the folder's data file, the script that wrote it, and, where the claim is about the model, its source at the round's commit or its output tape, until one link is shown wrong. The folder is where the check usually ends, because its scripts and data can be re-run and checked, but a script can carry a wrong constant and a folder can hold a stale file. Fix whichever is wrong, in place, everywhere the claim lives (a case artifact is corrected in place, with the trail in the commit message), and record what the trace found under Gaps / misfires.
+
+**A claim about how the model works is confirmed in source here even when a log or the curated knowledge states it**: a log can apply a correct knowledge-base page to a case it does not fit. Measured: `memory/dev_logs_adapterkit/20261020b_A_Report_Checks_Its_Claims_Against_The_Logs_It_Cites.md`.
 
 ### 4. Place it + render
 
@@ -444,7 +495,8 @@ figure** — a headline result cleared for public that doesn't need a full narra
 round, case set, the `phase_results/{stem}/` it came from, the calibration log) into a
 `{YYYYMMDDx}_{topic}/` folder (same-day letter required) — same tracked + public-synced layer, and copying
 the producing `.py` here IS allowed (a deliberate frozen public snapshot, the one exception to "one
-canonical script"). Graduate **only cleared-for-public**
+canonical script"; check 46 exempts that copy because the folder's document is `NOTES.md`, and still
+asks the figure's caption to name the script). Graduate **only cleared-for-public**
 artifacts (embargoed results stay in gitignored `phase_results/`).
 
 ## Footguns
@@ -461,10 +513,12 @@ artifacts (embargoed results stay in gitignored `phase_results/`).
   bury the finding in prose.
 - **Unverified figures** — a legend on top of the data undercuts the claim; view every PNG (`plotting`).
 - **Duplicated figure caption** — `![Figure N](fig.png)` alt text + a `**Figure N.**` caption paragraph
-  renders the label twice under pandoc (`implicit_figures`). Use empty alt `![](fig.png)`; run
-  `tools/check_report_figures.py`.
-- **Silently resolving a cross-log contradiction** — flag it and say which source you trust and why; a
-  reader who later finds the other log needs to know it was superseded.
+  renders the label twice under pandoc (`implicit_figures`). Use empty alt `![](fig.png)`; check 16
+  (`tools/check_report_conformance.py`, rule R7) refuses it.
+- **Silently resolving a cross-log contradiction** — trace it to the data, script or source that settles it
+  (step 3c), correct the wrong side everywhere it is stated, and say in the report what settled it.
+- **Checking the logs only before drafting** — step 1 gathers facts from the logs; nothing in it checks the
+  finished draft against them. A claim can drift between the log and the sentence that cites it (step 3c).
 - **A citation assembled rather than read** — an author and a year recalled from a docstring or another
   document, with the title and venue supplied by inference. It looks like every other entry in the list,
   and it is the one claim in a report a reader cannot check without leaving the report. Run

@@ -26,8 +26,8 @@ from models.surrogate.spec import Provenance, SurrogateSpec, TargetSpec   # noqa
 from models.surrogate.tiers import S1Surrogate                            # noqa: E402
 from models.surrogate.validate import (criteria_for, r2_score,            # noqa: E402
                                        run_acceptance)
-from tools.promote_surrogate import (PROMOTION_FILE, check_promotion,     # noqa: E402
-                                     _acceptance)
+from tools.promote_surrogate import (PROMOTION_FILE, artifact_digests,   # noqa: E402
+                                     check_promotion, _acceptance)
 
 
 def _spec(mode="offline_search"):
@@ -126,14 +126,61 @@ def test_a_promotion_must_be_bound_to_the_report_it_was_granted_against(tmp_path
     assert ok is False and "STALE" in why
 
 
+def _saved(tmp_path):
+    """A real saved surrogate in tmp_path: an approval binds to the model's own files."""
+    m, _, _, _ = _fit("offline_search", seed=4)
+    m.save(tmp_path)
+    return tmp_path
+
+
+def _bound_promotion(tmp_path, **extra):
+    _, digest = _acceptance(tmp_path)
+    rec = {"promoted": True, "acceptance_sha": digest, "artifact_sha": artifact_digests(tmp_path),
+           "basis": "checked monotonicity", "promoted_at": "2026-08-27T12:00:00",
+           "reviewed_by": "tester"}
+    rec.update(extra)
+    (tmp_path / PROMOTION_FILE).write_text(json.dumps(rec))
+
+
 def test_a_correctly_bound_promotion_is_usable(tmp_path):
+    _saved(tmp_path)
+    _acc(tmp_path)
+    _bound_promotion(tmp_path)
+    ok, why = check_promotion(tmp_path)
+    assert ok is True and "promoted" in why
+
+
+def test_replacing_the_WEIGHTS_after_approval_invalidates_it(tmp_path):
+    """The report can stay byte-identical while the model it describes is swapped.
+
+    Binding the approval to `acceptance.json` alone let exactly that keep its approval.
+    """
+    _saved(tmp_path)
+    _acc(tmp_path)
+    _bound_promotion(tmp_path)
+    assert check_promotion(tmp_path)[0] is True
+    w = tmp_path / "s1.joblib"
+    w.write_bytes(w.read_bytes() + b"\0")
+    ok, why = check_promotion(tmp_path)
+    assert ok is False and "STALE" in why and "s1.joblib" in why
+
+
+def test_a_promotion_that_records_no_payload_hash_is_unbound(tmp_path):
+    """A record written before the payload binding cannot vouch for the weights now on disk."""
+    _saved(tmp_path)
     _acc(tmp_path)
     _, digest = _acceptance(tmp_path)
     (tmp_path / PROMOTION_FILE).write_text(json.dumps(
-        {"promoted": True, "acceptance_sha": digest, "basis": "checked monotonicity",
-         "promoted_at": "2026-08-27T12:00:00", "reviewed_by": "tester"}))
+        {"promoted": True, "acceptance_sha": digest, "basis": "x"}))
     ok, why = check_promotion(tmp_path)
-    assert ok is True and "promoted" in why
+    assert ok is False and "UNBOUND" in why
+
+
+def test_promote_refuses_a_directory_with_no_saved_model(tmp_path):
+    """An approval of a model that is not there binds to nothing."""
+    _acc(tmp_path)
+    with pytest.raises(ValueError, match="no tier.json"):
+        artifact_digests(tmp_path)
 
 
 def test_a_revoked_promotion_is_not_usable(tmp_path):

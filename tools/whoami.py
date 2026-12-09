@@ -24,9 +24,17 @@ Why `.me` and not the machine config: `a2mc_config.sh` and `a2mc_noncime_config.
 so a name written into one is committed and travels to everyone who takes that clone, which is
 exactly how a stale author propagates. `.me` is per-clone and gitignored.
 
+The MACHINE USERNAME (`A2MC_MACH_USER`) is a different thing: the user's login account on this
+machine (on an HPC machine, their HPC username), not the person's name. The agent detects it ($USER,
+else the login account of the process), confirms it with the user at setup (`a2mc-init` Step 0) and
+records it per clone in the gitignored `.mach_user`, like `.me`. Resolution order, first hit wins:
+`$A2MC_MACH_USER`, `.mach_user`, `$USER`, the login account. Never a person's name.
+
     python3 tools/whoami.py              # print the name
     python3 tools/whoami.py --verbose    # name, how it was resolved, and what to do about it
     python3 tools/whoami.py --set "Ada Lovelace"    # write .me (refuses to overwrite silently)
+    python3 tools/whoami.py --mach-user [--verbose]  # print the machine username (A2MC_MACH_USER)
+    python3 tools/whoami.py --set-mach-user ada123   # write .mach_user (refuses to overwrite silently)
 
 Plain stdlib. No config needs to be sourced -- this must work in a clone that has nothing set up.
 """
@@ -38,6 +46,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ME = ROOT / ".me"
+MACH_USER = ROOT / ".mach_user"
 
 # `git config user.name` is a weak signal: it is often a handle, sometimes a hostname, and on a
 # shared machine it can belong to whoever configured git first. These are the values seen often
@@ -87,6 +96,42 @@ def resolve():
     return None, None, False
 
 
+def _first_line(path):
+    if not path.is_file():
+        return ""
+    lines = path.read_text().strip().splitlines()
+    return lines[0].strip() if lines else ""
+
+
+def resolve_mach_user():
+    """Return (username, how). username is None when nothing resolves."""
+    env = os.environ.get("A2MC_MACH_USER", "").strip()
+    if env:
+        return env, "$A2MC_MACH_USER"
+    rec = _first_line(MACH_USER)
+    if rec:
+        return rec, str(MACH_USER.relative_to(ROOT))
+    env = os.environ.get("USER", "").strip()
+    if env:
+        return env, "$USER"
+    try:
+        import pwd
+        return pwd.getpwuid(os.getuid()).pw_name, "the login account of this process"
+    except (ImportError, KeyError, OSError):
+        return None, None
+
+
+def _write_once(path, value, force, what):
+    value = value.strip()
+    if not value:
+        sys.exit("refusing to write an empty %s to %s" % (what, path.name))
+    cur = _first_line(path)
+    if cur and cur != value and not force:
+        sys.exit("%s already says %r. Re-run with --force to change it." % (path.name, cur))
+    path.write_text(value + "\n")
+    print("wrote %s: %s" % (path.relative_to(ROOT), value))
+
+
 def set_me(name, force=False):
     name = name.strip()
     if not name:
@@ -103,11 +148,31 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--verbose", "-v", action="store_true")
     ap.add_argument("--set", metavar="NAME", help="write NAME to <repo>/.me")
-    ap.add_argument("--force", action="store_true", help="with --set, overwrite a different name")
+    ap.add_argument("--mach-user", action="store_true", help="print the machine username (A2MC_MACH_USER)")
+    ap.add_argument("--set-mach-user", metavar="USERNAME", help="write USERNAME to <repo>/.mach_user")
+    ap.add_argument("--force", action="store_true", help="with --set or --set-mach-user, overwrite a different value")
     args = ap.parse_args()
 
     if args.set:
         set_me(args.set, args.force)
+        return 0
+    if args.set_mach_user:
+        _write_once(MACH_USER, args.set_mach_user, args.force, "username")
+        return 0
+    if args.mach_user:
+        user, how = resolve_mach_user()
+        if user is None:
+            print("No machine username resolves. Record it: python3 tools/whoami.py --set-mach-user <username>",
+                  file=sys.stderr)
+            return 1
+        if not args.verbose:
+            print(user)
+            return 0
+        print("machine user: %s" % user)
+        print("resolved by:  %s" % how)
+        if how not in ("$A2MC_MACH_USER", str(MACH_USER.relative_to(ROOT))):
+            print("\nNot recorded at setup. Confirm it with the user, then:"
+                  "  python3 tools/whoami.py --set-mach-user \"%s\"" % user)
         return 0
 
     name, how, guess = resolve()

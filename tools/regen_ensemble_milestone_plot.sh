@@ -23,7 +23,7 @@
 # USAGE
 # =============================================================================
 #   source a2mc_config.sh
-#   source use_cases/<site>/config/<site>_config_rN.sh
+#   source use_cases/<Model>_<Case>/config/<case>_config_rN.sh
 #   bash tools/regen_ensemble_milestone_plot.sh [milestone_step]
 #
 # Config (flags win over env vars; the positional arg sets the milestone step):

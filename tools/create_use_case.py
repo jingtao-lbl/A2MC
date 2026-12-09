@@ -14,6 +14,10 @@ NEVER overwrites. There is deliberately no --force: an existing case holds round
 phase logs and results, and is the longest-lived part of the work. Delete it yourself if
 you really mean to.
 
+Every new case also gets its own board, CASE_STATE.json and the TODO.md generated from it,
+written by `tools/case_state.py init` whichever folder it was copied from; a seed's board is
+never copied, since its open items are another case's.
+
 Usage:
     python tools/create_use_case.py --list
     python tools/create_use_case.py --model ecosim --case BioCON --dry-run
@@ -66,6 +70,10 @@ EXTRA_TEMPLATE_FILES = (
     ("_template_readme.md", ".", "README.md"),
     ("_template_targets.yaml", "validation", "targets.yaml"),
 )
+
+# The case board and its generated view, at the case root. Never copied from a seed: the new
+# case's board is written fresh by tools/case_state.py init.
+BOARD_FILES = ("CASE_STATE.json", "TODO.md")
 
 
 def repo_root() -> Path:
@@ -214,6 +222,7 @@ def create(model: str, case: str, seed: str | None = None, dry_run: bool = False
         print(f"[dry-run] {src.relative_to(root)} -> {dest.relative_to(root)}")
         print(f"[dry-run]   config/{cfg_name}")
         print(f"[dry-run]   config/calibration_rounds.yaml")
+        print(f"[dry-run]   {' and '.join(BOARD_FILES)}, the case board, written by tools/case_state.py init")
         return dest
 
     # --- copy ----------------------------------------------------------------------
@@ -226,6 +235,9 @@ def create(model: str, case: str, seed: str | None = None, dry_run: bool = False
         ".ipynb_checkpoints", "__pycache__", "*.pyc", ".DS_Store"))
     for junk in dest.rglob(".DS_Store"):
         junk.unlink()
+    for name in BOARD_FILES:                  # a seed's board lists another case's open items
+        if (dest / name).is_file():
+            (dest / name).unlink()
 
     cfg_dest = dest / "config" / cfg_name
     if from_template:
@@ -280,6 +292,19 @@ def create(model: str, case: str, seed: str | None = None, dry_run: bool = False
         shutil.rmtree(dest)
         raise SystemExit(f"SCAFFOLD FAILED: templates left behind: {leftovers}; {dest} removed")
 
+    # --- the case board, written fresh for every new case ---------------------------
+    # A case named "template" makes `<Prefix>_template/`, a template folder, which is not a case
+    # and gets no board (case_state.py init refuses one, and a template ships).
+    if dest.name.endswith("_template"):
+        print(f"  {dest.name} is a template folder, so it gets no case board")
+    else:
+        from tools import case_state
+        try:
+            case_state.main(["init", "--case", dest.name, "--model", model], repo=root)
+        except SystemExit as exc:
+            shutil.rmtree(dest)
+            raise SystemExit(f"SCAFFOLD FAILED: the case board was not written ({exc}); {dest} removed")
+
     rel = dest.relative_to(root)
     print(f"created {rel}  (seed: {seed})")
     for p in sorted((dest / "config").iterdir()):
@@ -295,6 +320,7 @@ def create(model: str, case: str, seed: str | None = None, dry_run: bool = False
         print(f"  2. then edit {rel}/config/{cfg_name}: the values are {seed}'s and do not transfer")
     print(f"  3. build the parameter list (GATE 2), generate the round record with the generator for this model,")
     print(f"     and check: python3 tools/check_stage_ready.py --case {dest.name}")
+    print(f"  the case board lists these steps and both gates: python3 tools/case_state.py --case {dest.name}")
     return dest
 
 

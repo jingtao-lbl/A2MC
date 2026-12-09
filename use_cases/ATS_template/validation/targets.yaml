@@ -1,35 +1,30 @@
 # =============================================================================
-# Validation Targets — ATS TEMPLATE
+# Calibration Targets — ATS TEMPLATE
+# Calibration targets only: every target here is scored. Validation data, the observations a
+# round checks but never scores, stay out of this file (validation/data/README.md).
 # =============================================================================
 # Copy to use_cases/ATS_<YourCase>/validation/targets.yaml and edit.
 #
-# ATS has NO PFT axis and no `PFT<id>_<vartype>` bare-key convention -- that resolution
-# rule is FATES-only. ATS's grouping axis is the mesh REGION / material
-# (`models/ats/spec.py` grouping_axis="region"), which fills the schema's grouping-axis
-# slot, exactly as PFLOTRAN's mesh region does. Observation targets are already reduced
-# over a region by their `functional`, so there is no per-group array indexing to do
-# (spec.py: `default_groups=()`).
+# ATS has NO PFT axis and no `PFT<id>_<vartype>` bare-key convention -- that resolution rule
+# is FATES-only. A target names an observation the way the deck's `observations` block
+# declares it: its `variable` (an ATS field, lower-case, with a domain prefix such as
+# `surface-`) and its `region`. The backend keys each extracted column `variable@region`.
 #
-# This file is the SINGLE SOURCE for (a) the calibration targets, (b) how each
-# observation reduces from the extracted series, and (c) the cost metric.
-# Full design: docs/24_Generic_Obs_Comparison_Plan.md.
+# This file is the SINGLE SOURCE for (a) the calibration targets, (b) how each observation
+# reduces from the extracted series, and (c) the cost metric. Only CALIBRATION data belongs
+# here; validation data is not scored.
 #
-# ★ EVERY `observed` VALUE BELOW IS null, ON PURPOSE ★
-# Structure is wired; values are NOT. A target with a plausible-looking invented number
-# is worse than a missing one, because it scores. Wire the structure, leave `observed`
-# null, and let the RED gate be the deliverable
-# ([[feedback_placeholder_targets_structure_not_values]]).
-# Only CALIBRATION data belongs here -- validation data is not scored
-# ([[reference_calibration_vs_validation_data_taxonomy]]).
+# Every <PLACEHOLDER> and "[...]" is your case's. `observed: 1.0` below is NOT a placeholder:
+# it is the reduce's sentinel (the reduce returns 1.0 + cost), so leave it as it is.
 # =============================================================================
 
 site: MySite
 model: ats
-observation_source: "[Source/Citation of the observation bundle]"
-observation_period: "[e.g. 2015-2018, or 0-8760 h]"
-reference_run: "[path to the reference ATS observation file used to validate the extraction path]"
+observation_source: "[Source/Citation of the observed series]"
+observation_period: "[the scored window: its first and last dates]"
+reference_run: "[an ATS output directory whose observation files reproduce a published score]"
 
-grouping_axis: region        # ATS's grouping axis is the mesh region / material name
+grouping_axis: region        # ATS's grouping axis is the mesh region
 
 cost_config:
   error_method: relative_error
@@ -38,60 +33,27 @@ cost_config:
   tolerance_type: relative
 
 # --- Targets -----------------------------------------------------------------
-# `variable` MUST be an ATS field name as the deck's observations block writes it:
-# lower-case, underscores, with a domain prefix where applicable (`surface-`, `snow-`).
-# `models/ats/spec.py::output_categories` lists the categories ATS knows:
-#   water_storage, water_flux, runoff, evapotranspiration, water_table, surface_water,
-#   saturation, pressure, thermal, snow, forcing
-#
-# `reduce` is dispatched through models/ats/backend.py -- READ THAT MODULE for the
-# current, authoritative list rather than copying a keyword from another model's file.
-# An UNREGISTERED reduce keyword is the dangerous case: it does not raise, it falls
-# through to a snapshot and returns a plausible wrong number (measured on EcoSIM,
-# v2.247). If a target has no valid reducer, leave it UNDECLARED and say so here.
-
+# `reduce` is dispatched through models/ats/backend.py's `reduce_derived`; read it for the
+# registered keywords before writing one. `discharge_series` refuses to score, rather than
+# guess, when any of the fields below is missing, when the series is not daily, or when the
+# run does not cover every day of the window.
 targets:
 
-  - name: surface_runoff
-    variable: "surface-total_runoff"      # <- confirm against YOUR deck's observations block
-    region: "[outlet]"                    # the mesh region this observation belongs to
-    category: runoff
-    units: "m^3 s^-1"
-    reduce: "[see models/ats/backend.py for the registered keywords]"
-    observed: null                        # ← REQUIRED and deliberately null
-    uncertainty: null
-    weight: 1.0
-    notes: >-
-      Placeholder. Replace `observed` with the measured value and `uncertainty` with its
-      error bar, and name the dataset in `observation_source` above. Until then this
-      target is structurally wired and will not score, which is the intended state.
-
-  - name: evapotranspiration
-    variable: "surface-total_evapotranspiration"
-    region: "[domain]"
-    category: evapotranspiration
-    units: "m s^-1"
-    reduce: "[see models/ats/backend.py]"
-    observed: null
-    uncertainty: null
-    weight: 1.0
-    notes: >-
-      Placeholder, as above.
-
-  - name: water_table_depth
-    variable: "water_table_depth"
-    region: "[upland]"
-    category: water_table
-    units: "m"
-    reduce: "[see models/ats/backend.py]"
-    observed: null
-    uncertainty: null
-    weight: 1.0
-    notes: >-
-      Placeholder, as above.
-
-# --- Not yet declared --------------------------------------------------------
-# Record here any observation you have but cannot yet score, and WHY -- so the next
-# reader does not "fix" it by inventing a reducer. A reducer that runs without
-# complaining while being the wrong statistic is more dangerous than a missing target.
-not_yet_declared: []
+  outlet_discharge:
+    variable: surface-water_flux               # the deck's observation `variable`
+    region: "<REGION>"                         # its `region`, e.g. external_sides
+    reduce: discharge_series
+    metric: kge                                # cost = 1 - KGE; NSE and the rescaled KGE are reported
+    observed: 1.0                              # SENTINEL: the reduce returns 1.0 + cost
+    observed_series_file: "[use_cases/ATS_<Case>/validation/data/<daily series>.csv]"  # repo-relative or absolute; columns: date, value
+    obs_unit: "<mm | cm | m>"                  # the depth unit of the observed series, per day
+    model_start_date: "<YYYY-MM-DD>"           # the calendar date of model time 0
+    time_integrated: true                      # a row k covers (k-1, k] days, as ATS integrates an observation
+    area_m2: <CATCHMENT_AREA_M2>               # the area the flux is divided by
+    window: ["<YYYY-MM-DD>", "<YYYY-MM-DD>"]   # the scored days, inclusive
+    units: "1 + (1 - KGE)"
+    priority: high
+    description: >-
+      Daily outlet discharge: the time-integrated molar water flux over the region, converted
+      to a depth per day with the molar mass of water and the catchment area, compared with the
+      observed daily series over the window, and scored by the Kling-Gupta efficiency.

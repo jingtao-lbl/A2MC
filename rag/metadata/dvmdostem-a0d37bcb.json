@@ -1,0 +1,1214 @@
+{
+  "metadata_schema_version": 1,
+  "profile_name": "dvmdostem-a0d37bcb",
+  "adapter": "dvmdostem",
+  "built_at": "2026-12-02T16:58:55.609979+00:00",
+  "model_commit_built": "a0d37bcb002c0ab74eecf46f1124a26d446bea27",
+  "kb_commit": "a0d37bcb002c0ab74eecf46f1124a26d446bea27",
+  "patches": [],
+  "wiki_subdir": "dvmdostem-codebase-wiki-a0d37bcb",
+  "param_file": "docs/dvmdostem-knowledge-base/parameters_a0d37bcb",
+  "output_cdl": "docs/dvmdostem-knowledge-base/dvmdostem_output_info_a0d37bcb.json",
+  "curated_yaml": "models/dvmdostem/curated_seed.yaml",
+  "layers_built": [
+    "vector",
+    "graph"
+  ],
+  "index_update": {
+    "mode": "proportional",
+    "added": 0,
+    "text_changed": 4,
+    "metadata_changed": 0,
+    "deleted": 0,
+    "unchanged": 3308,
+    "duplicate_ids_skipped": 0
+  },
+  "seed_relations_not_built": [],
+  "stats": {
+    "chunk_count": 3312,
+    "graph_nodes": 370,
+    "graph_edges": 2365,
+    "parameter_labels": 198,
+    "output_variables": 131
+  },
+  "build_history": [
+    {
+      "built_at": "2026-11-19T16:32:40.207602+00:00",
+      "kb_commit": "a0d37bcb002c0ab74eecf46f1124a26d446bea27",
+      "index": "proportional",
+      "reason": "parameter nodes carry their file address",
+      "initial_build": true
+    },
+    {
+      "built_at": "2026-11-19T20:31:46.555218+00:00",
+      "kb_commit": "a0d37bcb002c0ab74eecf46f1124a26d446bea27",
+      "index": "proportional",
+      "reason": "curated seed v0.2: the ground, canopy, fire and remaining structure parameter files; two wiki corrections (hksat(m) and initsnwdense are never used)",
+      "added": {
+        "nodes": 19,
+        "edges": 1107,
+        "chunk_sources": 196
+      },
+      "changed": {
+        "nodes": 116,
+        "edges": 0,
+        "chunk_sources": 180
+      },
+      "retired": {
+        "nodes": 0,
+        "edges": 0,
+        "chunk_sources": 0
+      },
+      "added_items": {
+        "nodes": [
+          "mechanism:Canopy_Evapotranspiration",
+          "mechanism:Canopy_Interception_And_Storage",
+          "mechanism:Canopy_Radiation",
+          "mechanism:Fire_Organic_Soil_Burn",
+          "mechanism:Fire_Residue_Retention_And_Nitrogen_Return",
+          "mechanism:Fire_Vegetation_Combustion_And_Mortality",
+          "mechanism:Freeze_Thaw_Fronts",
+          "mechanism:Ground_Layer_Construction",
+          "mechanism:Organic_Thickness_From_Carbon",
+          "mechanism:Plant_Type_Presence_And_Cover",
+          "mechanism:Root_Distribution",
+          "mechanism:Root_Zone_Thaw_And_Growing_Season",
+          "mechanism:Snow_Accumulation_Density_And_Melt",
+          "mechanism:Snow_Albedo_And_Sublimation",
+          "mechanism:Soil_Evaporation_And_Root_Water_Uptake",
+          "mechanism:Soil_Thermal_Properties",
+          "mechanism:Soil_Water_Storage_And_Movement",
+          "mechanism:Stomatal_Conductance",
+          "mechanism:Surface_Temperature_NFactor"
+        ],
+        "edges": [
+          [
+            "category:canopy_environment",
+            "affects",
+            "output:EET"
+          ],
+          [
+            "category:canopy_environment",
+            "affects",
+            "output:INGPP"
+          ],
+          [
+            "category:canopy_environment",
+            "affects",
+            "output:PET"
+          ],
+          [
+            "category:canopy_environment",
+            "affects",
+            "output:ROOTWATERUPTAKE"
+          ],
+          [
+            "category:canopy_environment",
+            "affects",
+            "output:TRANSPIRATION"
+          ],
+          [
+            "category:canopy_environment",
+            "contains",
+            "mechanism:Canopy_Evapotranspiration"
+          ],
+          [
+            "category:canopy_environment",
+            "contains",
+            "mechanism:Canopy_Interception_And_Storage"
+          ],
+          [
+            "category:canopy_environment",
+            "contains",
+            "mechanism:Canopy_Radiation"
+          ],
+          [
+            "category:canopy_environment",
+            "contains",
+            "mechanism:Initial_State"
+          ],
+          [
+            "category:canopy_environment",
+            "contains",
+            "mechanism:Stomatal_Conductance"
+          ],
+          [
+            "category:fire",
+            "affects",
+            "output:BURNAIR2SOILN"
+          ],
+          [
+            "category:fire",
+            "affects",
+            "output:BURNSOIL2AIRC"
+          ],
+          [
+            "category:fire",
+            "affects",
+            "output:BURNSOIL2AIRN"
+          ],
+          [
+            "category:fire",
+            "affects",
+            "output:BURNTHICK"
+          ],
+          [
+            "category:fire",
+            "affects",
+            "output:BURNVEG2AIRC"
+          ],
+          [
+            "category:fire",
+            "affects",
+            "output:BURNVEG2AIRN"
+          ],
+          [
+            "category:fire",
+            "affects",
+            "output:BURNVEG2DEADC"
+          ],
+          [
+            "category:fire",
+            "affects",
+            "output:BURNVEG2SOILABVC"
+          ],
+          [
+            "category:fire",
+            "affects",
+            "output:BURNVEG2SOILBLWC"
+          ],
+          [
+            "category:fire",
+            "affects",
+            "output:DEADC"
+          ],
+          [
+            "category:fire",
+            "affects",
+            "output:ROLB"
+          ],
+          [
+            "category:fire",
+            "affects",
+            "output:VEGC"
+          ],
+          [
+            "category:fire",
+            "contains",
+            "mechanism:Fire_Organic_Soil_Burn"
+          ],
+          [
+            "category:fire",
+            "contains",
+            "mechanism:Fire_Residue_Retention_And_Nitrogen_Return"
+          ],
+          [
+            "category:fire",
+            "contains",
+            "mechanism:Fire_Vegetation_Combustion_And_Mortality"
+          ],
+          [
+            "category:ground_environment",
+            "affects",
+            "output:ALD"
+          ],
+          [
+            "category:ground_environment",
+            "affects",
+            "output:EET"
+          ],
+          [
+            "category:ground_environment",
+            "affects",
+            "output:GROWSTART"
+          ],
+          [
+            "category:ground_environment",
+            "affects",
+            "output:LWCLAYER"
+          ],
+          [
+            "category:ground_environment",
+            "affects",
+            "output:QDRAINAGE"
+          ],
+          [
+            "category:ground_environment",
+            "affects",
+            "output:QRUNOFF"
+          ],
+          [
+            "category:ground_environment",
+            "affects",
+            "output:SWE"
+          ],
+          [
+            "category:ground_environment",
+            "affects",
+            "output:TCLAYER"
+          ],
+          [
+            "category:ground_environment",
+            "affects",
+            "output:TDEEP"
+          ],
+          [
+            "category:ground_environment",
+            "affects",
+            "output:TLAYER"
+          ],
+          [
+            "category:ground_environment",
+            "affects",
+            "output:TRANSPIRATION"
+          ],
+          [
+            "category:ground_environment",
+            "affects",
+            "output:TSHLW"
+          ],
+          [
+            "category:ground_environment",
+            "affects",
+            "output:VWCLAYER"
+          ],
+          [
+            "category:ground_environment",
+            "affects",
+            "output:WATERTAB"
+          ],
+          [
+            "category:ground_environment",
+            "contains",
+            "mechanism:Freeze_Thaw_Fronts"
+          ],
+          [
+            "category:ground_environment",
+            "contains",
+            "mechanism:Root_Zone_Thaw_And_Growing_Season"
+          ],
+          [
+            "category:ground_environment",
+            "contains",
+            "mechanism:Snow_Albedo_And_Sublimation"
+          ],
+          [
+            "category:ground_environment",
+            "contains",
+            "mechanism:Soil_Evaporation_And_Root_Water_Uptake"
+          ],
+          [
+            "category:ground_environment",
+            "contains",
+            "mechanism:Soil_Thermal_Properties"
+          ],
+          [
+            "category:ground_environment",
+            "contains",
+            "mechanism:Soil_Water_Storage_And_Movement"
+          ],
+          [
+            "category:ground_environment",
+            "contains",
+            "mechanism:Surface_Temperature_NFactor"
+          ],
+          [
+            "category:ground_structure",
+            "affects",
+            "output:DEEPDZ"
+          ],
+          [
+            "category:ground_structure",
+            "affects",
+            "output:LAYERDZ"
+          ],
+          [
+            "category:ground_structure",
+            "affects",
+            "output:LAYERTYPE"
+          ],
+          [
+            "category:ground_structure",
+            "affects",
+            "output:MOSSDZ"
+          ]
+        ],
+        "chunk_sources": [
+          [
+            "curated:category:canopy_environment",
+            "curated-category"
+          ],
+          [
+            "curated:category:fire",
+            "curated-category"
+          ],
+          [
+            "curated:category:ground_environment",
+            "curated-category"
+          ],
+          [
+            "curated:category:ground_structure",
+            "curated-category"
+          ],
+          [
+            "curated:mechanism:Canopy_Evapotranspiration",
+            "curated-mechanism"
+          ],
+          [
+            "curated:mechanism:Canopy_Interception_And_Storage",
+            "curated-mechanism"
+          ],
+          [
+            "curated:mechanism:Canopy_Radiation",
+            "curated-mechanism"
+          ],
+          [
+            "curated:mechanism:Fire_Organic_Soil_Burn",
+            "curated-mechanism"
+          ],
+          [
+            "curated:mechanism:Fire_Residue_Retention_And_Nitrogen_Return",
+            "curated-mechanism"
+          ],
+          [
+            "curated:mechanism:Fire_Vegetation_Combustion_And_Mortality",
+            "curated-mechanism"
+          ],
+          [
+            "curated:mechanism:Freeze_Thaw_Fronts",
+            "curated-mechanism"
+          ],
+          [
+            "curated:mechanism:Ground_Layer_Construction",
+            "curated-mechanism"
+          ],
+          [
+            "curated:mechanism:Organic_Thickness_From_Carbon",
+            "curated-mechanism"
+          ],
+          [
+            "curated:mechanism:Plant_Type_Presence_And_Cover",
+            "curated-mechanism"
+          ],
+          [
+            "curated:mechanism:Root_Distribution",
+            "curated-mechanism"
+          ],
+          [
+            "curated:mechanism:Root_Zone_Thaw_And_Growing_Season",
+            "curated-mechanism"
+          ],
+          [
+            "curated:mechanism:Snow_Accumulation_Density_And_Melt",
+            "curated-mechanism"
+          ],
+          [
+            "curated:mechanism:Snow_Albedo_And_Sublimation",
+            "curated-mechanism"
+          ],
+          [
+            "curated:mechanism:Soil_Evaporation_And_Root_Water_Uptake",
+            "curated-mechanism"
+          ],
+          [
+            "curated:mechanism:Soil_Thermal_Properties",
+            "curated-mechanism"
+          ],
+          [
+            "curated:mechanism:Soil_Water_Storage_And_Movement",
+            "curated-mechanism"
+          ],
+          [
+            "curated:mechanism:Stomatal_Conductance",
+            "curated-mechanism"
+          ],
+          [
+            "curated:mechanism:Surface_Temperature_NFactor",
+            "curated-mechanism"
+          ],
+          [
+            "curated:output:ALD",
+            "curated-output"
+          ],
+          [
+            "curated:output:BURNAIR2SOILN",
+            "curated-output"
+          ],
+          [
+            "curated:output:BURNSOIL2AIRC",
+            "curated-output"
+          ],
+          [
+            "curated:output:BURNSOIL2AIRN",
+            "curated-output"
+          ],
+          [
+            "curated:output:BURNTHICK",
+            "curated-output"
+          ],
+          [
+            "curated:output:BURNVEG2AIRC",
+            "curated-output"
+          ],
+          [
+            "curated:output:BURNVEG2AIRN",
+            "curated-output"
+          ],
+          [
+            "curated:output:BURNVEG2DEADC",
+            "curated-output"
+          ],
+          [
+            "curated:output:BURNVEG2DEADN",
+            "curated-output"
+          ],
+          [
+            "curated:output:BURNVEG2SOILABVC",
+            "curated-output"
+          ],
+          [
+            "curated:output:BURNVEG2SOILABVN",
+            "curated-output"
+          ],
+          [
+            "curated:output:BURNVEG2SOILBLWC",
+            "curated-output"
+          ],
+          [
+            "curated:output:BURNVEG2SOILBLWN",
+            "curated-output"
+          ],
+          [
+            "curated:output:DEEPDZ",
+            "curated-output"
+          ],
+          [
+            "curated:output:DWDC",
+            "curated-output"
+          ],
+          [
+            "curated:output:DWDN",
+            "curated-output"
+          ],
+          [
+            "curated:output:EET",
+            "curated-output"
+          ],
+          [
+            "curated:output:FRONTSDEPTH",
+            "curated-output"
+          ],
+          [
+            "curated:output:FRONTSTYPE",
+            "curated-output"
+          ],
+          [
+            "curated:output:GROWEND",
+            "curated-output"
+          ],
+          [
+            "curated:output:GROWSTART",
+            "curated-output"
+          ],
+          [
+            "curated:output:IWCLAYER",
+            "curated-output"
+          ],
+          [
+            "curated:output:LAYERDEPTH",
+            "curated-output"
+          ],
+          [
+            "curated:output:LAYERDZ",
+            "curated-output"
+          ],
+          [
+            "curated:output:LAYERTYPE",
+            "curated-output"
+          ],
+          [
+            "curated:output:LWCLAYER",
+            "curated-output"
+          ],
+          [
+            "curated:output:MOSSDZ",
+            "curated-output"
+          ]
+        ]
+      }
+    },
+    {
+      "built_at": "2026-11-19T20:46:46.588023+00:00",
+      "kb_commit": "a0d37bcb002c0ab74eecf46f1124a26d446bea27",
+      "index": "proportional",
+      "reason": "curated seed v0.3: an entry for each of the 36 output variables that had none; two wiki notes (NINPUT and the hydraulic conductivity outputs are never computed)",
+      "added": {
+        "nodes": 0,
+        "edges": 403,
+        "chunk_sources": 36
+      },
+      "changed": {
+        "nodes": 0,
+        "edges": 0,
+        "chunk_sources": 55
+      },
+      "retired": {
+        "nodes": 0,
+        "edges": 0,
+        "chunk_sources": 0
+      },
+      "added_items": {
+        "edges": [
+          [
+            "category:soil_bgc",
+            "affects",
+            "output:SOC"
+          ],
+          [
+            "mechanism:Decomposition_Temperature_Moisture_Response",
+            "affects",
+            "output:SOC"
+          ],
+          [
+            "mechanism:Decomposition_Temperature_Moisture_Response",
+            "affects",
+            "output:SOC0TO100CM"
+          ],
+          [
+            "mechanism:Decomposition_Temperature_Moisture_Response",
+            "affects",
+            "output:SOC0TO200CM"
+          ],
+          [
+            "mechanism:Decomposition_Temperature_Moisture_Response",
+            "affects",
+            "output:SOC0TO300CM"
+          ],
+          [
+            "mechanism:Decomposition_Temperature_Moisture_Response",
+            "affects",
+            "output:SOC0TO30CM"
+          ],
+          [
+            "mechanism:Decomposition_Temperature_Moisture_Response",
+            "affects",
+            "output:SOCFROZEN"
+          ],
+          [
+            "mechanism:Decomposition_Temperature_Moisture_Response",
+            "affects",
+            "output:SOCUNFROZEN"
+          ],
+          [
+            "mechanism:Fire_Organic_Soil_Burn",
+            "affects",
+            "output:SOC"
+          ],
+          [
+            "mechanism:Fire_Organic_Soil_Burn",
+            "affects",
+            "output:SOC0TO100CM"
+          ],
+          [
+            "mechanism:Fire_Organic_Soil_Burn",
+            "affects",
+            "output:SOC0TO200CM"
+          ],
+          [
+            "mechanism:Fire_Organic_Soil_Burn",
+            "affects",
+            "output:SOC0TO300CM"
+          ],
+          [
+            "mechanism:Fire_Organic_Soil_Burn",
+            "affects",
+            "output:SOC0TO30CM"
+          ],
+          [
+            "mechanism:Fire_Organic_Soil_Burn",
+            "affects",
+            "output:SOCFROZEN"
+          ],
+          [
+            "mechanism:Fire_Organic_Soil_Burn",
+            "affects",
+            "output:SOCUNFROZEN"
+          ],
+          [
+            "mechanism:Fire_Residue_Retention_And_Nitrogen_Return",
+            "affects",
+            "output:SOC"
+          ],
+          [
+            "mechanism:Fire_Residue_Retention_And_Nitrogen_Return",
+            "affects",
+            "output:SOC0TO100CM"
+          ],
+          [
+            "mechanism:Fire_Residue_Retention_And_Nitrogen_Return",
+            "affects",
+            "output:SOC0TO200CM"
+          ],
+          [
+            "mechanism:Fire_Residue_Retention_And_Nitrogen_Return",
+            "affects",
+            "output:SOC0TO300CM"
+          ],
+          [
+            "mechanism:Fire_Residue_Retention_And_Nitrogen_Return",
+            "affects",
+            "output:SOC0TO30CM"
+          ],
+          [
+            "mechanism:Fire_Residue_Retention_And_Nitrogen_Return",
+            "affects",
+            "output:SOCFROZEN"
+          ],
+          [
+            "mechanism:Fire_Residue_Retention_And_Nitrogen_Return",
+            "affects",
+            "output:SOCUNFROZEN"
+          ],
+          [
+            "mechanism:Fire_Vegetation_Combustion_And_Mortality",
+            "affects",
+            "output:VEGNTOT"
+          ],
+          [
+            "mechanism:Freeze_Thaw_Fronts",
+            "affects",
+            "output:SOCFROZEN"
+          ],
+          [
+            "mechanism:Freeze_Thaw_Fronts",
+            "affects",
+            "output:SOCUNFROZEN"
+          ],
+          [
+            "mechanism:Freeze_Thaw_Fronts",
+            "affects",
+            "output:TCMINEA"
+          ],
+          [
+            "mechanism:Freeze_Thaw_Fronts",
+            "affects",
+            "output:TCMINEB"
+          ],
+          [
+            "mechanism:Freeze_Thaw_Fronts",
+            "affects",
+            "output:TCMINEC"
+          ],
+          [
+            "mechanism:Initial_State",
+            "affects",
+            "output:SOC"
+          ],
+          [
+            "mechanism:Initial_State",
+            "affects",
+            "output:SOC0TO100CM"
+          ],
+          [
+            "mechanism:Initial_State",
+            "affects",
+            "output:SOC0TO200CM"
+          ],
+          [
+            "mechanism:Initial_State",
+            "affects",
+            "output:SOC0TO300CM"
+          ],
+          [
+            "mechanism:Initial_State",
+            "affects",
+            "output:SOC0TO30CM"
+          ],
+          [
+            "mechanism:Initial_State",
+            "affects",
+            "output:SOCFROZEN"
+          ],
+          [
+            "mechanism:Initial_State",
+            "affects",
+            "output:SOCUNFROZEN"
+          ],
+          [
+            "mechanism:Initial_State",
+            "affects",
+            "output:VEGNTOT"
+          ],
+          [
+            "mechanism:Litterfall_And_Resorption",
+            "affects",
+            "output:LFNVN"
+          ],
+          [
+            "mechanism:Litterfall_And_Resorption",
+            "affects",
+            "output:VEGNTOT"
+          ],
+          [
+            "mechanism:Organic_Thickness_From_Carbon",
+            "affects",
+            "output:SOC0TO100CM"
+          ],
+          [
+            "mechanism:Organic_Thickness_From_Carbon",
+            "affects",
+            "output:SOC0TO200CM"
+          ],
+          [
+            "mechanism:Organic_Thickness_From_Carbon",
+            "affects",
+            "output:SOC0TO300CM"
+          ],
+          [
+            "mechanism:Organic_Thickness_From_Carbon",
+            "affects",
+            "output:SOC0TO30CM"
+          ],
+          [
+            "mechanism:Organic_Thickness_From_Carbon",
+            "affects",
+            "output:SOCFROZEN"
+          ],
+          [
+            "mechanism:Organic_Thickness_From_Carbon",
+            "affects",
+            "output:SOCUNFROZEN"
+          ],
+          [
+            "mechanism:Plant_Nitrogen_Uptake",
+            "affects",
+            "output:VEGNTOT"
+          ],
+          [
+            "mechanism:Soil_Decomposition",
+            "affects",
+            "output:SOC"
+          ],
+          [
+            "mechanism:Soil_Decomposition",
+            "affects",
+            "output:SOC0TO100CM"
+          ],
+          [
+            "mechanism:Soil_Decomposition",
+            "affects",
+            "output:SOC0TO200CM"
+          ],
+          [
+            "mechanism:Soil_Decomposition",
+            "affects",
+            "output:SOC0TO300CM"
+          ],
+          [
+            "mechanism:Soil_Decomposition",
+            "affects",
+            "output:SOC0TO30CM"
+          ]
+        ],
+        "chunk_sources": [
+          [
+            "curated:output:CMTNUM",
+            "curated-output"
+          ],
+          [
+            "curated:output:DRIVINGNIRR",
+            "curated-output"
+          ],
+          [
+            "curated:output:DRIVINGRAINFALL",
+            "curated-output"
+          ],
+          [
+            "curated:output:DRIVINGSNOWFALL",
+            "curated-output"
+          ],
+          [
+            "curated:output:DRIVINGTAIR",
+            "curated-output"
+          ],
+          [
+            "curated:output:DRIVINGVAPO",
+            "curated-output"
+          ],
+          [
+            "curated:output:HKDEEP",
+            "curated-output"
+          ],
+          [
+            "curated:output:HKLAYER",
+            "curated-output"
+          ],
+          [
+            "curated:output:HKMINEA",
+            "curated-output"
+          ],
+          [
+            "curated:output:HKMINEB",
+            "curated-output"
+          ],
+          [
+            "curated:output:HKMINEC",
+            "curated-output"
+          ],
+          [
+            "curated:output:HKSHLW",
+            "curated-output"
+          ],
+          [
+            "curated:output:LFNVN",
+            "curated-output"
+          ],
+          [
+            "curated:output:NDRAIN",
+            "curated-output"
+          ],
+          [
+            "curated:output:NINPUT",
+            "curated-output"
+          ],
+          [
+            "curated:output:RAINFALL",
+            "curated-output"
+          ],
+          [
+            "curated:output:SNOWFALL",
+            "curated-output"
+          ],
+          [
+            "curated:output:SOC",
+            "curated-output"
+          ],
+          [
+            "curated:output:SOC0TO100CM",
+            "curated-output"
+          ],
+          [
+            "curated:output:SOC0TO200CM",
+            "curated-output"
+          ],
+          [
+            "curated:output:SOC0TO300CM",
+            "curated-output"
+          ],
+          [
+            "curated:output:SOC0TO30CM",
+            "curated-output"
+          ],
+          [
+            "curated:output:SOCFROZEN",
+            "curated-output"
+          ],
+          [
+            "curated:output:SOCUNFROZEN",
+            "curated-output"
+          ],
+          [
+            "curated:output:TCMINEA",
+            "curated-output"
+          ],
+          [
+            "curated:output:TCMINEB",
+            "curated-output"
+          ],
+          [
+            "curated:output:TCMINEC",
+            "curated-output"
+          ],
+          [
+            "curated:output:VEGNTOT",
+            "curated-output"
+          ],
+          [
+            "curated:output:VWC100CM",
+            "curated-output"
+          ],
+          [
+            "curated:output:VWC200CM",
+            "curated-output"
+          ],
+          [
+            "curated:output:VWC300CM",
+            "curated-output"
+          ],
+          [
+            "curated:output:VWC30CM",
+            "curated-output"
+          ],
+          [
+            "curated:output:VWCMINEA",
+            "curated-output"
+          ],
+          [
+            "curated:output:VWCMINEB",
+            "curated-output"
+          ],
+          [
+            "curated:output:VWCMINEC",
+            "curated-output"
+          ],
+          [
+            "curated:output:YSD",
+            "curated-output"
+          ]
+        ]
+      }
+    },
+    {
+      "built_at": "2026-11-20T13:59:44.953858+00:00",
+      "kb_commit": "a0d37bcb002c0ab74eecf46f1124a26d446bea27",
+      "index": "proportional",
+      "reason": "wiki patch at a0d37bcb: NLOST's organic part leaves no pool, a nitrogen-budget section in ref_nitrogen.md, rootless-layer extraction in soil_nitrogen.md; one golden query",
+      "added": {
+        "nodes": 0,
+        "edges": 0,
+        "chunk_sources": 0
+      },
+      "changed": {
+        "nodes": 0,
+        "edges": 0,
+        "chunk_sources": 2
+      },
+      "retired": {
+        "nodes": 0,
+        "edges": 0,
+        "chunk_sources": 0
+      },
+      "added_items": {}
+    },
+    {
+      "built_at": "2026-11-21T15:30:10.938798+00:00",
+      "kb_commit": "a0d37bcb002c0ab74eecf46f1124a26d446bea27",
+      "index": "proportional",
+      "reason": "DVM-DOS-TEM_EML round 1 housekeeping: the 17 accepted graph gaps dvmdostem-001 to 017 added to the curated seed, and the krb(1) and krb(2) notes refined (case board item T13)",
+      "added": {
+        "nodes": 0,
+        "edges": 17,
+        "chunk_sources": 0
+      },
+      "changed": {
+        "nodes": 0,
+        "edges": 0,
+        "chunk_sources": 14
+      },
+      "retired": {
+        "nodes": 0,
+        "edges": 0,
+        "chunk_sources": 0
+      },
+      "added_items": {
+        "edges": [
+          [
+            "mechanism:Litterfall_And_Resorption",
+            "affects",
+            "output:DEEPC"
+          ],
+          [
+            "mechanism:Litterfall_And_Resorption",
+            "affects",
+            "output:INNPP"
+          ],
+          [
+            "mechanism:Litterfall_And_Resorption",
+            "affects",
+            "output:NPP"
+          ],
+          [
+            "mechanism:Litterfall_And_Resorption",
+            "affects",
+            "output:NUPTAKEST"
+          ],
+          [
+            "mechanism:Litterfall_And_Resorption",
+            "affects",
+            "output:SHLWC"
+          ],
+          [
+            "mechanism:Maintenance_Respiration",
+            "affects",
+            "output:VEGC"
+          ],
+          [
+            "mechanism:Plant_Nitrogen_Uptake",
+            "affects",
+            "output:INGPP"
+          ],
+          [
+            "mechanism:Root_Distribution",
+            "affects",
+            "output:DEEPC"
+          ],
+          [
+            "mechanism:Root_Distribution",
+            "affects",
+            "output:MINEC"
+          ],
+          [
+            "mechanism:Root_Distribution",
+            "affects",
+            "output:SHLWC"
+          ],
+          [
+            "mechanism:Soil_Decomposition",
+            "affects",
+            "output:INNUPTAKE"
+          ],
+          [
+            "mechanism:Tissue_CN_And_Nitrogen_Limitation",
+            "affects",
+            "output:RM"
+          ],
+          [
+            "mechanism:Tissue_CN_And_Nitrogen_Limitation",
+            "affects",
+            "output:VEGC"
+          ],
+          [
+            "parameter:cnevenbl",
+            "affects",
+            "output:INNPP"
+          ],
+          [
+            "parameter:cnevenbr",
+            "affects",
+            "output:INNPP"
+          ],
+          [
+            "parameter:nfall(2)",
+            "affects",
+            "output:INNPP"
+          ],
+          [
+            "parameter:nonvascular",
+            "controls",
+            "mechanism:Plant_Nitrogen_Uptake"
+          ]
+        ]
+      }
+    },
+    {
+      "built_at": "2026-11-28T17:21:45.781094+00:00",
+      "kb_commit": "a0d37bcb002c0ab74eecf46f1124a26d446bea27",
+      "index": "proportional",
+      "reason": "round 1 housekeeping of DVM-DOS-TEM_Kougarok, step 5b: build the accepted graph gaps dvmdostem-018 and dvmdostem-019",
+      "added": {
+        "nodes": 0,
+        "edges": 2,
+        "chunk_sources": 0
+      },
+      "changed": {
+        "nodes": 0,
+        "edges": 0,
+        "chunk_sources": 2
+      },
+      "retired": {
+        "nodes": 0,
+        "edges": 0,
+        "chunk_sources": 0
+      },
+      "added_items": {
+        "edges": [
+          [
+            "mechanism:Carbon_Allocation",
+            "affects",
+            "output:INGPP"
+          ],
+          [
+            "parameter:static_lai[6]",
+            "affects",
+            "output:NPP"
+          ]
+        ]
+      }
+    },
+    {
+      "built_at": "2026-12-02T13:26:07.708315+00:00",
+      "kb_commit": "a0d37bcb002c0ab74eecf46f1124a26d446bea27",
+      "index": "proportional",
+      "reason": "round 2 housekeeping of DVM-DOS-TEM_Kougarok, step 5b: build the accepted graph gaps dvmdostem-020 to dvmdostem-024",
+      "added": {
+        "nodes": 0,
+        "edges": 5,
+        "chunk_sources": 0
+      },
+      "changed": {
+        "nodes": 0,
+        "edges": 0,
+        "chunk_sources": 7
+      },
+      "retired": {
+        "nodes": 0,
+        "edges": 0,
+        "chunk_sources": 0
+      },
+      "added_items": {
+        "edges": [
+          [
+            "mechanism:Plant_Nitrogen_Uptake",
+            "affects",
+            "output:AVLN"
+          ],
+          [
+            "parameter:cfall(0)",
+            "controls",
+            "mechanism:Carbon_Allocation"
+          ],
+          [
+            "parameter:krb(1)",
+            "controls",
+            "mechanism:Carbon_Allocation"
+          ],
+          [
+            "parameter:krb(2)",
+            "controls",
+            "mechanism:Carbon_Allocation"
+          ],
+          [
+            "parameter:sla",
+            "controls",
+            "mechanism:Carbon_Allocation"
+          ]
+        ]
+      }
+    },
+    {
+      "built_at": "2026-12-02T16:58:55.609979+00:00",
+      "kb_commit": "a0d37bcb002c0ab74eecf46f1124a26d446bea27",
+      "index": "proportional",
+      "reason": "DVM-DOS-TEM_Kougarok round 2 post-close promotions: graph gaps dvmdostem-025 and -026 (log 20261202y) and the Carbon_Allocation branch-discontinuity text (log 20261202v)",
+      "added": {
+        "nodes": 0,
+        "edges": 2,
+        "chunk_sources": 0
+      },
+      "changed": {
+        "nodes": 1,
+        "edges": 0,
+        "chunk_sources": 5
+      },
+      "retired": {
+        "nodes": 0,
+        "edges": 0,
+        "chunk_sources": 0
+      },
+      "added_items": {
+        "edges": [
+          [
+            "parameter:cfall(2)",
+            "affects",
+            "output:GPP"
+          ],
+          [
+            "parameter:cfall(2)",
+            "affects",
+            "output:GROWSTART"
+          ]
+        ]
+      }
+    }
+  ]
+}

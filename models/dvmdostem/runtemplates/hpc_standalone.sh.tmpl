@@ -1,0 +1,58 @@
+#!/bin/bash
+# =============================================================================
+# DVM-DOS-TEM run template: one serial case on a Slurm cluster
+# =============================================================================
+# Rendered per case by models/dvmdostem/backend.py; every placeholder in double braces is filled from the
+# case's site config. A calibration case is one pixel and one process: no MPI, one CPU. The
+# binary carries the path to its libraries (linked with -rpath, models/dvmdostem/BUILD.md), so
+# no environment has to be loaded; MODULES is there for a build that needs one.
+
+#SBATCH --job-name={{CASE_NAME}}
+#SBATCH --account={{ACCOUNT}}
+#SBATCH --qos={{QUEUE}}
+#SBATCH --constraint=cpu
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=1
+#SBATCH --time={{WALLTIME}}
+#SBATCH --output={{OUTPUT_DIR}}/slurm_%j.out
+#SBATCH --error={{OUTPUT_DIR}}/slurm_%j.err
+
+set -eu
+
+# ---- Runtime environment (none needed for an rpath-linked binary) ----
+set +u
+{{MODULES}}
+set -u
+
+WORK={{OUTPUT_DIR}}       # the case directory: config/, parameters/, run-mask.nc; the model writes output/ here
+EXE={{MODEL_BINARY}}      # the ARCHIVED dvmdostem binary, never the one in the source checkout
+
+cd "$WORK"
+rm -f A2MC_COMPLETED A2MC_FAILED
+touch A2MC_STARTED
+[ -x "$EXE" ] || { echo "ERROR: the dvmdostem binary is not at $EXE" >&2; touch A2MC_FAILED; exit 1; }
+
+# ---- Pre-run hook ----
+{{PRE_RUN_HOOK}}
+
+# ---- Run: stage years, log level and the community type, from the site config ----
+echo "dvmdostem start: $(date)  binary=$EXE  cwd=$WORK"
+set +e
+"$EXE" {{RUN_CMD}} > dvmdostem.log 2>&1
+RC=$?
+set -e
+echo "dvmdostem end:   $(date)  rc=$RC"
+
+# A process that exits 0 has not shown the pixel ran: the model's own verdict is output/run_status.nc,
+# which the backend reads (100 for a pixel that ran to the end). Here only its existence is checked.
+if [ "$RC" -ne 0 ] || [ ! -f output/run_status.nc ]; then
+  echo "ERROR: dvmdostem exited $RC or wrote no output/run_status.nc" >&2
+  touch A2MC_FAILED
+  exit 1
+fi
+
+# ---- Post-run hook ----
+{{POST_RUN_HOOK}}
+
+touch A2MC_COMPLETED

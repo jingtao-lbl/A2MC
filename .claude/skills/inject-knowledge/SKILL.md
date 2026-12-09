@@ -8,6 +8,15 @@ modes:
   nutrient_pathway: any
   scope: [rag]
   summary: "Inject curated domain knowledge via the YAML overlay; model-agnostic."
+gates:                     # the checkers that judge this skill's steps; the field runs nothing
+  - tool: tools/check_ecosim_seed_citations.py   # check 40: the staged EcoSIM seed's citations resolve
+    when: commit
+    blocks: true
+    args: --staged --skip-warnings
+  - tool: tools/check_pflotran_seed_citations.py   # check 41: the staged PFLOTRAN seed's citations resolve
+    when: commit
+    blocks: true
+    args: --staged --require-citations
 ---
 
 # Inject Domain Knowledge into the Curated KB
@@ -135,7 +144,7 @@ $PY -c "import yaml; yaml.safe_load(open('rag/data/curated_relationships.yaml'))
 $PY -c "from memory import MemoryManager; m=MemoryManager('use_cases/ELM-FATES_Kougarok/memory/gained_knowledge'); print(m.get_relevant_context(failing_targets=['FATES_GPP_PF']))"
 ```
 
-## Step 6 — rebuild the graph + validate the chain
+## Step 6 — bring the graph and the index along + validate the chain
 
 YAML edits don't reach the agent until the graph is rebuilt. This is a graph-only rebuild
 (vector index unchanged) — see the **`rebuild-rag`** skill:
@@ -146,11 +155,9 @@ $PY scripts/build_rag_index.py --rebuild --graph-only --test
 $PY -c "from rag import HybridRetriever; r=HybridRetriever(auto_build=False); print(r.get_targeted_context(param_names=['fates_rad_leaf_clumping_index'])[:1200])"
 ```
 
-> **THE COMMAND ABOVE IS FATES'S — route by model (`rebuild-rag` Step 0).** Every knowledge-base BUILD step's tool for every model, in one table: [[reference_per_model_kb_build_tools]]. EcoSIM is
-> `$PY scripts/build_ecosim_rag.py --graph-only`; **PFLOTRAN has no `--graph-only`**, so a curated
-> edit there is a full `source <a PFLOTRAN case config> && $PY scripts/build_pflotran_rag.py --rebuild` (the input deck comes from the case config; `rebuild-rag` Step 0). The retrieval spot-check is FATES-shaped too: `HybridRetriever`
+> **THE COMMAND ABOVE IS FATES'S — route by model (`rebuild-rag` Step 0).** Every knowledge-base BUILD step's tool for every model, in one table: [[reference_per_model_kb_build_tools]]. **An adapter seed edit is an update** (`rebuild-rag` Step 1b): the model's builder with no flags, `$PY scripts/build_ecosim_rag.py` or `$PY scripts/build_pflotran_rag.py` (its deck is the knowledge base's example deck). Not `--graph-only`: the seed's text is in the index's curated chunks too. The update fails on anything the committed knowledge base held and lost, and its `build_history` entry in `rag/metadata/<profile>.json` lists the edges it added. The retrieval spot-check is FATES-shaped too: `HybridRetriever`
 > is the FATES plumbing, and an adapter profile is verified with
-> `$PY tools/check_ecosim_rag_queries.py --profile <profile>` (or `--model <model>`, which resolves it) — model-generic despite its filename,
+> `$PY tools/check_model_rag_queries.py --profile <profile>` (or `--model <model>`, which resolves it), which serves every adapter model
 > and carries both a count-regression check and the golden-query assertions. An injected entry that cites source is then checked by the model's citation checker, `tools/check_ecosim_seed_citations.py` or `tools/check_pflotran_seed_citations.py`.
 >
 > **And the file you edited is not in the same place for every model.** Adapters keep the curated
@@ -164,6 +171,10 @@ $PY -c "from rag import HybridRetriever; r=HybridRetriever(auto_build=False); pr
 > edges you authored. A smaller rise means an endpoint did not resolve and the edge was silently
 > dropped (`graph_builder.py:414`) — the build logs `skipped edge: endpoint not found` and then
 > succeeds.
+>
+> **Wiring an accepted graph gap** from `models/<model>/graph_gap_candidates.yaml`: after the update,
+> `$PY tools/graph_gaps.py verify models/<model>/graph_gap_candidates.yaml --graph rag/graphs/<profile>.json --mark`
+> confirms the graph holds each entry's exact edge and stamps it `in_graph`; commit the file with the build.
 
 If you added or renamed YAML relationships, run **`validate-rag-chain`** Step 2
 (`yaml_wiki_validator`) — it catches phantom params (in YAML, not in the param file) and

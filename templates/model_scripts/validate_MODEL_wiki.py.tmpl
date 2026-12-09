@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""Validate the {{Display}} codebase wiki against the {{Display}} source: boundary, commit pins, and the model's own names.
+
+visibility: public
+
+The {{Display}} member of the per-model wiki validators (`tools/validate_ecosim_wiki.py`,
+`tools/validate_pflotran_wiki.py`, `tools/validate_ats_wiki.py`). The first two checks are the
+shared part, `tools/validate_model_wiki.py`: S1, a file or symbol the wiki names exists in the
+source; S2, every page pins the profile's commit. S3 is the model's own: the names a user writes
+in this model's input (cards, namelist members, factory keys) are checked against the source.
+
+What makes it FAIL: a wiki page naming a source file or symbol that is not there, a page pinned to
+another commit, or an input name the source does not read.
+
+usage: validate_{{model}}_wiki.py --wiki DIR --source CHECKOUT [--commit SHA[,SHA]] [--output REPORT.md]
+
+Author: Jing Tao with Claude
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from validate_model_wiki import run  # noqa: E402
+
+MODEL = "{{model}}"
+
+
+def check_names(corpus, source_root: Path, spec):
+    """S3: the model's own input names against the source. Returns (result, report lines).
+
+    SCAFFOLD-TODO: write this check for {{Display}} (see check_deck_cards in tools/validate_pflotran_wiki.py, check_names in tools/validate_ecosim_wiki.py, check_factory_keys in tools/validate_ats_wiki.py), then remove this line.
+    """
+    return ({"name": "S3 input names", "pass": False,
+             "detail": "not written yet for {{Display}}"},
+            ["## S3 input names", "", "Not written yet for {{Display}}.", ""])
+
+
+def main(argv=None) -> int:
+    return run(MODEL, "{{Display}}", check_names, argv)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

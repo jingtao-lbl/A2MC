@@ -1,0 +1,726 @@
+# Machine-readable map of every ecosys input file record, in reading order.
+# Source: ecosys commit 8e15619314a09668ccac0b515783b023cdb6dab6 (master), github.com/jinyun1tang/ECOSYS.
+# Prose companion: ecosys-codebase-wiki-8e15619/02_inputs_and_initialization/
+# read_at citations are relative to the ecosys source root and use this commit's line numbers.
+# Author: Jing Tao with Claude
+
+schema_version: 1
+source:
+  model: ecosys
+  repository: https://github.com/jinyun1tang/ECOSYS
+  commit: 8e15619314a09668ccac0b515783b023cdb6dab6
+  branch: master
+  last_verified: "2026-11-27"
+  wiki_section: ecosys-codebase-wiki-8e15619/02_inputs_and_initialization
+
+conventions:
+  list_directed: >-
+    READ(unit,*). Values are separated by blanks or commas. Each READ statement starts a new line.
+    If a line holds fewer values than the READ needs, the READ continues onto the next line; values
+    left over on the last line consumed are discarded. Locate fields by READ statement, never by
+    token position on a physical line.
+  implicit_typing: >-
+    No type declarations exist for these variables (checked in blkc.h, blk2a.h-blk2c.h, blk8a.h, blk8b.h,
+    blk9a.h-blk9c.h, blk11a.h). Names beginning I-N are integer, all others real. An integer slot read
+    list-directed must be written without a decimal point. Fields marked read_as_real_then_int are read
+    into a real buffer and converted with int(), so 1.00 is accepted there.
+  file_names: >-
+    Every file name is CHARACTER*16 (main.f:13-15) and is opened as './'//name with STATUS='OLD'
+    (main.f:35, readi.f:38). Names longer than 16 characters are truncated. The literal NO means no file.
+  dates_ddmmyyyy: >-
+    Management dates are written DDMMYYYY and read as a real; split by INT(DY/1E6) (day),
+    INT(DY/1E4-day*100) (month), remainder (year) (reads.f:810-812, readq.f:659-661). Day of year is
+    30*(month-1)+ICOR(month-1)+day+LPY with ICOR=(1,-1,0,0,1,1,2,3,3,4,4,5) (main.f:20).
+  grid: >-
+    Columns NHW..NHE run west to east, rows NVN..NVS north to south; at most JX=10 columns, JY=10 rows,
+    JZ=20 layers, JP=5 plant slots per cell (parameters.h:1-2).
+
+file_kinds:
+
+  runscript:
+    reader: f77src/ecosys_driver/main.f
+    unit: 5
+    how_named: standard input of the executable (main.f:34-38)
+    repeat_rule: >-
+      Records 1-3 once. Then blocks: a block header (NAX NDX); for each of NAX scenarios a scenario
+      header (NAY NDY); for each of NAY scenes 14 scene lines. After a block is read it is executed and
+      the next block header is read. A block header of 0 0 ends the run (main.f:61-62, main.f:112).
+    records:
+      - record: 1
+        read_at: f77src/ecosys_driver/main.f:48
+        read_mode: list-directed
+        fields:
+          - {name: NHW, position: 1, record: 1, type: integer, units: null, meaning: westernmost grid column index, read_at: "f77src/ecosys_driver/main.f:48", constraint: {rule: "1 <= NHW <= NHE <= JX=10", citation: "f77src/ecosys_core/parameters.h:1"}}
+          - {name: NVN, position: 2, record: 1, type: integer, units: null, meaning: northernmost grid row index, read_at: "f77src/ecosys_driver/main.f:48", constraint: {rule: "1 <= NVN <= NVS <= JY=10", citation: "f77src/ecosys_core/parameters.h:1"}}
+          - {name: NHE, position: 3, record: 1, type: integer, units: null, meaning: easternmost grid column index; also the number of column widths in site record 5, read_at: "f77src/ecosys_driver/main.f:48", constraint: {rule: "NHE <= JX=10", citation: "f77src/ecosys_core/parameters.h:1"}}
+          - {name: NVS, position: 4, record: 1, type: integer, units: null, meaning: southernmost grid row index; also the number of row widths in site record 6, read_at: "f77src/ecosys_driver/main.f:48", constraint: {rule: "NVS <= JY=10", citation: "f77src/ecosys_core/parameters.h:1"}}
+          - {name: idispq, position: 5, record: 1, type: integer, units: null, meaning: "1 writes plant_trait.<year>.desc echoing every plant-type file; other values write nothing; mandatory (a missing fifth value makes the READ consume the next line)", read_at: "f77src/ecosys_driver/main.f:48", constraint: {rule: "1 enables the echo", citation: "f77src/ecosys_core/readq.f:27-31"}}
+      - record: 2
+        read_at: f77src/ecosys_driver/main.f:52
+        read_mode: "format A16"
+        fields:
+          - {name: "DATA(1)", position: 1, record: 2, type: character, units: null, meaning: site file name (first two characters also name the checkpoint files), read_at: "f77src/ecosys_driver/main.f:52", constraint: {rule: "at most 16 characters", citation: "f77src/ecosys_driver/main.f:43"}}
+      - record: 3
+        read_at: f77src/ecosys_driver/main.f:56
+        read_mode: "format A16"
+        fields:
+          - {name: "DATA(2)", position: 1, record: 3, type: character, units: null, meaning: topography file name, read_at: "f77src/ecosys_driver/main.f:56", constraint: {rule: "at most 16 characters", citation: "f77src/ecosys_driver/main.f:43"}}
+      - record: "block header (record 4, and after every executed block)"
+        read_at: f77src/ecosys_driver/main.f:61
+        read_mode: list-directed
+        fields:
+          - {name: NAX, position: 1, record: "block header", type: integer, units: null, meaning: number of scenarios in this block; 0 together with NDX=0 ends the run, read_at: "f77src/ecosys_driver/main.f:61", constraint: {rule: "NAX <= 250", citation: "f77src/ecosys_driver/main.f:12-14"}}
+          - {name: NDX, position: 2, record: "block header", type: integer, units: null, meaning: number of times the whole block is executed, read_at: "f77src/ecosys_driver/main.f:61", constraint: null}
+      - record: "scenario header (one per scenario, NAX of them)"
+        read_at: f77src/ecosys_driver/main.f:68
+        read_mode: list-directed
+        fields:
+          - {name: NAY, position: 1, record: "scenario header", type: integer, units: null, meaning: number of scenes in this scenario (stored NA(NEX)), read_at: "f77src/ecosys_driver/main.f:68", constraint: {rule: "NAY <= 250", citation: "f77src/ecosys_driver/main.f:13"}}
+          - {name: NDY, position: 2, record: "scenario header", type: integer, units: null, meaning: number of times this scenario is executed (stored ND(NEX)), read_at: "f77src/ecosys_driver/main.f:68", constraint: null}
+      - record: "scene line 1 of 14 (one set of 14 per scene)"
+        read_at: f77src/ecosys_driver/main.f:78
+        read_mode: "format A16"
+        fields:
+          - {name: "DATAC(3)", position: 1, record: "scene line 1", type: character, units: null, meaning: "weather file name; opened unconditionally, so NO fails unless a file named NO exists", read_at: "f77src/ecosys_driver/main.f:78", constraint: {rule: "must name an existing file", citation: "f77src/ecosys_core/reads.f:40"}}
+      - record: "scene line 2"
+        read_at: f77src/ecosys_driver/main.f:82
+        read_mode: "format A16"
+        fields:
+          - {name: "DATAC(4)", position: 1, record: "scene line 2", type: character, units: null, meaning: weather-options file name, read_at: "f77src/ecosys_driver/main.f:82", constraint: {rule: "must name an existing file", citation: "f77src/ecosys_core/reads.f:41"}}
+      - record: "scene line 3"
+        read_at: f77src/ecosys_driver/main.f:86
+        read_mode: "format A16"
+        fields:
+          - {name: "DATAC(9)", position: 1, record: "scene line 3", type: character, units: null, meaning: land (soil) management file name or NO, read_at: "f77src/ecosys_driver/main.f:86", constraint: null}
+      - record: "scene line 4"
+        read_at: f77src/ecosys_driver/main.f:90
+        read_mode: "format A16"
+        fields:
+          - {name: "DATAC(10)", position: 1, record: "scene line 4", type: character, units: null, meaning: "plant management file name or NO (NO gives every cell zero plant types)", read_at: "f77src/ecosys_driver/main.f:90", constraint: null}
+      - record: "scene lines 5-14"
+        read_at: f77src/ecosys_driver/main.f:94-96
+        read_mode: "format A16, one name per line"
+        fields:
+          - {name: "DATAC(21..25)", position: 1, record: "scene lines 5-9", type: character, units: null, meaning: hourly output-control file names or NO, read_at: "f77src/ecosys_driver/main.f:95", constraint: {rule: "used by the hourly writers loop N=21,25", citation: "f77src/ecosys_core/outsh.f:34"}}
+          - {name: "DATAC(26..30)", position: 1, record: "scene lines 10-14", type: character, units: null, meaning: daily output-control file names or NO, read_at: "f77src/ecosys_driver/main.f:95", constraint: {rule: "used by the daily writers loop N=26,30", citation: "f77src/ecosys_core/outsd.f:33"}}
+
+  site:
+    reader: f77src/ecosys_core/readi.f
+    unit: 1
+    how_named: "runscript record 2, DATA(1)"
+    read_when: first scene only (soil.f:21-25)
+    scope: grid-wide; every value copied to every cell except DHI, DVI (readi.f:85-122)
+    records:
+      - record: 1
+        read_at: f77src/ecosys_core/readi.f:70
+        read_mode: "list-directed into real buffer datav(1:4)"
+        fields:
+          - {name: ALATG, position: 1, record: 1, type: real, units: degrees, meaning: latitude (positive north for the day-length calculation), read_at: "f77src/ecosys_core/readi.f:70-71", constraint: null}
+          - {name: ALTIG, position: 2, record: 1, type: real, units: m, meaning: altitude, read_at: "f77src/ecosys_core/readi.f:70-72", constraint: null}
+          - {name: ATCAG, position: 3, record: 1, type: real, units: degC, meaning: mean annual air temperature; initial air and soil temperature, read_at: "f77src/ecosys_core/readi.f:70-73", constraint: null}
+          - {name: IDTBLG, position: 4, record: 1, type: integer, read_as_real_then_int: true, units: null, meaning: "water table flag: 0 none, 1 natural stationary, 2 natural mobile, 3 artificial stationary, 4 artificial mobile", read_at: "f77src/ecosys_core/readi.f:70-74", constraint: {rule: "categorical {0,1,2,3,4}", citation: "f77src/ecosys_core/readi.f:49-52"}}
+      - record: 2
+        read_at: f77src/ecosys_core/readi.f:76
+        read_mode: list-directed
+        fields:
+          - {name: OXYEG, position: 1, record: 2, type: real, units: ppm, meaning: atmospheric O2, read_at: "f77src/ecosys_core/readi.f:76", constraint: null}
+          - {name: Z2GEG, position: 2, record: 2, type: real, units: ppm, meaning: atmospheric N2, read_at: "f77src/ecosys_core/readi.f:76", constraint: null}
+          - {name: CO2EIG, position: 3, record: 2, type: real, units: ppm, meaning: atmospheric CO2 (initial; multiplied by the climate-change CO2 modifier), read_at: "f77src/ecosys_core/readi.f:76", constraint: null}
+          - {name: CH4EG, position: 4, record: 2, type: real, units: ppm, meaning: atmospheric CH4, read_at: "f77src/ecosys_core/readi.f:76", constraint: null}
+          - {name: Z2OEG, position: 5, record: 2, type: real, units: ppm, meaning: atmospheric N2O, read_at: "f77src/ecosys_core/readi.f:76", constraint: null}
+          - {name: ZNH3EG, position: 6, record: 2, type: real, units: ppm, meaning: atmospheric NH3, read_at: "f77src/ecosys_core/readi.f:76", constraint: null}
+      - record: 3
+        read_at: f77src/ecosys_core/readi.f:77
+        read_mode: list-directed
+        fields:
+          - {name: IETYPG, position: 1, record: 3, type: integer, units: null, meaning: "Koppen climate zone; above 0 renames plant-type files to <4 chars><zone>; -2 phytotron", read_at: "f77src/ecosys_core/readi.f:77", constraint: {rule: "values > 0 trigger the plant-type file rename", citation: "f77src/ecosys_core/routq.f:74-77"}}
+          - {name: ISALTG, position: 2, record: 3, type: integer, units: null, meaning: salt chemistry option (non-zero enables), read_at: "f77src/ecosys_core/readi.f:77", constraint: null}
+          - {name: IERSNG, position: 3, record: 3, type: integer, units: null, meaning: "elevation-change option: -1 none, 0 freeze-thaw, 1 plus erosion, 2 plus SOC accumulation, 3 both", read_at: "f77src/ecosys_core/readi.f:77", constraint: {rule: "categorical {-1,0,1,2,3}", citation: "f77src/ecosys_core/readi.f:64-69"}}
+          - {name: NCNG, position: 4, record: 3, type: integer, units: null, meaning: "first flux direction in DO N=NCN,3 (1 EW+NS+vertical, 2 NS+vertical, 3 vertical only)", read_at: "f77src/ecosys_core/readi.f:77", constraint: {rule: "1, 2 or 3", citation: "f77src/ecosys_core/watsub.f:640"}}
+          - {name: DTBLIG, position: 5, record: 3, type: real, units: m, meaning: depth of natural water table, read_at: "f77src/ecosys_core/readi.f:77", constraint: null}
+          - {name: DTBLDIG, position: 6, record: 3, type: real, units: m, meaning: depth of artificial water table, read_at: "f77src/ecosys_core/readi.f:77", constraint: null}
+          - {name: DTBLGG, position: 7, record: 3, type: real, units: null, meaning: slope of natural water table relative to the land surface, read_at: "f77src/ecosys_core/readi.f:77", constraint: null}
+      - record: 4
+        read_at: f77src/ecosys_core/readi.f:78-79
+        read_mode: list-directed
+        fields:
+          - {name: RCHQNG, position: 1, record: 4, type: real, units: null, meaning: surface runoff boundary condition at the north edge (row NVN); 0 blocks runoff, read_at: "f77src/ecosys_core/readi.f:78", constraint: null}
+          - {name: RCHQEG, position: 2, record: 4, type: real, units: null, meaning: surface runoff boundary condition at the east edge (column NHE), read_at: "f77src/ecosys_core/readi.f:78", constraint: null}
+          - {name: RCHQSG, position: 3, record: 4, type: real, units: null, meaning: surface runoff boundary condition at the south edge (row NVS), read_at: "f77src/ecosys_core/readi.f:78", constraint: null}
+          - {name: RCHQWG, position: 4, record: 4, type: real, units: null, meaning: surface runoff boundary condition at the west edge (column NHW), read_at: "f77src/ecosys_core/readi.f:78", constraint: null}
+          - {name: RCHGNUG, position: 5, record: 4, type: real, units: null, meaning: subsurface flow boundary factor north edge, read_at: "f77src/ecosys_core/readi.f:78", constraint: null}
+          - {name: RCHGEUG, position: 6, record: 4, type: real, units: null, meaning: subsurface flow boundary factor east edge, read_at: "f77src/ecosys_core/readi.f:78", constraint: null}
+          - {name: RCHGSUG, position: 7, record: 4, type: real, units: null, meaning: subsurface flow boundary factor south edge, read_at: "f77src/ecosys_core/readi.f:78", constraint: null}
+          - {name: RCHGWUG, position: 8, record: 4, type: real, units: null, meaning: subsurface flow boundary factor west edge, read_at: "f77src/ecosys_core/readi.f:79", constraint: null}
+          - {name: RCHGNTG, position: 9, record: 4, type: real, units: m, meaning: "north edge; comment says distance to water table, code uses it as a multiplier and on/off gate (watsub.f:4147, 4185)", read_at: "f77src/ecosys_core/readi.f:79", constraint: null}
+          - {name: RCHGETG, position: 10, record: 4, type: real, units: m, meaning: east edge counterpart of RCHGNTG, read_at: "f77src/ecosys_core/readi.f:79", constraint: null}
+          - {name: RCHGSTG, position: 11, record: 4, type: real, units: m, meaning: south edge counterpart of RCHGNTG, read_at: "f77src/ecosys_core/readi.f:79", constraint: null}
+          - {name: RCHGWTG, position: 12, record: 4, type: real, units: m, meaning: west edge counterpart of RCHGNTG, read_at: "f77src/ecosys_core/readi.f:79", constraint: null}
+          - {name: RCHGDG, position: 13, record: 4, type: real, units: null, meaning: lower boundary condition for water flow (factor at the bottom layer), read_at: "f77src/ecosys_core/readi.f:79", constraint: null}
+      - record: 5
+        read_at: f77src/ecosys_core/readi.f:80
+        read_mode: list-directed
+        fields:
+          - {name: "DHI(NX)", position: 1, count: "NHE values, columns 1..NHE (from 1, not NHW)", record: 5, type: real, units: m, meaning: width of each west-east column, read_at: "f77src/ecosys_core/readi.f:80", constraint: {rule: "NHE <= JX=10", citation: "f77src/ecosys_core/readi.f:18"}}
+      - record: 6
+        read_at: f77src/ecosys_core/readi.f:81
+        read_mode: list-directed
+        fields:
+          - {name: "DVI(NY)", position: 1, count: "NVS values, rows 1..NVS", record: 6, type: real, units: m, meaning: width of each north-south row, read_at: "f77src/ecosys_core/readi.f:81", constraint: {rule: "NVS <= JY=10", citation: "f77src/ecosys_core/readi.f:18"}}
+
+  topography:
+    reader: f77src/ecosys_core/readi.f
+    unit: 7
+    how_named: "runscript record 3, DATA(2)"
+    read_when: first scene only
+    repeat_rule: "two-line blocks until end of file (END=20, readi.f:158); each block assigns one rectangle of cells; later blocks overwrite earlier ones"
+    records:
+      - record: "block line 1"
+        read_at: f77src/ecosys_core/readi.f:158
+        read_mode: list-directed
+        fields:
+          - {name: NH1, position: 1, record: "block line 1", type: integer, units: null, meaning: west (NW corner) column of the rectangle, read_at: "f77src/ecosys_core/readi.f:158", constraint: null}
+          - {name: NV1, position: 2, record: "block line 1", type: integer, units: null, meaning: north (NW corner) row, read_at: "f77src/ecosys_core/readi.f:158", constraint: null}
+          - {name: NH2, position: 3, record: "block line 1", type: integer, units: null, meaning: east (SE corner) column, read_at: "f77src/ecosys_core/readi.f:158", constraint: null}
+          - {name: NV2, position: 4, record: "block line 1", type: integer, units: null, meaning: south (SE corner) row, read_at: "f77src/ecosys_core/readi.f:158", constraint: null}
+          - {name: ASPX, position: 5, record: "block line 1", type: real, units: degrees, meaning: "aspect as a compass bearing (90 east-facing, slope descends east); converted to ASP=450-ASPX mod 360", read_at: "f77src/ecosys_core/readi.f:158", constraint: null}
+          - {name: SL0, position: 6, record: "block line 1", type: real, units: degrees, meaning: "slope, stored as SL; sine floored at 1.745E-04", read_at: "f77src/ecosys_core/readi.f:158", constraint: {rule: "sin(SL) floored at 1.745E-04", citation: "f77src/ecosys_core/starts.f:246"}}
+          - {name: SLX, position: 7, record: "block line 1", type: real, units: degrees, meaning: "read but never used (comment names it the NS slope)", read_at: "f77src/ecosys_core/readi.f:158", constraint: null}
+          - {name: DPTHSX, position: 8, record: "block line 1", type: real, units: m, meaning: initial snowpack depth (density 0.10 Mg m-3), read_at: "f77src/ecosys_core/readi.f:158", constraint: null}
+      - record: "block line 2"
+        read_at: f77src/ecosys_core/readi.f:159
+        read_mode: "format A16"
+        fields:
+          - {name: "DATA(7)", position: 1, record: "block line 2", type: character, units: null, meaning: soil file name for every cell of the rectangle, read_at: "f77src/ecosys_core/readi.f:159-160", constraint: {rule: "at most 16 characters", citation: "f77src/ecosys_core/readi.f:160"}}
+
+  soil:
+    reader: f77src/ecosys_core/readi.f
+    unit: 9
+    how_named: "topography block line 2"
+    read_when: first scene only, once per cell of the block (rewound after each cell, readi.f:346)
+    layer_rule: >-
+      Record 1 is a 20-value header. Records 2-54 each hold one variable for layers L=NU..NM, where
+      NU=NUI and NM=NJ+NL1 from the header: exactly NM-NU+1 values are consumed per record; extra values
+      on the line are ignored, fewer make the READ continue on the next line (readi.f:218-229).
+      Layers NM+1..NL (NL=NM+NL2) are generated (readi.f:455-521). NM and NL must not exceed JZ=20.
+    records:
+      - record: 1
+        read_at: f77src/ecosys_core/readi.f:196
+        read_mode: "list-directed into real buffer datav(1:20)"
+        fields:
+          - {name: PSIFC, position: 1, record: 1, type: real, units: MPa, meaning: water potential at field capacity; replaced by -0.033 if any layer FC<0, read_at: "f77src/ecosys_core/readi.f:196-197", constraint: {rule: "overwritten if any FC unknown", citation: "f77src/ecosys_core/readi.f:358-360"}}
+          - {name: PSIWP, position: 2, record: 1, type: real, units: MPa, meaning: water potential at wilting point; replaced by -1.5 if any layer WP<0, read_at: "f77src/ecosys_core/readi.f:196-198", constraint: {rule: "overwritten if any WP unknown", citation: "f77src/ecosys_core/readi.f:364-366"}}
+          - {name: ALBS, position: 3, record: 1, type: real, units: null, meaning: wet soil albedo, read_at: "f77src/ecosys_core/readi.f:199", constraint: null}
+          - {name: "PH(0)", position: 4, record: 1, type: real, units: pH, meaning: surface litter pH, read_at: "f77src/ecosys_core/readi.f:200", constraint: null}
+          - {name: "RSC(1,0)", position: 5, record: 1, type: real, units: g m-2, meaning: C in fine surface litter, read_at: "f77src/ecosys_core/readi.f:201", constraint: {rule: "floored at 1.0E-06", citation: "f77src/ecosys_core/readi.f:348"}}
+          - {name: "RSN(1,0)", position: 6, record: 1, type: real, units: g m-2, meaning: N in fine surface litter, read_at: "f77src/ecosys_core/readi.f:202", constraint: {rule: "floored at 0.04E-06", citation: "f77src/ecosys_core/readi.f:349"}}
+          - {name: "RSP(1,0)", position: 7, record: 1, type: real, units: g m-2, meaning: P in fine surface litter, read_at: "f77src/ecosys_core/readi.f:203", constraint: {rule: "floored at 0.004E-06", citation: "f77src/ecosys_core/readi.f:350"}}
+          - {name: "RSC(0,0)", position: 8, record: 1, type: real, units: g m-2, meaning: C in woody surface litter, read_at: "f77src/ecosys_core/readi.f:204", constraint: null}
+          - {name: "RSN(0,0)", position: 9, record: 1, type: real, units: g m-2, meaning: N in woody surface litter, read_at: "f77src/ecosys_core/readi.f:205", constraint: null}
+          - {name: "RSP(0,0)", position: 10, record: 1, type: real, units: g m-2, meaning: P in woody surface litter, read_at: "f77src/ecosys_core/readi.f:206", constraint: null}
+          - {name: "RSC(2,0)", position: 11, record: 1, type: real, units: g m-2, meaning: C in surface manure, read_at: "f77src/ecosys_core/readi.f:207", constraint: null}
+          - {name: "RSN(2,0)", position: 12, record: 1, type: real, units: g m-2, meaning: N in surface manure, read_at: "f77src/ecosys_core/readi.f:208", constraint: null}
+          - {name: "RSP(2,0)", position: 13, record: 1, type: real, units: g m-2, meaning: P in surface manure, read_at: "f77src/ecosys_core/readi.f:209", constraint: null}
+          - {name: "IXTYP(1)", position: 14, record: 1, type: integer, read_as_real_then_int: true, units: null, meaning: "plant residue type of surface litter: 1 maize, 2 wheat, 3 soybean, 4 new straw, 5 old straw, 6 compost, 7 green manure, 8 new deciduous forest, 9 new coniferous forest, 10 old deciduous forest, 11 old coniferous forest, other default", read_at: "f77src/ecosys_core/readi.f:210", constraint: {rule: "categorical 1-11, other values take the default", citation: "f77src/ecosys_core/starts.f:812-907"}}
+          - {name: "IXTYP(2)", position: 15, record: 1, type: integer, read_as_real_then_int: true, units: null, meaning: "manure type: 1 ruminant, 2 non-ruminant, other default", read_at: "f77src/ecosys_core/readi.f:211", constraint: {rule: "categorical {1,2}, other values take the default", citation: "f77src/ecosys_core/starts.f:926-947"}}
+          - {name: NUI, position: 16, record: 1, type: integer, read_as_real_then_int: true, units: null, meaning: index of the soil surface layer (first layer read), read_at: "f77src/ecosys_core/readi.f:212", constraint: null}
+          - {name: NJ, position: 17, record: 1, type: integer, read_as_real_then_int: true, units: null, meaning: maximum rooting layer, read_at: "f77src/ecosys_core/readi.f:213", constraint: {rule: "NJ+NL1+NL2 <= JZ=20", citation: "f77src/ecosys_core/parameters.h:1"}}
+          - {name: NL1, position: 18, record: 1, type: integer, read_as_real_then_int: true, units: null, meaning: additional layers below NJ with data in the file, read_at: "f77src/ecosys_core/readi.f:214", constraint: null}
+          - {name: NL2, position: 19, record: 1, type: integer, read_as_real_then_int: true, units: null, meaning: additional layers below those without data (generated), read_at: "f77src/ecosys_core/readi.f:215", constraint: null}
+          - {name: ISOILR, position: 20, record: 1, type: integer, read_as_real_then_int: true, units: null, meaning: "0 natural, 1 reconstructed soil profile (humus partition)", read_at: "f77src/ecosys_core/readi.f:216", constraint: {rule: "0 natural, any other value reconstructed", citation: "f77src/ecosys_core/starts.f:964-1011"}}
+      - {record: 2, read_at: "f77src/ecosys_core/readi.f:229", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: CDPTH, position: 1, count: "NM-NU+1", record: 2, type: real, units: m, meaning: depth to bottom of layer, read_at: "f77src/ecosys_core/readi.f:229", constraint: {rule: "each value > 0 and increasing with depth (run stops otherwise)", citation: "f77src/ecosys_core/readi.f:230-236; f77src/ecosys_core/starts.f:517-523"}}]}
+      - {record: 3, read_at: "f77src/ecosys_core/readi.f:237", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: BKDSI, position: 1, count: "NM-NU+1", record: 3, type: real, units: Mg m-3, meaning: "initial bulk density (0 = water layer)", read_at: "f77src/ecosys_core/readi.f:237", constraint: {rule: "below particle density (porosity 1-BKDS/PTDS must stay positive; not checked)", citation: "f77src/ecosys_core/starts.f:1059-1060"}}]}
+      - {record: 4, read_at: "f77src/ecosys_core/readi.f:244", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: FC, position: 1, count: "NM-NU+1", record: 4, type: real, units: m3 m-3, meaning: "field capacity; <0 unknown (estimated, and then WP is re-estimated too)", read_at: "f77src/ecosys_core/readi.f:244", constraint: {rule: "<0 is the unknown sentinel", citation: "f77src/ecosys_core/readi.f:358-363; f77src/ecosys_core/hour1.f:758-811"}}]}
+      - {record: 5, read_at: "f77src/ecosys_core/readi.f:245", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: WP, position: 1, count: "NM-NU+1", record: 5, type: real, units: m3 m-3, meaning: "wilting point; <0 unknown (estimated, and then FC is re-estimated too)", read_at: "f77src/ecosys_core/readi.f:245", constraint: {rule: "<0 is the unknown sentinel", citation: "f77src/ecosys_core/readi.f:364-369; f77src/ecosys_core/hour1.f:758-811"}}]}
+      - {record: 6, read_at: "f77src/ecosys_core/readi.f:246", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: SCNV, position: 1, count: "NM-NU+1", record: 6, type: real, units: mm h-1, meaning: "vertical saturated hydraulic conductivity; <0 unknown", read_at: "f77src/ecosys_core/readi.f:246", constraint: {rule: "<0 is the unknown sentinel", citation: "f77src/ecosys_core/readi.f:370-374; f77src/ecosys_core/hour1.f:867-879"}}]}
+      - {record: 7, read_at: "f77src/ecosys_core/readi.f:247", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: SCNH, position: 1, count: "NM-NU+1", record: 7, type: real, units: mm h-1, meaning: "lateral saturated hydraulic conductivity; <0 unknown", read_at: "f77src/ecosys_core/readi.f:247", constraint: {rule: "<0 is the unknown sentinel", citation: "f77src/ecosys_core/readi.f:375-379; f77src/ecosys_core/hour1.f:880-891"}}]}
+      - {record: 8, read_at: "f77src/ecosys_core/readi.f:254", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: CSAND, position: 1, count: "NM-NU+1", record: 8, type: real, units: kg Mg-1, meaning: sand content, read_at: "f77src/ecosys_core/readi.f:254", constraint: {rule: "sand+silt <= 1000 (clay = max(0, 1000-sand-silt))", citation: "f77src/ecosys_core/readi.f:542-543"}}]}
+      - {record: 9, read_at: "f77src/ecosys_core/readi.f:255", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: CSILT, position: 1, count: "NM-NU+1", record: 9, type: real, units: kg Mg-1, meaning: silt content, read_at: "f77src/ecosys_core/readi.f:255", constraint: null}]}
+      - {record: 10, read_at: "f77src/ecosys_core/readi.f:256", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: FHOL, position: 1, count: "NM-NU+1", record: 10, type: real, units: fraction, meaning: macropore fraction, read_at: "f77src/ecosys_core/readi.f:256", constraint: null}]}
+      - {record: 11, read_at: "f77src/ecosys_core/readi.f:257", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: ROCK, position: 1, count: "NM-NU+1", record: 11, type: real, units: fraction, meaning: rock fraction, read_at: "f77src/ecosys_core/readi.f:257", constraint: null}]}
+      - {record: 12, read_at: "f77src/ecosys_core/readi.f:264", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: PH, position: 1, count: "NM-NU+1", record: 12, type: real, units: pH, meaning: soil pH, read_at: "f77src/ecosys_core/readi.f:264", constraint: null}]}
+      - {record: 13, read_at: "f77src/ecosys_core/readi.f:265", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: CEC, position: 1, count: "NM-NU+1", record: 13, type: real, units: cmol kg-1, meaning: "cation exchange capacity; <0 unknown (estimated from SOC and texture)", read_at: "f77src/ecosys_core/readi.f:265", constraint: {rule: "<0 is the unknown sentinel", citation: "f77src/ecosys_core/readi.f:589-593"}}]}
+      - {record: 14, read_at: "f77src/ecosys_core/readi.f:266", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: AEC, position: 1, count: "NM-NU+1", record: 14, type: real, units: cmol kg-1, meaning: anion exchange capacity, read_at: "f77src/ecosys_core/readi.f:266", constraint: null}]}
+      - {record: 15, read_at: "f77src/ecosys_core/readi.f:273", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: CORGC, position: 1, count: "NM-NU+1", record: 15, type: real, units: kg Mg-1, meaning: total soil organic C, read_at: "f77src/ecosys_core/readi.f:273", constraint: null}]}
+      - {record: 16, read_at: "f77src/ecosys_core/readi.f:274", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: CORGR, position: 1, count: "NM-NU+1", record: 16, type: real, units: kg Mg-1, meaning: particulate organic C (part of total SOC), read_at: "f77src/ecosys_core/readi.f:274", constraint: {rule: "at most CORGC (humus = max(0, CORGC-CORGR))", citation: "f77src/ecosys_core/starts.f:775-776"}}]}
+      - {record: 17, read_at: "f77src/ecosys_core/readi.f:275", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: CORGN, position: 1, count: "NM-NU+1", record: 17, type: real, units: g Mg-1, meaning: "soil organic N; <0 unknown", read_at: "f77src/ecosys_core/readi.f:275", constraint: {rule: "<0 is the unknown sentinel", citation: "f77src/ecosys_core/readi.f:579-583"}}]}
+      - {record: 18, read_at: "f77src/ecosys_core/readi.f:276", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: CORGP, position: 1, count: "NM-NU+1", record: 18, type: real, units: g Mg-1, meaning: "soil organic P; <0 unknown", read_at: "f77src/ecosys_core/readi.f:276", constraint: {rule: "<0 is the unknown sentinel", citation: "f77src/ecosys_core/readi.f:584-588"}}]}
+      - {record: 19, read_at: "f77src/ecosys_core/readi.f:282", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: CNH4, position: 1, count: "NM-NU+1", record: 19, type: real, units: g Mg-1, meaning: soluble+exchangeable NH4 (as N), read_at: "f77src/ecosys_core/readi.f:282", constraint: null}]}
+      - {record: 20, read_at: "f77src/ecosys_core/readi.f:283", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: CNO3, position: 1, count: "NM-NU+1", record: 20, type: real, units: g Mg-1, meaning: soluble+exchangeable NO3 (as N), read_at: "f77src/ecosys_core/readi.f:283", constraint: null}]}
+      - {record: 21, read_at: "f77src/ecosys_core/readi.f:284", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: CPO4, position: 1, count: "NM-NU+1", record: 21, type: real, units: g Mg-1, meaning: soluble+exchangeable H2PO4 (as P), read_at: "f77src/ecosys_core/readi.f:284", constraint: null}]}
+      - {record: 22, read_at: "f77src/ecosys_core/readi.f:291", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: CAL, position: 1, count: "NM-NU+1", record: 22, type: real, units: g Mg-1, meaning: "soluble Al (saturated paste); <0 unknown (set to Al(OH)3 solubility at layer pH)", read_at: "f77src/ecosys_core/readi.f:291", constraint: {rule: "<0 is the unknown sentinel", citation: "f77src/ecosys_core/solute.f:2674-2678"}}]}
+      - {record: 23, read_at: "f77src/ecosys_core/readi.f:292", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: CFE, position: 1, count: "NM-NU+1", record: 23, type: real, units: g Mg-1, meaning: "soluble Fe; <0 unknown (set to Fe(OH)3 solubility)", read_at: "f77src/ecosys_core/readi.f:292", constraint: {rule: "<0 is the unknown sentinel", citation: "f77src/ecosys_core/solute.f:2679-2683"}}]}
+      - {record: 24, read_at: "f77src/ecosys_core/readi.f:293", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: CCA, position: 1, count: "NM-NU+1", record: 24, type: real, units: g Mg-1, meaning: soluble Ca, read_at: "f77src/ecosys_core/readi.f:293", constraint: null}]}
+      - {record: 25, read_at: "f77src/ecosys_core/readi.f:294", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: CMG, position: 1, count: "NM-NU+1", record: 25, type: real, units: g Mg-1, meaning: soluble Mg, read_at: "f77src/ecosys_core/readi.f:294", constraint: null}]}
+      - {record: 26, read_at: "f77src/ecosys_core/readi.f:295", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: CNA, position: 1, count: "NM-NU+1", record: 26, type: real, units: g Mg-1, meaning: soluble Na, read_at: "f77src/ecosys_core/readi.f:295", constraint: null}]}
+      - {record: 27, read_at: "f77src/ecosys_core/readi.f:296", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: CKA, position: 1, count: "NM-NU+1", record: 27, type: real, units: g Mg-1, meaning: soluble K, read_at: "f77src/ecosys_core/readi.f:296", constraint: null}]}
+      - {record: 28, read_at: "f77src/ecosys_core/readi.f:297", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: CSO4, position: 1, count: "NM-NU+1", record: 28, type: real, units: g Mg-1, meaning: soluble SO4 (as S), read_at: "f77src/ecosys_core/readi.f:297", constraint: null}]}
+      - {record: 29, read_at: "f77src/ecosys_core/readi.f:298", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: CCL, position: 1, count: "NM-NU+1", record: 29, type: real, units: g Mg-1, meaning: soluble Cl, read_at: "f77src/ecosys_core/readi.f:298", constraint: null}]}
+      - {record: 30, read_at: "f77src/ecosys_core/readi.f:305", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: CALPO, position: 1, count: "NM-NU+1", record: 30, type: real, units: g Mg-1, meaning: precipitated AlPO4, read_at: "f77src/ecosys_core/readi.f:305", constraint: null}]}
+      - {record: 31, read_at: "f77src/ecosys_core/readi.f:306", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: CFEPO, position: 1, count: "NM-NU+1", record: 31, type: real, units: g Mg-1, meaning: precipitated FePO4, read_at: "f77src/ecosys_core/readi.f:306", constraint: null}]}
+      - {record: 32, read_at: "f77src/ecosys_core/readi.f:307", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: CCAPD, position: 1, count: "NM-NU+1", record: 32, type: real, units: g Mg-1, meaning: precipitated CaHPO4, read_at: "f77src/ecosys_core/readi.f:307", constraint: null}]}
+      - {record: 33, read_at: "f77src/ecosys_core/readi.f:308", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: CCAPH, position: 1, count: "NM-NU+1", record: 33, type: real, units: g Mg-1, meaning: precipitated apatite, read_at: "f77src/ecosys_core/readi.f:308", constraint: null}]}
+      - {record: 34, read_at: "f77src/ecosys_core/readi.f:309", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: CALOH, position: 1, count: "NM-NU+1", record: 34, type: real, units: g Mg-1, meaning: precipitated Al(OH)3, read_at: "f77src/ecosys_core/readi.f:309", constraint: null}]}
+      - {record: 35, read_at: "f77src/ecosys_core/readi.f:310", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: CFEOH, position: 1, count: "NM-NU+1", record: 35, type: real, units: g Mg-1, meaning: precipitated Fe(OH)3, read_at: "f77src/ecosys_core/readi.f:310", constraint: null}]}
+      - {record: 36, read_at: "f77src/ecosys_core/readi.f:311", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: CCACO, position: 1, count: "NM-NU+1", record: 36, type: real, units: g Mg-1, meaning: "precipitated CaCO3 (comment at readi.f:303 lists the pair in the opposite order)", read_at: "f77src/ecosys_core/readi.f:311", constraint: null}]}
+      - {record: 37, read_at: "f77src/ecosys_core/readi.f:312", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: CCASO, position: 1, count: "NM-NU+1", record: 37, type: real, units: g Mg-1, meaning: precipitated CaSO4, read_at: "f77src/ecosys_core/readi.f:312", constraint: null}]}
+      - {record: 38, read_at: "f77src/ecosys_core/readi.f:319", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: GKC4, position: 1, count: "NM-NU+1", record: 38, type: real, units: null, meaning: Gapon selectivity coefficient Ca-NH4, read_at: "f77src/ecosys_core/readi.f:319", constraint: null}]}
+      - {record: 39, read_at: "f77src/ecosys_core/readi.f:320", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: GKCH, position: 1, count: "NM-NU+1", record: 39, type: real, units: null, meaning: Gapon selectivity coefficient Ca-H, read_at: "f77src/ecosys_core/readi.f:320", constraint: null}]}
+      - {record: 40, read_at: "f77src/ecosys_core/readi.f:321", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: GKCA, position: 1, count: "NM-NU+1", record: 40, type: real, units: null, meaning: Gapon selectivity coefficient Ca-Al, read_at: "f77src/ecosys_core/readi.f:321", constraint: null}]}
+      - {record: 41, read_at: "f77src/ecosys_core/readi.f:322", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: GKCM, position: 1, count: "NM-NU+1", record: 41, type: real, units: null, meaning: Gapon selectivity coefficient Ca-Mg, read_at: "f77src/ecosys_core/readi.f:322", constraint: null}]}
+      - {record: 42, read_at: "f77src/ecosys_core/readi.f:323", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: GKCN, position: 1, count: "NM-NU+1", record: 42, type: real, units: null, meaning: Gapon selectivity coefficient Ca-Na, read_at: "f77src/ecosys_core/readi.f:323", constraint: null}]}
+      - {record: 43, read_at: "f77src/ecosys_core/readi.f:324", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: GKCK, position: 1, count: "NM-NU+1", record: 43, type: real, units: null, meaning: Gapon selectivity coefficient Ca-K, read_at: "f77src/ecosys_core/readi.f:324", constraint: null}]}
+      - {record: 44, read_at: "f77src/ecosys_core/readi.f:328", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: THW, position: 1, count: "NM-NU+1", record: 44, type: real, units: "code or m3 m-3", meaning: "initial water: >1 saturated, 1 FC, 0 WP, <0 zero, otherwise m3 m-3 (fraction honored only when FC and WP are both given)", read_at: "f77src/ecosys_core/readi.f:328", constraint: {rule: "code set {>1, 1, 0, <0} or a fraction in (0,1)", citation: "f77src/ecosys_core/readi.f:331; f77src/ecosys_core/starts.f:1093-1104; f77src/ecosys_core/hour1.f:812-821"}}]}
+      - {record: 45, read_at: "f77src/ecosys_core/readi.f:329", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: THI, position: 1, count: "NM-NU+1", record: 45, type: real, units: "code or m3 m-3", meaning: "initial ice: >1 POROS-THW, 1 min(FC,POROS-THW), 0 min(WP,POROS-THW), <0 zero, otherwise m3 m-3 (THW here is the raw water code)", read_at: "f77src/ecosys_core/readi.f:329", constraint: {rule: "use a negative value for no ice", citation: "f77src/ecosys_core/starts.f:1105-1118"}}]}
+      - {record: 46, read_at: "f77src/ecosys_core/readi.f:337", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: "RSC(1,L)", position: 1, count: "NM-NU+1", record: 46, type: real, units: g m-2, meaning: C in fine (non-woody) litter in the layer, read_at: "f77src/ecosys_core/readi.f:337", constraint: null}]}
+      - {record: 47, read_at: "f77src/ecosys_core/readi.f:338", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: "RSN(1,L)", position: 1, count: "NM-NU+1", record: 47, type: real, units: g m-2, meaning: N in fine litter, read_at: "f77src/ecosys_core/readi.f:338", constraint: null}]}
+      - {record: 48, read_at: "f77src/ecosys_core/readi.f:339", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: "RSP(1,L)", position: 1, count: "NM-NU+1", record: 48, type: real, units: g m-2, meaning: P in fine litter, read_at: "f77src/ecosys_core/readi.f:339", constraint: null}]}
+      - {record: 49, read_at: "f77src/ecosys_core/readi.f:340", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: "RSC(0,L)", position: 1, count: "NM-NU+1", record: 49, type: real, units: g m-2, meaning: C in woody litter, read_at: "f77src/ecosys_core/readi.f:340", constraint: null}]}
+      - {record: 50, read_at: "f77src/ecosys_core/readi.f:341", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: "RSN(0,L)", position: 1, count: "NM-NU+1", record: 50, type: real, units: g m-2, meaning: N in woody litter, read_at: "f77src/ecosys_core/readi.f:341", constraint: null}]}
+      - {record: 51, read_at: "f77src/ecosys_core/readi.f:342", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: "RSP(0,L)", position: 1, count: "NM-NU+1", record: 51, type: real, units: g m-2, meaning: P in woody litter, read_at: "f77src/ecosys_core/readi.f:342", constraint: null}]}
+      - {record: 52, read_at: "f77src/ecosys_core/readi.f:343", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: "RSC(2,L)", position: 1, count: "NM-NU+1", record: 52, type: real, units: g m-2, meaning: C in manure, read_at: "f77src/ecosys_core/readi.f:343", constraint: null}]}
+      - {record: 53, read_at: "f77src/ecosys_core/readi.f:344", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: "RSN(2,L)", position: 1, count: "NM-NU+1", record: 53, type: real, units: g m-2, meaning: N in manure, read_at: "f77src/ecosys_core/readi.f:344", constraint: null}]}
+      - {record: 54, read_at: "f77src/ecosys_core/readi.f:345", read_mode: "list-directed, one value per layer NU..NM", fields: [{name: "RSP(2,L)", position: 1, count: "NM-NU+1", record: 54, type: real, units: g m-2, meaning: P in manure, read_at: "f77src/ecosys_core/readi.f:345", constraint: null}]}
+
+  options:
+    reader: f77src/ecosys_core/reads.f
+    unit: 4
+    how_named: "runscript scene line 2, DATAC(4)"
+    read_when: every scene
+    records:
+      - record: 1
+        read_at: f77src/ecosys_core/reads.f:82
+        read_mode: "fixed format (2I2,I4), columns 1-8"
+        fields:
+          - {name: "IDATA(1)", position: 1, record: 1, type: integer, units: day, meaning: scene start day (DD), read_at: "f77src/ecosys_core/reads.f:82", constraint: {rule: "columns 1-2", citation: "f77src/ecosys_core/reads.f:82"}}
+          - {name: "IDATA(2)", position: 2, record: 1, type: integer, units: month, meaning: scene start month (MM), read_at: "f77src/ecosys_core/reads.f:82", constraint: {rule: "columns 3-4", citation: "f77src/ecosys_core/reads.f:82"}}
+          - {name: "IDATA(3)", position: 3, record: 1, type: integer, units: year, meaning: "scene start year (YYYY); 0000 on a later scene continues from the previous year", read_at: "f77src/ecosys_core/reads.f:82", constraint: {rule: "columns 5-8; leap year when MOD(year,4)=0", citation: "f77src/ecosys_core/reads.f:112-124; f77src/ecosys_core/reads.f:182-184"}}
+      - record: 2
+        read_at: f77src/ecosys_core/reads.f:83
+        read_mode: "fixed format (2I2,I4)"
+        fields:
+          - {name: "IDATA(4)", position: 1, record: 2, type: integer, units: day, meaning: scene end day, read_at: "f77src/ecosys_core/reads.f:83", constraint: null}
+          - {name: "IDATA(5)", position: 2, record: 2, type: integer, units: month, meaning: scene end month, read_at: "f77src/ecosys_core/reads.f:83", constraint: null}
+          - {name: "IDATA(6)", position: 3, record: 2, type: integer, units: year, meaning: scene end year, read_at: "f77src/ecosys_core/reads.f:83", constraint: null}
+      - record: 3
+        read_at: f77src/ecosys_core/reads.f:84
+        read_mode: "fixed format (2I2,I4)"
+        fields:
+          - {name: "IDATA(7)", position: 1, record: 3, type: integer, units: day, meaning: run start day (resume date), read_at: "f77src/ecosys_core/reads.f:84", constraint: null}
+          - {name: "IDATA(8)", position: 2, record: 3, type: integer, units: month, meaning: run start month, read_at: "f77src/ecosys_core/reads.f:84", constraint: null}
+          - {name: "IDATA(9)", position: 3, record: 3, type: integer, units: year, meaning: "run start year; the first-hour initial-water reset fires only when the scene year equals it", read_at: "f77src/ecosys_core/reads.f:84", constraint: {rule: "keep the original run start year on every scene", citation: "f77src/ecosys_core/hour1.f:812"}}
+      - {record: 4, read_at: "f77src/ecosys_core/reads.f:85", read_mode: "format A3", fields: [{name: "DATA(18)", position: 1, record: 4, type: character, units: null, meaning: "YES or NO: write dynamic-visualization output", read_at: "f77src/ecosys_core/reads.f:85", constraint: {rule: "categorical {YES, NO}", citation: "f77src/ecosys_driver/soil.f:181"}}]}
+      - {record: 5, read_at: "f77src/ecosys_core/reads.f:86", read_mode: "format A3", fields: [{name: "DATA(19)", position: 1, record: 5, type: character, units: null, meaning: "YES or NO: write checkpoint files", read_at: "f77src/ecosys_core/reads.f:86", constraint: {rule: "categorical {YES, NO}", citation: "f77src/ecosys_driver/soil.f:188"}}]}
+      - {record: 6, read_at: "f77src/ecosys_core/reads.f:87", read_mode: "format A3", fields: [{name: "DATA(20)", position: 1, record: 6, type: character, units: null, meaning: "YES or NO: resume from checkpoint files", read_at: "f77src/ecosys_core/reads.f:87", constraint: {rule: "categorical {YES, NO}", citation: "f77src/ecosys_driver/soil.f:34"}}]}
+      - record: "7-10 (one per season N=1..4: days >334 or <=59, 60-151, 152-243, 244-334)"
+        read_at: f77src/ecosys_core/reads.f:88-91
+        read_mode: list-directed
+        fields:
+          - {name: "DRAD(N)", position: 1, record: "7-10", type: real, units: ratio, meaning: radiation change, read_at: "f77src/ecosys_core/reads.f:89", constraint: {rule: "ICLM=2 applies (DRAD-1)/LYRC per day", citation: "f77src/ecosys_core/day.f:274"}}
+          - {name: "DTMPX(N)", position: 2, record: "7-10", type: real, units: degC, meaning: maximum temperature change, read_at: "f77src/ecosys_core/reads.f:89", constraint: {rule: "ICLM=2 applies DTMPX/LYRC per day", citation: "f77src/ecosys_core/day.f:272"}}
+          - {name: "DTMPN(N)", position: 3, record: "7-10", type: real, units: degC, meaning: minimum temperature change, read_at: "f77src/ecosys_core/reads.f:89", constraint: null}
+          - {name: "DHUM(N)", position: 4, record: "7-10", type: real, units: ratio, meaning: vapor pressure change, read_at: "f77src/ecosys_core/reads.f:89", constraint: null}
+          - {name: "DPREC(N)", position: 5, record: "7-10", type: real, units: ratio, meaning: precipitation change, read_at: "f77src/ecosys_core/reads.f:89", constraint: null}
+          - {name: "DIRRI(N)", position: 6, record: "7-10", type: real, units: ratio, meaning: irrigation change, read_at: "f77src/ecosys_core/reads.f:90", constraint: null}
+          - {name: "DWIND(N)", position: 7, record: "7-10", type: real, units: ratio, meaning: wind speed change, read_at: "f77src/ecosys_core/reads.f:90", constraint: null}
+          - {name: "DCO2E(N)", position: 8, record: "7-10", type: real, units: ratio per year, meaning: atmospheric CO2 change (ICLM=2 multiplies by DCO2E per year), read_at: "f77src/ecosys_core/reads.f:90", constraint: {rule: "> 0 (logarithm taken when ICLM=2)", citation: "f77src/ecosys_core/day.f:279"}}
+          - {name: "DCN4R(N)", position: 9, record: "7-10", type: real, units: ratio, meaning: NH4 concentration in precipitation change, read_at: "f77src/ecosys_core/reads.f:90", constraint: null}
+          - {name: "DCNOR(N)", position: 10, record: "7-10", type: real, units: ratio, meaning: NO3 concentration in precipitation change, read_at: "f77src/ecosys_core/reads.f:90", constraint: null}
+      - record: 11
+        read_at: f77src/ecosys_core/reads.f:104
+        read_mode: list-directed
+        fields:
+          - {name: NPX, position: 1, record: 11, type: integer, units: per hour, meaning: cycles per hour for water, heat and solute fluxes, read_at: "f77src/ecosys_core/reads.f:104", constraint: {rule: ">= 1 (divisor)", citation: "f77src/ecosys_core/starts.f:67-72"}}
+          - {name: NPY, position: 2, record: 11, type: integer, units: per NPX cycle, meaning: cycles per NPX for gas fluxes, read_at: "f77src/ecosys_core/reads.f:104", constraint: {rule: ">= 1 (divisor)", citation: "f77src/ecosys_core/starts.f:68-73"}}
+          - {name: JOUT, position: 3, record: 11, type: integer, units: h, meaning: hourly output interval, read_at: "f77src/ecosys_core/reads.f:104", constraint: {rule: "non-zero (J/JOUT)", citation: "f77src/ecosys_driver/soil.f:173"}}
+          - {name: IOUT, position: 4, record: 11, type: integer, units: d, meaning: daily output interval, read_at: "f77src/ecosys_core/reads.f:104", constraint: {rule: "non-zero (I/IOUT)", citation: "f77src/ecosys_driver/soil.f:204"}}
+          - {name: KOUT, position: 5, record: 11, type: integer, units: d, meaning: "checkpoint interval; <=0 writes none", read_at: "f77src/ecosys_core/reads.f:104", constraint: {rule: "checkpoint only if DATA(19)=YES and KOUT>0", citation: "f77src/ecosys_driver/soil.f:188-194"}}
+          - {name: ICLM, position: 6, record: 11, type: integer, units: null, meaning: "climate change: 0 none, 1 step, 2 transient", read_at: "f77src/ecosys_core/reads.f:104", constraint: {rule: "categorical {0,1,2}", citation: "f77src/ecosys_core/day.f:257-282"}}
+
+  weather:
+    reader: f77src/ecosys_core/reads.f
+    unit: 3
+    how_named: "runscript scene line 1, DATAC(3)"
+    read_when: every scene; one file drives every cell
+    records:
+      - record: 1
+        read_at: f77src/ecosys_core/reads.f:222
+        read_mode: "fixed format (2A1,2I2,50A1)"
+        fields:
+          - {name: TTYPE, position: 1, record: 1, type: character, units: null, meaning: "time step, column 1: D daily, H hourly, 3 three-hourly (interpolated infill), other hourly branch with sub-hourly averaging", read_at: "f77src/ecosys_core/reads.f:222", constraint: {rule: "D selects the daily branch, every other code the hourly branch", citation: "f77src/ecosys_core/reads.f:248; f77src/ecosys_core/reads.f:589"}}
+          - {name: CTYPE, position: 2, record: 1, type: character, units: null, meaning: "calendar, column 2: J day of year, other month + day of month", read_at: "f77src/ecosys_core/reads.f:222", constraint: {rule: "J or other", citation: "f77src/ecosys_core/reads.f:270"}}
+          - {name: NI, position: 3, record: 1, type: integer, units: null, meaning: "number of time values per data record, columns 3-4", read_at: "f77src/ecosys_core/reads.f:222", constraint: {rule: "<= 20", citation: "f77src/ecosys_core/reads.f:26-28"}}
+          - {name: NN, position: 4, record: 1, type: integer, units: null, meaning: "number of weather values per data record, columns 5-6", read_at: "f77src/ecosys_core/reads.f:222", constraint: {rule: "<= 50", citation: "f77src/ecosys_core/reads.f:26-28"}}
+          - {name: "IVAR(1..NI)", position: 5, count: NI, record: 1, type: character, units: null, meaning: "one-letter time codes from column 7: Y year, M month, D day, H hour; other letters ignored", read_at: "f77src/ecosys_core/reads.f:222", constraint: {rule: "do not use Y in an hourly or 3-hourly file (every record is skipped)", citation: "f77src/ecosys_core/reads.f:429-433"}}
+          - {name: "VAR(1..NN)", position: "5+NI", count: NN, record: 1, type: character, units: null, meaning: "one-letter variable codes; daily M N R W H P; hourly T R W H P L", read_at: "f77src/ecosys_core/reads.f:222-223", constraint: {rule: "temperature must precede humidity when humidity is given as relative humidity", citation: "f77src/ecosys_core/reads.f:364-375; f77src/ecosys_core/reads.f:535-540"}}
+      - record: 2
+        read_at: f77src/ecosys_core/reads.f:224
+        read_mode: "fixed format (50A1)"
+        fields:
+          - {name: "TYP(1..NN)", position: 1, count: NN, record: 2, type: character, units: null, meaning: "one unit code per variable in VAR order (see wiki weather_and_options_files.md for the conversion table)", read_at: "f77src/ecosys_core/reads.f:224", constraint: {rule: "codes per variable as listed in reads.f", citation: "f77src/ecosys_core/reads.f:303-407; f77src/ecosys_core/reads.f:482-586"}}
+      - record: 3
+        read_at: f77src/ecosys_core/reads.f:226
+        read_mode: "list-directed into real buffer datav(1:3)"
+        fields:
+          - {name: Z0G, position: 1, record: 3, type: real, units: m, meaning: wind speed measurement height, read_at: "f77src/ecosys_core/reads.f:226-227", constraint: null}
+          - {name: IFLGW, position: 2, record: 3, type: integer, read_as_real_then_int: true, units: null, meaning: "1 raises the reference height with vegetation (Z0G + canopy height)", read_at: "f77src/ecosys_core/reads.f:226-228", constraint: {rule: "1 or other", citation: "f77src/ecosys_core/hour1.f:2980-2984"}}
+          - {name: ZNOONG, position: 3, record: 3, type: real, units: h, meaning: time of solar noon in the weather file's clock, read_at: "f77src/ecosys_core/reads.f:226-229", constraint: null}
+      - record: 4
+        read_at: f77src/ecosys_core/reads.f:230-231
+        read_mode: "text (A) into CHARACTER*100, then list-directed from that text"
+        fields:
+          - {name: PHRG, position: 1, record: 4, type: real, units: pH, meaning: precipitation pH, read_at: "f77src/ecosys_core/reads.f:231", constraint: {rule: "the 12 values must fit in the first 100 characters", citation: "f77src/ecosys_core/reads.f:29"}}
+          - {name: CN4RIG, position: 2, record: 4, type: real, units: null, meaning: NH4 in precipitation (divided by 14 to mole units), read_at: "f77src/ecosys_core/reads.f:231", constraint: null}
+          - {name: CNORIG, position: 3, record: 4, type: real, units: null, meaning: NO3 in precipitation (divided by 14), read_at: "f77src/ecosys_core/reads.f:231", constraint: null}
+          - {name: CPORG, position: 4, record: 4, type: real, units: null, meaning: H2PO4 in precipitation (divided by 31), read_at: "f77src/ecosys_core/reads.f:231", constraint: null}
+          - {name: CALRG, position: 5, record: 4, type: real, units: null, meaning: Al in precipitation, read_at: "f77src/ecosys_core/reads.f:231", constraint: null}
+          - {name: CFERG, position: 6, record: 4, type: real, units: null, meaning: Fe in precipitation, read_at: "f77src/ecosys_core/reads.f:231", constraint: null}
+          - {name: CCARG, position: 7, record: 4, type: real, units: null, meaning: Ca in precipitation, read_at: "f77src/ecosys_core/reads.f:231", constraint: null}
+          - {name: CMGRG, position: 8, record: 4, type: real, units: null, meaning: Mg in precipitation, read_at: "f77src/ecosys_core/reads.f:231", constraint: null}
+          - {name: CNARG, position: 9, record: 4, type: real, units: null, meaning: Na in precipitation, read_at: "f77src/ecosys_core/reads.f:231", constraint: null}
+          - {name: CKARG, position: 10, record: 4, type: real, units: null, meaning: K in precipitation, read_at: "f77src/ecosys_core/reads.f:232", constraint: null}
+          - {name: CSORG, position: 11, record: 4, type: real, units: null, meaning: SO4 in precipitation, read_at: "f77src/ecosys_core/reads.f:232", constraint: null}
+          - {name: CCLRG, position: 12, record: 4, type: real, units: null, meaning: Cl in precipitation, read_at: "f77src/ecosys_core/reads.f:232", constraint: null}
+      - record: "5 to end of file (one per time step)"
+        read_at: f77src/ecosys_core/reads.f:239
+        read_mode: "list-directed; time values into a real buffer then int()"
+        fields:
+          - {name: "IDAT(1..NI)", position: 1, count: NI, record: "data", type: integer, read_as_real_then_int: true, units: "per IVAR code", meaning: time values in IVAR order, read_at: "f77src/ecosys_core/reads.f:239-242", constraint: {rule: "hour 0 means hour 24 of the previous day; HHMM above 24 accepted", citation: "f77src/ecosys_core/reads.f:446-458"}}
+          - {name: "DAT(1..NN)", position: "NI+1", count: NN, record: "data", type: real, units: "per TYP code", meaning: weather values in VAR order; 3-hourly precipitation is the 3-hour total, read_at: "f77src/ecosys_core/reads.f:239", constraint: null}
+
+  soil_management:
+    reader: f77src/ecosys_core/reads.f
+    unit: 13
+    how_named: "runscript scene line 3, DATAC(9); NO skips it"
+    read_when: every scene
+    repeat_rule: "two-record blocks until end of file (END=200, reads.f:786)"
+    records:
+      - record: "block line 1"
+        read_at: f77src/ecosys_core/reads.f:786
+        read_mode: list-directed
+        fields:
+          - {name: NH1, position: 1, record: "block line 1", type: integer, units: null, meaning: west (NW corner) column, read_at: "f77src/ecosys_core/reads.f:786", constraint: null}
+          - {name: NV1, position: 2, record: "block line 1", type: integer, units: null, meaning: north (NW corner) row, read_at: "f77src/ecosys_core/reads.f:786", constraint: null}
+          - {name: NH2, position: 3, record: "block line 1", type: integer, units: null, meaning: east (SE corner) column, read_at: "f77src/ecosys_core/reads.f:786", constraint: null}
+          - {name: NV2, position: 4, record: "block line 1", type: integer, units: null, meaning: south (SE corner) row, read_at: "f77src/ecosys_core/reads.f:786", constraint: null}
+      - record: "block line 2"
+        read_at: f77src/ecosys_core/reads.f:787
+        read_mode: list-directed
+        fields:
+          - {name: "DATA(8)", position: 1, record: "block line 2", type: character, units: null, meaning: tillage (disturbance) file or NO, read_at: "f77src/ecosys_core/reads.f:787", constraint: null}
+          - {name: "DATA(5)", position: 2, record: "block line 2", type: character, units: null, meaning: fertilizer file or NO, read_at: "f77src/ecosys_core/reads.f:787", constraint: null}
+          - {name: "DATA(6)", position: 3, record: "block line 2", type: character, units: null, meaning: "irrigation file or NO; a name beginning auto selects automatic irrigation", read_at: "f77src/ecosys_core/reads.f:787", constraint: {rule: "first four characters 'auto' switch the record grammar", citation: "f77src/ecosys_core/reads.f:922"}}
+    sub_files:
+      tillage:
+        unit: 10
+        repeat_rule: one record per event until end of file (reads.f:808)
+        fields:
+          - {name: DY, position: 1, record: "event", type: real, units: DDMMYYYY, meaning: event date (stored by day of year), read_at: "f77src/ecosys_core/reads.f:808", constraint: null}
+          - {name: IPLOW, position: 2, record: "event", type: integer, units: null, meaning: "disturbance type ITILL: 1-20 tillage (mixing ITILL/10 or (ITILL-10)/10), 21 litter removal, 22 fire, 23-24 drainage", read_at: "f77src/ecosys_core/reads.f:808", constraint: {rule: "categorical 1-24", citation: "f77src/ecosys_core/reads.f:804"}}
+          - {name: DPLOW, position: 3, record: "event", type: real, units: null, meaning: "intensity (fire) or depth (tillage, drainage), stored as DCORP", read_at: "f77src/ecosys_core/reads.f:808", constraint: null}
+      fertilizer:
+        unit: 8
+        repeat_rule: one record per event until end of file (reads.f:849)
+        fields:
+          - {name: DY, position: 1, record: "event", type: real, units: DDMMYYYY, meaning: application date, read_at: "f77src/ecosys_core/reads.f:849", constraint: null}
+          - {name: Z4A, position: 2, record: "event", type: real, units: null, meaning: broadcast NH4, read_at: "f77src/ecosys_core/reads.f:849", constraint: null}
+          - {name: Z3A, position: 3, record: "event", type: real, units: null, meaning: broadcast NH3, read_at: "f77src/ecosys_core/reads.f:849", constraint: null}
+          - {name: ZUA, position: 4, record: "event", type: real, units: null, meaning: broadcast urea, read_at: "f77src/ecosys_core/reads.f:849", constraint: null}
+          - {name: ZOA, position: 5, record: "event", type: real, units: null, meaning: broadcast NO3, read_at: "f77src/ecosys_core/reads.f:849", constraint: null}
+          - {name: Z4B, position: 6, record: "event", type: real, units: null, meaning: banded NH4, read_at: "f77src/ecosys_core/reads.f:849", constraint: null}
+          - {name: Z3B, position: 7, record: "event", type: real, units: null, meaning: banded NH3, read_at: "f77src/ecosys_core/reads.f:849", constraint: null}
+          - {name: ZUB, position: 8, record: "event", type: real, units: null, meaning: banded urea, read_at: "f77src/ecosys_core/reads.f:849", constraint: null}
+          - {name: ZOB, position: 9, record: "event", type: real, units: null, meaning: banded NO3, read_at: "f77src/ecosys_core/reads.f:849", constraint: null}
+          - {name: PMA, position: 10, record: "event", type: real, units: null, meaning: broadcast monocalcium phosphate, read_at: "f77src/ecosys_core/reads.f:850", constraint: null}
+          - {name: PMB, position: 11, record: "event", type: real, units: null, meaning: banded monocalcium phosphate, read_at: "f77src/ecosys_core/reads.f:850", constraint: null}
+          - {name: PHA, position: 12, record: "event", type: real, units: null, meaning: broadcast hydroxyapatite, read_at: "f77src/ecosys_core/reads.f:850", constraint: null}
+          - {name: CAC, position: 13, record: "event", type: real, units: null, meaning: lime (CaCO3), read_at: "f77src/ecosys_core/reads.f:850", constraint: null}
+          - {name: CAS, position: 14, record: "event", type: real, units: null, meaning: gypsum (CaSO4), read_at: "f77src/ecosys_core/reads.f:850", constraint: null}
+          - {name: RSC1, position: 15, record: "event", type: real, units: null, meaning: plant residue amendment C, read_at: "f77src/ecosys_core/reads.f:850", constraint: null}
+          - {name: RSN1, position: 16, record: "event", type: real, units: null, meaning: plant residue amendment N, read_at: "f77src/ecosys_core/reads.f:850", constraint: null}
+          - {name: RSP1, position: 17, record: "event", type: real, units: null, meaning: plant residue amendment P, read_at: "f77src/ecosys_core/reads.f:850", constraint: null}
+          - {name: RSC2, position: 18, record: "event", type: real, units: null, meaning: manure amendment C, read_at: "f77src/ecosys_core/reads.f:850", constraint: null}
+          - {name: RSN2, position: 19, record: "event", type: real, units: null, meaning: manure amendment N, read_at: "f77src/ecosys_core/reads.f:850", constraint: null}
+          - {name: RSP2, position: 20, record: "event", type: real, units: null, meaning: manure amendment P, read_at: "f77src/ecosys_core/reads.f:850", constraint: null}
+          - {name: FDPTHI, position: 21, record: "event", type: real, units: null, meaning: application depth, read_at: "f77src/ecosys_core/reads.f:850", constraint: null}
+          - {name: ROWX, position: 22, record: "event", type: real, units: null, meaning: band row width, read_at: "f77src/ecosys_core/reads.f:851", constraint: null}
+          - {name: IR0, position: 23, record: "event", type: integer, units: null, meaning: fertilizer type, read_at: "f77src/ecosys_core/reads.f:851", constraint: null}
+          - {name: IR1, position: 24, record: "event", type: integer, units: null, meaning: plant residue type, read_at: "f77src/ecosys_core/reads.f:851", constraint: null}
+          - {name: IR2, position: 25, record: "event", type: integer, units: null, meaning: manure type, read_at: "f77src/ecosys_core/reads.f:851", constraint: null}
+      irrigation_scheduled:
+        unit: 2
+        selected_when: "DATA(6) does not begin with auto"
+        repeat_rule: one record per event until end of file (reads.f:1005)
+        fields:
+          - {name: DY, position: 1, record: "event", type: real, units: DDMMYYYY, meaning: irrigation date, read_at: "f77src/ecosys_core/reads.f:1005", constraint: null}
+          - {name: RR, position: 2, record: "event", type: real, units: mm, meaning: amount, read_at: "f77src/ecosys_core/reads.f:1005", constraint: null}
+          - {name: JST, position: 3, record: "event", type: integer, units: h, meaning: start hour, read_at: "f77src/ecosys_core/reads.f:1005", constraint: {rule: "JEN >= JST (amount divided by JEN-JST+1)", citation: "f77src/ecosys_core/reads.f:1018"}}
+          - {name: JEN, position: 4, record: "event", type: integer, units: h, meaning: end hour, read_at: "f77src/ecosys_core/reads.f:1005", constraint: null}
+          - {name: WDPTHI, position: 5, record: "event", type: real, units: null, meaning: depth at which irrigation is applied, read_at: "f77src/ecosys_core/reads.f:1005", constraint: null}
+          - {name: PHQX, position: 6, record: "event", type: real, units: pH, meaning: irrigation water pH, read_at: "f77src/ecosys_core/reads.f:1005", constraint: null}
+          - {name: "CN4QX CNOQX CPOQX CALQX CFEQX CCAQX CMGQX CNAQX CKAQX CSOQX CCLQX", position: 7, count: 11, record: "event", type: real, units: null, meaning: "NH4, NO3, H2PO4, Al, Fe, Ca, Mg, Na, K, SO4, Cl in irrigation water (positions 7-17)", read_at: "f77src/ecosys_core/reads.f:1005-1006", constraint: null}
+      irrigation_automatic:
+        unit: 2
+        selected_when: "DATA(6) begins with auto"
+        repeat_rule: one record per block (reads.f:937)
+        fields:
+          - {name: DST, position: 1, record: 1, type: real, units: DDMMHHHH, meaning: start day, month and hour*100, read_at: "f77src/ecosys_core/reads.f:937", constraint: null}
+          - {name: DEN, position: 2, record: 1, type: real, units: DDMMHHHH, meaning: end day, month and hour*100, read_at: "f77src/ecosys_core/reads.f:937", constraint: null}
+          - {name: IFLGVX, position: 3, record: 1, type: integer, units: null, meaning: "criterion: 0 soil water content, 1 canopy water potential", read_at: "f77src/ecosys_core/reads.f:937", constraint: {rule: "categorical {0,1}", citation: "f77src/ecosys_core/reads.f:927"}}
+          - {name: FIRRX, position: 4, record: 1, type: real, units: null, meaning: trigger depletion (criterion 0) or minimum canopy water potential (criterion 1), read_at: "f77src/ecosys_core/reads.f:937", constraint: null}
+          - {name: CIRRX, position: 5, record: 1, type: real, units: fraction of FC, meaning: target soil water after irrigation, read_at: "f77src/ecosys_core/reads.f:937", constraint: null}
+          - {name: DIRRX, position: 6, record: 1, type: real, units: null, meaning: depth for depletion and rewatering, read_at: "f77src/ecosys_core/reads.f:937", constraint: null}
+          - {name: WDPTHI, position: 7, record: 1, type: real, units: null, meaning: depth at which irrigation is applied, read_at: "f77src/ecosys_core/reads.f:937", constraint: null}
+          - {name: PHQX, position: 8, record: 1, type: real, units: pH, meaning: irrigation water pH, read_at: "f77src/ecosys_core/reads.f:938", constraint: null}
+          - {name: "CN4QX CNOQX CPOQX CALQX CFEQX CCAQX CMGQX CNAQX CKAQX CSOQX CCLQX", position: 9, count: 11, record: 1, type: real, units: null, meaning: "solutes in irrigation water (positions 9-19); assigned to one stale day index only", read_at: "f77src/ecosys_core/reads.f:938-939", constraint: null}
+
+  plant_management:
+    reader: f77src/ecosys_core/routq.f
+    unit: 14
+    how_named: "runscript scene line 4, DATAC(10); NO gives zero plant types"
+    read_when: every scene
+    repeat_rule: "blocks until end of file (END=1000, routq.f:58); record 2 present only when NS>0"
+    records:
+      - record: "block line 1"
+        read_at: f77src/ecosys_core/routq.f:58
+        read_mode: list-directed
+        fields:
+          - {name: NH1, position: 1, record: "block line 1", type: integer, units: null, meaning: west (NW corner) column, read_at: "f77src/ecosys_core/routq.f:58", constraint: null}
+          - {name: NV1, position: 2, record: "block line 1", type: integer, units: null, meaning: north (NW corner) row, read_at: "f77src/ecosys_core/routq.f:58", constraint: null}
+          - {name: NH2, position: 3, record: "block line 1", type: integer, units: null, meaning: east (SE corner) column, read_at: "f77src/ecosys_core/routq.f:58", constraint: null}
+          - {name: NV2, position: 4, record: "block line 1", type: integer, units: null, meaning: south (SE corner) row, read_at: "f77src/ecosys_core/routq.f:58", constraint: null}
+          - {name: NS, position: 5, record: "block line 1", type: integer, units: null, meaning: number of plant types in these cells, read_at: "f77src/ecosys_core/routq.f:58", constraint: {rule: "0 <= NS <= JP=5", citation: "f77src/ecosys_core/parameters.h:2; f77src/ecosys_core/routq.f:91"}}
+      - record: "block line 2 (only if NS>0)"
+        read_at: f77src/ecosys_core/routq.f:70
+        read_mode: "list-directed CHARACTER*16, NS pairs"
+        fields:
+          - {name: "DATAX(NZ)", position: "2*NZ-1", count: NS, record: "block line 2", type: character, units: null, meaning: "plant-type file for slot NZ; renamed to first 4 chars + I2 climate zone when IETYP>0", read_at: "f77src/ecosys_core/routq.f:70", constraint: {rule: "effective name is <4 chars><zone>", citation: "f77src/ecosys_core/routq.f:74-77"}}
+          - {name: "DATAY(NZ)", position: "2*NZ", count: NS, record: "block line 2", type: character, units: null, meaning: "planting file for slot NZ, or NO (keep existing planting date, seeding depth 1.0E-06 m)", read_at: "f77src/ecosys_core/routq.f:70", constraint: null}
+
+  planting:
+    reader: f77src/ecosys_core/readq.f
+    unit: 12
+    how_named: "plant management pair element 2 (DATAM)"
+    read_when: every scene, per plant slot per cell
+    repeat_rule: "record 1 planting; records 2..end harvest or disturbance events (END=540)"
+    records:
+      - record: 1
+        read_at: f77src/ecosys_core/readq.f:631
+        read_mode: list-directed
+        fields:
+          - {name: DY, position: 1, record: 1, type: real, units: DDMMYYYY, meaning: "planting date; the year is capped at the scene year, so 9999 means the first year of the scene", read_at: "f77src/ecosys_core/readq.f:631", constraint: {rule: "day and year must parse > 0; IYR0=min(year+offsets, IYRC)", citation: "f77src/ecosys_core/readq.f:670-676"}}
+          - {name: PPI, position: 2, record: 1, type: real, units: m-2, meaning: initial planting density, read_at: "f77src/ecosys_core/readq.f:631", constraint: null}
+          - {name: SDPTHI, position: 3, record: 1, type: real, units: m, meaning: seeding depth, read_at: "f77src/ecosys_core/readq.f:631", constraint: {rule: "floored at 1.0E-06; must lie within the soil profile to find a seeding layer", citation: "f77src/ecosys_core/readq.f:632; f77src/ecosys_core/startq.f:321-331"}}
+      - record: "2 to end of file (one per event)"
+        read_at: f77src/ecosys_core/readq.f:651-652
+        read_mode: list-directed
+        fields:
+          - {name: DY, position: 1, record: "event", type: real, units: DDMMYYYY, meaning: "harvest date; for grazing (ICUT 4 or 6) first date, last date on the next record", read_at: "f77src/ecosys_core/readq.f:651", constraint: null}
+          - {name: ICUT, position: 2, record: "event", type: integer, units: null, meaning: "0 none, 1 grain, 2 all above ground, 3 pruning, 4 grazing, 5 fire, 6 insect", read_at: "f77src/ecosys_core/readq.f:651", constraint: {rule: "categorical 0-6", citation: "f77src/ecosys_core/readq.f:639-640"}}
+          - {name: JCUT, position: 3, record: "event", type: integer, units: null, meaning: "terminate: 0 no, 1 yes, 2 yes and reseed (only 1 sets the termination date)", read_at: "f77src/ecosys_core/readq.f:651", constraint: {rule: "categorical {0,1,2}", citation: "f77src/ecosys_core/readq.f:641; f77src/ecosys_core/readq.f:682"}}
+          - {name: HCUT, position: 4, record: "event", type: real, units: "m or fraction or g FW m-2", meaning: "harvest: >0 cutting height, <0 fraction of LAI removed; grazing: grazer biomass; pruning: clumping reduction", read_at: "f77src/ecosys_core/readq.f:651", constraint: null}
+          - {name: PCUT, position: 5, record: "event", type: real, units: "fraction or g DW g FW-1 d-1", meaning: "harvest: fraction of population removed; grazing: consumption rate", read_at: "f77src/ecosys_core/readq.f:651", constraint: null}
+          - {name: ECUT11, position: 6, record: "event", type: real, units: fraction, meaning: leaf removed from the plant, read_at: "f77src/ecosys_core/readq.f:652", constraint: null}
+          - {name: ECUT12, position: 7, record: "event", type: real, units: fraction, meaning: non-foliar removed from the plant, read_at: "f77src/ecosys_core/readq.f:652", constraint: null}
+          - {name: ECUT13, position: 8, record: "event", type: real, units: fraction, meaning: woody removed from the plant, read_at: "f77src/ecosys_core/readq.f:652", constraint: null}
+          - {name: ECUT14, position: 9, record: "event", type: real, units: fraction, meaning: standing dead removed from the plant, read_at: "f77src/ecosys_core/readq.f:652", constraint: null}
+          - {name: ECUT21, position: 10, record: "event", type: real, units: fraction, meaning: leaf removed from the ecosystem, read_at: "f77src/ecosys_core/readq.f:652", constraint: null}
+          - {name: ECUT22, position: 11, record: "event", type: real, units: fraction, meaning: non-foliar removed from the ecosystem, read_at: "f77src/ecosys_core/readq.f:652", constraint: null}
+          - {name: ECUT23, position: 12, record: "event", type: real, units: fraction, meaning: woody removed from the ecosystem, read_at: "f77src/ecosys_core/readq.f:652", constraint: null}
+          - {name: ECUT24, position: 13, record: "event", type: real, units: fraction, meaning: standing dead removed from the ecosystem, read_at: "f77src/ecosys_core/readq.f:652", constraint: null}
+
+  plant_type:
+    reader: f77src/ecosys_core/readq.f
+    unit: 11
+    how_named: "plant management pair element 1 (DATAP), after the climate-zone rename"
+    read_when: every scene, per plant slot per cell
+    total_values_consumed: 101
+    sample_field_count_check: >-
+      Values per line in examples/sample_run/ndlf62, gr3s62 and bspruce2 (carriage returns removed):
+      11 12 4 7 4 3 7 6 9 3 3 3 3 9 9 9. The map consumes 11 12 4 7 4 3 7 6 8 3 3 3 3 9 9 9. All records
+      match except record 9, where each file carries one extra value (250.0) that the READ discards
+      (confirmed by examples/sample_run/plant_trait.1800.desc, which shows records 10-16 unshifted).
+    records:
+      - record: 1
+        read_at: f77src/ecosys_core/readq.f:72-75
+        read_mode: list-directed
+        values_consumed: 11
+        fields:
+          - {name: ICTYP, position: 1, record: 1, type: integer, units: null, meaning: "photosynthesis: 3 C3, 4 C4", read_at: "f77src/ecosys_core/readq.f:72", constraint: {rule: "categorical {3,4}; 3 tested explicitly, others take C4 values", citation: "f77src/ecosys_core/startq.f:76-80"}}
+          - {name: IGTYP, position: 2, record: 1, type: integer, units: null, meaning: "root profile: 0 shallow (bryophytes), 1 intermediate (herbs), 2 deep (trees)", read_at: "f77src/ecosys_core/readq.f:72", constraint: {rule: "0-3 (indexes RCCZ(0:3), PSILY(0:3))", citation: "f77src/ecosys_core/grosub.f:42-45; f77src/ecosys_core/grosub.f:2056"}}
+          - {name: ISTYP, position: 3, record: 1, type: integer, units: null, meaning: "growth habit: 0 annual, 1 perennial", read_at: "f77src/ecosys_core/readq.f:72", constraint: {rule: "{0,1} (indexes GVMX(0:1), FXSH(0:1), FXRT(0:1))", citation: "f77src/ecosys_core/grosub.f:37; f77src/ecosys_core/grosub.f:4007"}}
+          - {name: IDTYP, position: 4, record: 1, type: integer, units: null, meaning: "growth habit: 0 determinate, 1 indeterminate", read_at: "f77src/ecosys_core/readq.f:73", constraint: {rule: "0 or non-zero", citation: "f77src/ecosys_core/hfunc.f:466; f77src/ecosys_core/hfunc.f:502"}}
+          - {name: INTYP, position: 5, record: 1, type: integer, units: null, meaning: "N2 fixation: 0 none, 1-3 rapid to slow root nodule, 4-6 rapid to slow canopy (cyanobacteria)", read_at: "f77src/ecosys_core/readq.f:73", constraint: {rule: "0-6 (indexes FXRN(6); 1-3 root, >=4 canopy)", citation: "f77src/ecosys_core/grosub.f:37; f77src/ecosys_core/grosub.f:4374; f77src/ecosys_core/grosub.f:6010"}}
+          - {name: IWTYP, position: 6, record: 1, type: integer, units: null, meaning: "phenology trigger: 0 evergreen, 1 cold deciduous, 2 drought deciduous, 3 both (evergreen turnover is decided by IBTYP)", read_at: "f77src/ecosys_core/readq.f:73", constraint: {rule: "0-3 (indexes FLG4Y(0:3))", citation: "f77src/ecosys_core/grosub.f:43; f77src/ecosys_core/grosub.f:3608"}}
+          - {name: IPTYP, position: 7, record: 1, type: integer, units: null, meaning: "photoperiod: 0 day neutral, 1 short day, 2 long day", read_at: "f77src/ecosys_core/readq.f:74", constraint: {rule: "categorical {0,1,2}", citation: "f77src/ecosys_core/hfunc.f:442-458"}}
+          - {name: IBTYP, position: 8, record: 1, type: integer, units: null, meaning: "turnover: 0 or 1 rapid (deciduous), 2 very slow (evergreen/coniferous), 3 slow (semi-deciduous per comment); non-zero also divides XRNI, XRLA, GROUPX, XTLI by 25", read_at: "f77src/ecosys_core/readq.f:74", constraint: {rule: "0-3 (indexes FXFB(0:3), FRSV(0:3)); writer's codes 4 and 5 are out of range", citation: "f77src/ecosys_core/grosub.f:37-39; f77src/ecosys_core/grosub.f:2312"}}
+          - {name: IRTYP, position: 9, record: 1, type: integer, units: null, meaning: "storage organ: 0 above ground, 1 below ground", read_at: "f77src/ecosys_core/readq.f:74", constraint: {rule: "0 or other", citation: "f77src/ecosys_core/grosub.f:3491"}}
+          - {name: MY, position: 10, record: 1, type: integer, units: null, meaning: "mycorrhizae: 1 no, 2 yes", read_at: "f77src/ecosys_core/readq.f:74", constraint: {rule: "{1,2} (loop bound over root and mycorrhizal populations)", citation: "f77src/ecosys_core/grosub.f:307"}}
+          - {name: ZTYPI, position: 11, record: 1, type: real, units: null, meaning: "thermal adaptation zone 1 arctic/boreal to 5 tropical; used continuously (OFFST=2.667*(2.5-ZTYP), HTC, VRNL stretch); rounded only in the trait echo", read_at: "f77src/ecosys_core/readq.f:75", constraint: {rule: "continuous; nominal 1-5", citation: "f77src/ecosys_core/startq.f:282-297; f77src/ecosys_core/readq.f:588-589; f77src/ecosys_core/readq.f:319"}}
+      - record: 2
+        read_at: f77src/ecosys_core/readq.f:88-91
+        read_mode: list-directed
+        values_consumed: 12
+        fields:
+          - {name: VCMX, position: 1, record: 2, type: real, units: umol C g-1 s-1, meaning: specific rubisco carboxylase activity (times 2.5 on read), read_at: "f77src/ecosys_core/readq.f:88", constraint: null}
+          - {name: VOMX, position: 2, record: 2, type: real, units: umol O g-1 s-1, meaning: specific rubisco oxygenase activity (times 2.5), read_at: "f77src/ecosys_core/readq.f:88", constraint: null}
+          - {name: VCMX4, position: 3, record: 2, type: real, units: umol g-1 s-1, meaning: specific PEP carboxylase activity (times 2.5), read_at: "f77src/ecosys_core/readq.f:88", constraint: null}
+          - {name: XKCO2, position: 4, record: 2, type: real, units: uM, meaning: Km for VCMX, read_at: "f77src/ecosys_core/readq.f:89", constraint: null}
+          - {name: XKO2, position: 5, record: 2, type: real, units: uM, meaning: Km for VOMX, read_at: "f77src/ecosys_core/readq.f:89", constraint: null}
+          - {name: XKCO24, position: 6, record: 2, type: real, units: uM, meaning: Km for VCMX4, read_at: "f77src/ecosys_core/readq.f:89", constraint: null}
+          - {name: RUBP, position: 7, record: 2, type: real, units: fraction, meaning: fraction of leaf protein in rubisco, read_at: "f77src/ecosys_core/readq.f:90", constraint: null}
+          - {name: PEPC, position: 8, record: 2, type: real, units: fraction, meaning: fraction of leaf protein in PEP carboxylase, read_at: "f77src/ecosys_core/readq.f:90", constraint: null}
+          - {name: ETMX, position: 9, record: 2, type: real, units: umol e- g-1 s-1, meaning: specific chlorophyll activity (times 2.5), read_at: "f77src/ecosys_core/readq.f:90", constraint: null}
+          - {name: CHL, position: 10, record: 2, type: real, units: fraction, meaning: fraction of leaf protein in mesophyll (C3) or bundle sheath (C4) chlorophyll, read_at: "f77src/ecosys_core/readq.f:90", constraint: null}
+          - {name: CHL4, position: 11, record: 2, type: real, units: fraction, meaning: fraction of leaf protein in mesophyll chlorophyll (C4), read_at: "f77src/ecosys_core/readq.f:91", constraint: null}
+          - {name: FCO2, position: 12, record: 2, type: real, units: ratio, meaning: intercellular to atmospheric CO2 concentration ratio, read_at: "f77src/ecosys_core/readq.f:91", constraint: null}
+      - record: 3
+        read_at: f77src/ecosys_core/readq.f:97-98
+        read_mode: list-directed
+        values_consumed: 4
+        fields:
+          - {name: ALBR, position: 1, record: 3, type: real, units: fraction, meaning: leaf shortwave albedo, read_at: "f77src/ecosys_core/readq.f:97", constraint: {rule: "ALBR+TAUR < 1 (divided by 1-ALBR-TAUR)", citation: "f77src/ecosys_core/readq.f:567-571"}}
+          - {name: ALBP, position: 2, record: 3, type: real, units: fraction, meaning: leaf PAR albedo, read_at: "f77src/ecosys_core/readq.f:97", constraint: {rule: "ALBP+TAUP < 1", citation: "f77src/ecosys_core/readq.f:568-572"}}
+          - {name: TAUR, position: 3, record: 3, type: real, units: fraction, meaning: leaf shortwave transmission, read_at: "f77src/ecosys_core/readq.f:97", constraint: {rule: "ALBR+TAUR < 1", citation: "f77src/ecosys_core/readq.f:567"}}
+          - {name: TAUP, position: 4, record: 3, type: real, units: fraction, meaning: leaf PAR transmission, read_at: "f77src/ecosys_core/readq.f:98", constraint: {rule: "ALBP+TAUP < 1", citation: "f77src/ecosys_core/readq.f:568"}}
+      - record: 4
+        read_at: f77src/ecosys_core/readq.f:111-112
+        read_mode: list-directed
+        values_consumed: 7
+        fields:
+          - {name: XRNI, position: 1, record: 4, type: real, units: h-1, meaning: rate of node initiation at 25 C (divided by 25 if IBTYP not 0), read_at: "f77src/ecosys_core/readq.f:111", constraint: null}
+          - {name: XRLA, position: 2, record: 4, type: real, units: h-1, meaning: rate of leaf appearance at 25 C (divided by 25 if IBTYP not 0), read_at: "f77src/ecosys_core/readq.f:111", constraint: {rule: "> 0 for woody types (0.04/XRLA)", citation: "f77src/ecosys_core/startq.f:268"}}
+          - {name: CTC, position: 3, record: 4, type: real, units: degC, meaning: chilling temperature for CO2 fixation and seed loss, read_at: "f77src/ecosys_core/readq.f:111", constraint: null}
+          - {name: VRNLI, position: 4, record: 4, type: real, units: h, meaning: hour requirement for spring leaf-out (spread to VRNL per branch), read_at: "f77src/ecosys_core/readq.f:112", constraint: {rule: "per-branch value capped at 4380 for IWTYP=0 perennials", citation: "f77src/ecosys_core/readq.f:588"}}
+          - {name: VRNXI, position: 5, record: 4, type: real, units: h, meaning: hour requirement for autumn leaf-off (spread to VRNX per branch), read_at: "f77src/ecosys_core/readq.f:112", constraint: {rule: "per-branch value capped at 4380 for IWTYP=0 perennials", citation: "f77src/ecosys_core/readq.f:589"}}
+          - {name: WDLF, position: 6, record: 4, type: real, units: ratio, meaning: leaf length to width ratio, read_at: "f77src/ecosys_core/readq.f:112", constraint: null}
+          - {name: PB, position: 7, record: 4, type: real, units: null, meaning: nonstructural C concentration needed for branching, read_at: "f77src/ecosys_core/readq.f:112", constraint: null}
+      - record: 5
+        read_at: f77src/ecosys_core/readq.f:113-114
+        read_mode: list-directed
+        values_consumed: 4
+        fields:
+          - {name: GROUPX, position: 1, record: 5, type: real, units: nodes, meaning: node number for floral initiation (maturity group); GROUPI = GROUPX (/25 if IBTYP not 0) - XTLI, read_at: "f77src/ecosys_core/readq.f:113", constraint: null}
+          - {name: XTLI, position: 2, record: 5, type: real, units: nodes, meaning: node number at planting (/25 if IBTYP not 0), read_at: "f77src/ecosys_core/readq.f:113", constraint: null}
+          - {name: XDL, position: 3, record: 5, type: real, units: h, meaning: critical photoperiod; <0 replaced by the site maximum day length, read_at: "f77src/ecosys_core/readq.f:113", constraint: {rule: "<0 sentinel means site maximum day length", citation: "f77src/ecosys_core/readq.f:583-585"}}
+          - {name: XPPD, position: 4, record: 5, type: real, units: node h-1, meaning: photoperiod sensitivity, read_at: "f77src/ecosys_core/readq.f:114", constraint: null}
+      - record: 6
+        read_at: f77src/ecosys_core/readq.f:129
+        read_mode: list-directed
+        values_consumed: 3
+        fields:
+          - {name: SLA1, position: 1, record: 6, type: real, units: m2 g-1, meaning: growth in leaf area vs mass, read_at: "f77src/ecosys_core/readq.f:129", constraint: null}
+          - {name: SSL1, position: 2, record: 6, type: real, units: m g-1, meaning: growth in petiole length vs mass, read_at: "f77src/ecosys_core/readq.f:129", constraint: null}
+          - {name: SNL1, position: 3, record: 6, type: real, units: m g-1, meaning: growth in internode length vs mass, read_at: "f77src/ecosys_core/readq.f:129", constraint: null}
+      - record: 7
+        read_at: f77src/ecosys_core/readq.f:130-131
+        read_mode: list-directed
+        values_consumed: 7
+        fields:
+          - {name: "CLASS(1)", position: 1, record: 7, type: real, units: fraction, meaning: fraction of leaf area in 0-22.5 degree inclination class, read_at: "f77src/ecosys_core/readq.f:130", constraint: null}
+          - {name: "CLASS(2)", position: 2, record: 7, type: real, units: fraction, meaning: fraction of leaf area in 45 degree class, read_at: "f77src/ecosys_core/readq.f:130", constraint: null}
+          - {name: "CLASS(3)", position: 3, record: 7, type: real, units: fraction, meaning: fraction of leaf area in 67.5 degree class, read_at: "f77src/ecosys_core/readq.f:130", constraint: null}
+          - {name: "CLASS(4)", position: 4, record: 7, type: real, units: fraction, meaning: fraction of leaf area in 90 degree class, read_at: "f77src/ecosys_core/readq.f:130", constraint: null}
+          - {name: CFI, position: 5, record: 7, type: real, units: null, meaning: initial clumping factor, read_at: "f77src/ecosys_core/readq.f:130", constraint: null}
+          - {name: ANGBR, position: 6, record: 7, type: real, units: degrees, meaning: stem angle from horizontal (replaced by its sine), read_at: "f77src/ecosys_core/readq.f:130", constraint: null}
+          - {name: ANGSH, position: 7, record: 7, type: real, units: degrees, meaning: petiole angle from horizontal (replaced by its sine), read_at: "f77src/ecosys_core/readq.f:131", constraint: null}
+      - record: 8
+        read_at: f77src/ecosys_core/readq.f:132-133
+        read_mode: list-directed
+        values_consumed: 6
+        fields:
+          - {name: STMX, position: 1, record: 8, type: real, units: number, meaning: maximum potential seed number from pre-anthesis stalk growth, read_at: "f77src/ecosys_core/readq.f:132", constraint: null}
+          - {name: SDMX, position: 2, record: 8, type: real, units: number, meaning: maximum seed number per STMX, read_at: "f77src/ecosys_core/readq.f:132", constraint: null}
+          - {name: GRMX, position: 3, record: 8, type: real, units: g, meaning: maximum seed size per SDMX, read_at: "f77src/ecosys_core/readq.f:132", constraint: null}
+          - {name: GRDM, position: 4, record: 8, type: real, units: g C, meaning: seed size at planting; initial plant C = GRDM * plants per cell, read_at: "f77src/ecosys_core/readq.f:133", constraint: null}
+          - {name: GFILL, position: 5, record: 8, type: real, units: g seed-1 h-1, meaning: grain filling rate at 25 C, read_at: "f77src/ecosys_core/readq.f:133", constraint: null}
+          - {name: WTSTDI, position: 6, record: 8, type: real, units: g C m-2, meaning: dead standing biomass at planting (first scene of a non-resumed run only), read_at: "f77src/ecosys_core/readq.f:133", constraint: null}
+      - record: 9
+        read_at: f77src/ecosys_core/readq.f:144-146
+        read_mode: list-directed
+        values_consumed: 8
+        extra_values_in_shipped_samples: 1
+        fields:
+          - {name: "RRAD1M(1)", position: 1, record: 9, type: real, units: m, meaning: radius of primary roots, read_at: "f77src/ecosys_core/readq.f:144", constraint: null}
+          - {name: "RRAD2M(1)", position: 2, record: 9, type: real, units: m, meaning: radius of secondary roots, read_at: "f77src/ecosys_core/readq.f:144", constraint: null}
+          - {name: "PORT(1)", position: 3, record: 9, type: real, units: m3 m-3, meaning: root porosity, read_at: "f77src/ecosys_core/readq.f:144", constraint: null}
+          - {name: PR, position: 4, record: 9, type: real, units: g C g C-1, meaning: nonstructural C concentration needed for root branching, read_at: "f77src/ecosys_core/readq.f:145", constraint: null}
+          - {name: "RSRR(1)", position: 5, record: 9, type: real, units: m2 MPa-1 h-1, meaning: radial root resistivity, read_at: "f77src/ecosys_core/readq.f:145", constraint: null}
+          - {name: "RSRA(1)", position: 6, record: 9, type: real, units: m2 MPa-1 h-1, meaning: axial root resistivity, read_at: "f77src/ecosys_core/readq.f:145", constraint: null}
+          - {name: PTSHT, position: 7, record: 9, type: real, units: null, meaning: rate constant for equilibrating shoot-root nonstructural C concentration, read_at: "f77src/ecosys_core/readq.f:146", constraint: null}
+          - {name: RTFQ, position: 8, record: 9, type: real, units: m-1, meaning: root branching frequency, read_at: "f77src/ecosys_core/readq.f:146", constraint: null}
+          - {name: null, position: 9, record: 9, type: real, units: null, meaning: "UNKNOWN (present in every shipped sample, value 250.0, not read by this commit)", read_at: null, constraint: {rule: "ignored; a writer should emit 8 values", citation: "f77src/ecosys_core/readq.f:144-146"}}
+      - record: 10
+        read_at: f77src/ecosys_core/readq.f:154
+        read_mode: list-directed
+        values_consumed: 3
+        fields:
+          - {name: "UPMXZH(1)", position: 1, record: 10, type: real, units: g m-2 h-1, meaning: NH4 maximum uptake rate, read_at: "f77src/ecosys_core/readq.f:154", constraint: null}
+          - {name: "UPKMZH(1)", position: 2, record: 10, type: real, units: uM, meaning: NH4 uptake Km, read_at: "f77src/ecosys_core/readq.f:154", constraint: null}
+          - {name: "UPMNZH(1)", position: 3, record: 10, type: real, units: uM, meaning: NH4 minimum concentration for uptake, read_at: "f77src/ecosys_core/readq.f:154", constraint: null}
+      - record: 11
+        read_at: f77src/ecosys_core/readq.f:155
+        read_mode: list-directed
+        values_consumed: 3
+        fields:
+          - {name: "UPMXZO(1)", position: 1, record: 11, type: real, units: g m-2 h-1, meaning: NO3 maximum uptake rate, read_at: "f77src/ecosys_core/readq.f:155", constraint: null}
+          - {name: "UPKMZO(1)", position: 2, record: 11, type: real, units: uM, meaning: NO3 uptake Km, read_at: "f77src/ecosys_core/readq.f:155", constraint: null}
+          - {name: "UPMNZO(1)", position: 3, record: 11, type: real, units: uM, meaning: NO3 minimum concentration for uptake, read_at: "f77src/ecosys_core/readq.f:155", constraint: null}
+      - record: 12
+        read_at: f77src/ecosys_core/readq.f:156
+        read_mode: list-directed
+        values_consumed: 3
+        fields:
+          - {name: "UPMXPO(1)", position: 1, record: 12, type: real, units: g m-2 h-1, meaning: H2PO4 maximum uptake rate, read_at: "f77src/ecosys_core/readq.f:156", constraint: null}
+          - {name: "UPKMPO(1)", position: 2, record: 12, type: real, units: uM, meaning: H2PO4 uptake Km, read_at: "f77src/ecosys_core/readq.f:156", constraint: null}
+          - {name: "UPMNPO(1)", position: 3, record: 12, type: real, units: uM, meaning: H2PO4 minimum concentration for uptake, read_at: "f77src/ecosys_core/readq.f:156", constraint: null}
+      - record: 13
+        read_at: f77src/ecosys_core/readq.f:164
+        read_mode: list-directed
+        values_consumed: 3
+        fields:
+          - {name: OSMO, position: 1, record: 13, type: real, units: MPa, meaning: leaf osmotic potential at zero leaf water potential, read_at: "f77src/ecosys_core/readq.f:164", constraint: null}
+          - {name: RCS, position: 2, record: 13, type: real, units: null, meaning: shape parameter for stomatal resistance vs leaf turgor potential, read_at: "f77src/ecosys_core/readq.f:164", constraint: null}
+          - {name: RSMX, position: 3, record: 13, type: real, units: s m-1, meaning: cuticular resistance, read_at: "f77src/ecosys_core/readq.f:164", constraint: null}
+      - record: 14
+        read_at: f77src/ecosys_core/readq.f:172-174
+        read_mode: list-directed
+        values_consumed: 9
+        fields:
+          - {name: DMLF, position: 1, record: 14, type: real, units: g g-1, meaning: leaf dry matter C produced per nonstructural C consumed, read_at: "f77src/ecosys_core/readq.f:172", constraint: null}
+          - {name: DMSHE, position: 2, record: 14, type: real, units: g g-1, meaning: petiole growth yield, read_at: "f77src/ecosys_core/readq.f:172", constraint: null}
+          - {name: DMSTK, position: 3, record: 14, type: real, units: g g-1, meaning: stalk growth yield, read_at: "f77src/ecosys_core/readq.f:172", constraint: null}
+          - {name: DMRSV, position: 4, record: 14, type: real, units: g g-1, meaning: stalk reserve growth yield, read_at: "f77src/ecosys_core/readq.f:173", constraint: null}
+          - {name: DMHSK, position: 5, record: 14, type: real, units: g g-1, meaning: husk growth yield, read_at: "f77src/ecosys_core/readq.f:173", constraint: null}
+          - {name: DMEAR, position: 6, record: 14, type: real, units: g g-1, meaning: ear growth yield, read_at: "f77src/ecosys_core/readq.f:173", constraint: null}
+          - {name: DMGR, position: 7, record: 14, type: real, units: g g-1, meaning: grain growth yield, read_at: "f77src/ecosys_core/readq.f:174", constraint: null}
+          - {name: DMRT, position: 8, record: 14, type: real, units: g g-1, meaning: root growth yield, read_at: "f77src/ecosys_core/readq.f:174", constraint: null}
+          - {name: DMND, position: 9, record: 14, type: real, units: g g-1, meaning: nodule bacteria (root or canopy) growth yield, read_at: "f77src/ecosys_core/readq.f:174", constraint: null}
+      - record: 15
+        read_at: f77src/ecosys_core/readq.f:180-182
+        read_mode: list-directed
+        values_consumed: 9
+        fields:
+          - {name: CNLF, position: 1, record: 15, type: real, units: g N g C-1, meaning: leaf N to C ratio, read_at: "f77src/ecosys_core/readq.f:180", constraint: null}
+          - {name: CNSHE, position: 2, record: 15, type: real, units: g N g C-1, meaning: petiole N to C ratio, read_at: "f77src/ecosys_core/readq.f:180", constraint: null}
+          - {name: CNSTK, position: 3, record: 15, type: real, units: g N g C-1, meaning: stalk N to C ratio, read_at: "f77src/ecosys_core/readq.f:180", constraint: null}
+          - {name: CNRSV, position: 4, record: 15, type: real, units: g N g C-1, meaning: stalk reserve N to C ratio, read_at: "f77src/ecosys_core/readq.f:181", constraint: null}
+          - {name: CNHSK, position: 5, record: 15, type: real, units: g N g C-1, meaning: husk N to C ratio, read_at: "f77src/ecosys_core/readq.f:181", constraint: null}
+          - {name: CNEAR, position: 6, record: 15, type: real, units: g N g C-1, meaning: ear N to C ratio, read_at: "f77src/ecosys_core/readq.f:181", constraint: null}
+          - {name: CNGR, position: 7, record: 15, type: real, units: g N g C-1, meaning: grain N to C ratio (also seed N at planting), read_at: "f77src/ecosys_core/readq.f:182", constraint: null}
+          - {name: CNRT, position: 8, record: 15, type: real, units: g N g C-1, meaning: root N to C ratio, read_at: "f77src/ecosys_core/readq.f:182", constraint: null}
+          - {name: CNND, position: 9, record: 15, type: real, units: g N g C-1, meaning: nodule N to C ratio, read_at: "f77src/ecosys_core/readq.f:182", constraint: null}
+      - record: 16
+        read_at: f77src/ecosys_core/readq.f:183-185
+        read_mode: list-directed
+        values_consumed: 9
+        fields:
+          - {name: CPLF, position: 1, record: 16, type: real, units: g P g C-1, meaning: leaf P to C ratio, read_at: "f77src/ecosys_core/readq.f:183", constraint: null}
+          - {name: CPSHE, position: 2, record: 16, type: real, units: g P g C-1, meaning: petiole P to C ratio, read_at: "f77src/ecosys_core/readq.f:183", constraint: null}
+          - {name: CPSTK, position: 3, record: 16, type: real, units: g P g C-1, meaning: stalk P to C ratio, read_at: "f77src/ecosys_core/readq.f:183", constraint: null}
+          - {name: CPRSV, position: 4, record: 16, type: real, units: g P g C-1, meaning: stalk reserve P to C ratio, read_at: "f77src/ecosys_core/readq.f:184", constraint: null}
+          - {name: CPHSK, position: 5, record: 16, type: real, units: g P g C-1, meaning: husk P to C ratio, read_at: "f77src/ecosys_core/readq.f:184", constraint: null}
+          - {name: CPEAR, position: 6, record: 16, type: real, units: g P g C-1, meaning: ear P to C ratio, read_at: "f77src/ecosys_core/readq.f:184", constraint: null}
+          - {name: CPGR, position: 7, record: 16, type: real, units: g P g C-1, meaning: grain P to C ratio (also seed P at planting), read_at: "f77src/ecosys_core/readq.f:185", constraint: null}
+          - {name: CPRT, position: 8, record: 16, type: real, units: g P g C-1, meaning: root P to C ratio, read_at: "f77src/ecosys_core/readq.f:185", constraint: null}
+          - {name: CPND, position: 9, record: 16, type: real, units: g P g C-1, meaning: nodule P to C ratio, read_at: "f77src/ecosys_core/readq.f:185", constraint: null}

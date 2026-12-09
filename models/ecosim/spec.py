@@ -170,10 +170,34 @@ ECOSIM_SPEC = ModelSpec(
         "CAN_GPP_pft", "LAI_xstk_pft", "Root_NONSTC_pft", "GRAIN_C_pft", "LITRf_N_FLX_pft",
     ),
 
+    # ---- Configuration concepts (models/base.py CONCEPT_ROLES; plan 20261112e, Part 4.1) ----
+    # Each site config sets the shared A2MC_MODEL_<ROLE> from the variable named here, on the
+    # next line, and A2MC code reads only the shared name.
+    config_bindings={
+        "BINARY": "A2MC_ECOSIM_BINARY",
+        "MODULES": "A2MC_ECOSIM_MODULES",
+        "RUNTEMPLATE": "A2MC_ECOSIM_RUNTEMPLATE",
+        "PRE_RUN_HOOK": "A2MC_ECOSIM_PRE_RUN_HOOK",
+        "POST_RUN_HOOK": "A2MC_ECOSIM_POST_RUN_HOOK",
+        "BINARY_SHA256": "A2MC_ECOSIM_BINARY_SHA256",
+        "COMMIT": "A2MC_ECOSIM_COMMIT",
+    },
+
+    # ---- Setup inputs (tools/setup_fingerprint.py): the base namelist, which names the forcing
+    # and every input file and sets the run's periods, and the four parameter surfaces' base
+    # files. A forcing file named in the namelist is caught when its name changes there, not
+    # when its contents change under the same name. ----
+    setup_inputs=("A2MC_ECOSIM_BASE_NAMELIST", "A2MC_BASE_PARAM_FILE", "A2MC_SECONDARY_PARAM_FILE",
+                  "A2MC_BASE_PARAM_FILE_3", "A2MC_BASE_PARAM_FILE_4"),
+
     # ---- Declared non-applicability (tools/validate_adapter_parity.py) ----
     # Fields the ATS and PFLOTRAN adapters populate and EcoSIM legitimately leaves
     # empty, stated here so "not applicable" is distinguishable from "forgotten".
     spec_na={
+        "config_not_applicable":
+            "EcoSIM binds every configuration concept, including BINARY_SHA256, which its job "
+            "scripts check against the binary when a job starts. EXPIRES IF: a concept is added "
+            "to CONCEPT_ROLES that EcoSIM has no variable for, which then belongs here instead.",
         "external_symbol_names":
             "self-contained model. EcoSIM is standalone Fortran with no host framework, "
             "so every symbol its wiki names should resolve in EcoSIM's own source and an "

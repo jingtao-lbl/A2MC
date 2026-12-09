@@ -13,13 +13,16 @@
 # existed the submit path silently degraded to a dry run that wrote synthetic job
 # ids and launched nothing.
 #
-# SELECTED BY `A2MC_EXEC_MODE=local`. The HPC path is untouched and remains the
-# default: with A2MC_EXEC_MODE unset or `hpc`, nothing here is read.
+# SELECTED BY `A2MC_EXEC_MODE=local`, which the machine config sets on a workstation
+# with no scheduler, such as a Mac; with `hpc`, nothing here is read. Local mode is
+# refused on a machine with a scheduler (models/base.py, exec_mode): there it would
+# run on a login node, and simulations never run on a login node.
 #
 # The toolchain lines are deliberately absent rather than emptied. A workstation's
 # compiler environment is whatever built the binary, and a `module` command usually
-# does not exist at all. Set A2MC_ECOSIM_PRE_RUN in the config if your build needs a
-# `conda activate` or a LD_LIBRARY_PATH; it is rendered into {{PRE_RUN_HOOK}} below.
+# does not exist at all. If your build needs a `conda activate` or a LD_LIBRARY_PATH, set
+# A2MC_ECOSIM_PRE_RUN_HOOK in the site config and bind A2MC_MODEL_PRE_RUN_HOOK from it on the
+# next line; the backend renders A2MC_MODEL_PRE_RUN_HOOK into {{PRE_RUN_HOOK}} below.
 
 set -euo pipefail
 

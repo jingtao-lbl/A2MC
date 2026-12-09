@@ -120,3 +120,40 @@ def test_counters_are_set_before_the_stem_is_minted():
     assert i_counters < i_stem < i_dir or i_counters < i_dir, (
         "set_iteration_context() must precede topic_stem()/topic_artifact_dir(); the stem carries "
         "r{RR}_c{EE}_iter{II} and mints them from whatever the logger holds at call time")
+
+
+# ---- a living log keeps its stem across days (memory/dev_logs_adapterkit/20261020a_*) -------------
+
+def _site(tmp_path):
+    site = tmp_path / "Toy_Case"
+    (site / "memory" / "logs").mkdir(parents=True)
+    (site / "memory" / "phase_results").mkdir(parents=True)
+    return site
+
+
+def test_a_payload_stem_from_an_earlier_day_is_rewritten_not_minted_again(tmp_path, payload):
+    """FAILURE 5: a Phase-5 log written at submission and rewritten when its results land on a later
+    day got a new date-letter stem, splitting one phase across two logs and two folders."""
+    site = _site(tmp_path)
+    first = run(["--phase", "3", "--payload", str(payload), "--site-dir", str(site)])
+    assert first.returncode == 0, first.stderr
+    today_stem = next((site / "memory" / "logs").glob("*.md")).stem
+    old_stem = "20200101a" + today_stem[9:]
+    (site / "memory" / "logs" / (today_stem + ".md")).rename(site / "memory" / "logs" / (old_stem + ".md"))
+    (site / "memory" / "phase_results" / today_stem).rename(site / "memory" / "phase_results" / old_stem)
+    p2 = tmp_path / "payload2.py"
+    p2.write_text(PAYLOAD + 'STEM = "%s"\n' % old_stem)
+    second = run(["--phase", "3", "--payload", str(p2), "--site-dir", str(site)])
+    assert second.returncode == 0, second.stderr
+    logs = sorted(x.stem for x in (site / "memory" / "logs").glob("*.md"))
+    assert logs == [old_stem], "the pinned stem must be rewritten in place, not a second log minted: %s" % logs
+    assert sorted(x.name for x in (site / "memory" / "phase_results").iterdir()) == [old_stem]
+
+
+def test_a_payload_stem_that_disagrees_with_the_title_is_refused(tmp_path, payload):
+    site = _site(tmp_path)
+    p2 = tmp_path / "payload2.py"
+    p2.write_text(PAYLOAD + 'STEM = "20200101a_phase3_diagnosis_r09_c99_iter01_some_other_title"\n')
+    r = run(["--phase", "3", "--payload", str(p2), "--site-dir", str(site)])
+    assert r.returncode != 0 and "does not match" in (r.stderr + r.stdout)
+    assert not list((site / "memory" / "logs").glob("*.md")), "nothing may be written when STEM disagrees"

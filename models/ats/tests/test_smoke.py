@@ -39,7 +39,7 @@ def main() -> int:
 
     # Registration
     check("ats" in registry.list_models(), "ats registered in model registry")
-    check("ats-42b0e940" in registry.list_datasets("ats")["ats"], "ats-42b0e940 dataset registered")
+    check("ats-88356cde" in registry.list_datasets("ats")["ats"], "ats-88356cde dataset registered")
     be = registry.get_model("ats")
     check(be.spec.name == "ats", "backend spec name == 'ats'")
 

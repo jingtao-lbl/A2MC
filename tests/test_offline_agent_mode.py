@@ -200,9 +200,9 @@ class TestAgentSurfaceValidator(unittest.TestCase):
 
         self.assertEqual(_l1("Reach the maintainer at jingtao@lbl.gov.\n"), [],
                          "the published contact address is not a leak")
-        self.assertTrue(_l1("see ~/x\n"),
+        self.assertTrue(_l1("see /global/homes/j/jingtao/x\n"),
                         "a host path must still fire")
-        self.assertTrue(_l1("mail jingtao@lbl.gov about ~/x\n"),
+        self.assertTrue(_l1("mail jingtao@lbl.gov about /global/homes/j/jingtao/x\n"),
                         "stripping the address must NOT mask a host path on the same line")
 
     def test_fallback_drops_dot_dirs_but_still_catches_real_leaks(self):
@@ -225,7 +225,7 @@ class TestAgentSurfaceValidator(unittest.TestCase):
             (sk / "SKILL.md").write_text(head + "# body\n")
             ck = sk / ".ipynb_checkpoints"
             ck.mkdir()
-            (ck / "SKILL-checkpoint.md").write_text("leak ~/stale\n")
+            (ck / "SKILL-checkpoint.md").write_text("leak /pscratch/sd/j/jingtao/stale\n")
 
             codes = {(f.level, f.code) for f in validate_agent_surface(d)}
             self.assertNotIn(("ERROR", "L1"), codes,
@@ -234,7 +234,7 @@ class TestAgentSurfaceValidator(unittest.TestCase):
                           "the non-git fallback must announce itself, not degrade silently")
 
             # ...and the scan must still be live for the file that actually ships.
-            (sk / "SKILL.md").write_text(head + "leak ~/real\n")
+            (sk / "SKILL.md").write_text(head + "leak /pscratch/sd/j/jingtao/real\n")
             codes = {(f.level, f.code) for f in validate_agent_surface(d)}
             self.assertIn(("ERROR", "L1"), codes,
                           "a real leak in the live SKILL.md must still fire on the fallback")
@@ -249,7 +249,7 @@ class TestAgentSurfaceValidator(unittest.TestCase):
         (d / "docs/a2mc_reference").mkdir(parents=True)
         (d / "AGENTS.md").write_text(
             "# A\nsee [cat](docs/a2mc_reference/skills_catalog.md)\n"
-            "leak ~/x\n[dead](nope/missing.md)\n"
+            "leak /pscratch/sd/j/jingtao/x\n[dead](nope/missing.md)\n"
         )
         (d / ".claude/skills/goodskill/SKILL.md").write_text(
             "---\nname: wrongname\ndescription: d\n"

@@ -30,7 +30,13 @@ last in-place patch):
   W2  WIKI    the generated pages reference/calibration_parameter_source_map.md,
               curated_output_source_map.md and curated_mechanism_index.md are current: each is
               byte-identical to what tools/ecosim_param_source_map.py produces now.
-Exit 1 on any failure. --only S1,G1,... restricts the checks (e.g. before the wiki exists).
+Exit 0 clean, 1 on any failure, 2 when it could not run (no clone holds the profile's commit).
+--only S1,G1,... restricts the checks (e.g. before the wiki exists).
+
+THE CHECKOUT is any clone that holds the profile's knowledge-base commit (`find_checkout` in
+`tools/kb_profile.py`): --model-path, then $A2MC_MODEL_PATH, then every checkout a tracked site config
+names. The source is read at that commit through git, so the clone's own checked-out branch does
+not matter, and a run needs no model config sourced.
 
 Run:
   python tools/check_ecosim_tested_params_in_kb.py \\
@@ -52,7 +58,7 @@ import yaml
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
-from tools.kb_profile import kb_commit  # noqa: E402
+from tools.kb_profile import find_checkout, kb_commit  # noqa: E402
 from tools.ecosim_param_source_map import (Source, active_ecosim_profile, build, file_reads,  # noqa: E402
                                            find_citations, markdown, param_names, resolve_citation,
                                            seed_param_names, annotate_from_seed, outputs_markdown,
@@ -102,21 +108,31 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--param-list", action="append", default=[], required=True)
     ap.add_argument("--profile")
-    ap.add_argument("--model-path", default=os.environ.get("A2MC_MODEL_PATH"))
+    ap.add_argument("--model-path", help="a checkout to try first (default: find_checkout's search)")
     ap.add_argument("--only", help="comma-separated subset of " + ",".join(ALL_CHECKS))
     a = ap.parse_args()
     only = set((a.only or ",".join(ALL_CHECKS)).split(","))
-    if not a.model_path:
-        print("ERROR: no --model-path and $A2MC_MODEL_PATH is unset", file=sys.stderr)
-        return 2
     if a.profile:
         prof, ms = a.profile, json.loads((REPO / "rag/milestones.json").read_text())["milestones"][a.profile]
     else:
-        prof, ms = active_ecosim_profile(REPO, a.model_path)
+        try:
+            prof, ms = active_ecosim_profile(REPO, a.model_path)
+        except SystemExit as e:     # no registered profile covers the checkout's commit
+            print(f"NOT CHECKED: {str(e).replace('ERROR: ', '', 1)}")
+            return 2
+    missing = [x for x in a.param_list if not Path(x).is_file()]
+    if missing:
+        print(f"NOT CHECKED: no parameter list at {', '.join(missing)}")
+        return 2
     commit = kb_commit(ms)          # the base binary's commit, or its last in-place patch
+    checkout, tried = find_checkout(ms, a.model_path, REPO)
+    if not checkout:
+        print(f"NOT CHECKED: no clone holds {(commit or '?')[:8]}, the commit profile {prof} describes. "
+              f"Tried: {', '.join(tried) or 'none'}. Pass --model-path to a clone that holds it.")
+        return 2
     names = param_names(a.param_list)
-    src = Source(a.model_path, commit)
-    smap = build(a.model_path, commit, names)
+    src = Source(checkout, commit)
+    smap = build(checkout, commit, names)
     seed = yaml.safe_load((REPO / ms["curated_yaml_path"]).read_text())
     seedp = seed.get("parameters") or {}
     nodes, out = graph_index(REPO / "rag/graphs" / f"{prof}.json")
@@ -191,7 +207,7 @@ def main() -> int:
             lists = re.findall(r"`([^`]+\.csv)`", head)
             extra = re.findall(r"`--param ([A-Za-z0-9_]+)`", head)
             names_ = [n for sd in seeds for n in seed_param_names(str(REPO / sd))]
-            built = build(a.model_path, commit,
+            built = build(checkout, commit,
                           list(dict.fromkeys(names_ + param_names(lists) + extra)))
             for sd in seeds:
                 annotate_from_seed(built, str(REPO / sd))

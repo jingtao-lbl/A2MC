@@ -8,6 +8,10 @@ modes:
   nutrient_pathway: any
   scope: [calibration]
   summary: "Query the three KB tiers network-first (tools/kb_network.py), then confirm in source. Every model."
+gates:                     # the checkers that judge this skill's steps; the field runs nothing
+  - tool: tools/check_param_branch_sites.py   # the source-read reminder names it for EcoSIM source (T6.2)
+    when: source-read
+    blocks: false
 ---
 
 # query-knowledge-base — the knowledge base first, the source to confirm
@@ -69,6 +73,8 @@ print(r.find_parameters_for_output('<O>'))"
 
 Open the code locations the artifact lists under "Then the source", which the knowledge base itself cites. Confirm the mechanism the network describes; do not learn it from source first. **If the source contradicts the knowledge base, that is a knowledge-base defect**: say so in the log and route it to the build side (a wiki claim to `generate-codebase-wiki`, a seed relation to `inject-knowledge` or `wire-knowledge-graph`, a patch for a source change to `generate-codebase-wiki` Workflow P). A parameter description can be wrong too; the equation is the authority ([[feedback_param_description_can_lie_verify_in_source]]).
 
+**Cite the routine, not only the line, when a type flag selects the branch.** A parameter a model reads in more than one routine (C3 or C4 photosynthesis, a growth habit, a phenology type) has one line per branch, and the first grep hit is a coin flip. For EcoSIM, list every routine and the case's type flags with `python tools/check_param_branch_sites.py <PARAM> --model-path <checkout> --pft-file <the case's parameter file>` (a non-zero exit means more than one routine reads it), resolve which one this case's flags select, and cite that routine. The source-read reminder names the command the first time EcoSIM source is read in a session (step 4 of [[feedback_param_description_can_lie_verify_in_source]]).
+
 ## Step 4 — record it in the log
 
 In the phase log, or for a forensics finding whichever calibration log it lands in:
@@ -81,7 +87,7 @@ A sentence saying the knowledge base was consulted is not evidence that it was: 
 
 ## Where each tier lives, per model
 
-| | FATES / ELM | adapter models (EcoSIM, PFLOTRAN, ATS) |
+| | FATES / ELM | adapter models (EcoSIM, PFLOTRAN, ATS, DVM-DOS-TEM) |
 |---|---|---|
 | Tier 1 wiki | `docs/fates-knowledge-base/<fates_wiki_subdir>/`, `docs/elm-knowledge-base/<elm_wiki_subdir>/` | `<knowledge_base_dir>/<model_wiki_subdir>/` |
 | Tier 2 graph | `rag/graphs/<profile>.json` | `rag/graphs/<profile>.json` |
@@ -96,7 +102,7 @@ The paths in angle brackets are fields of the profile's entry in `rag/milestones
 ## Guardrails
 
 - **All three tiers, every time.** The answer from the first tier that responds is not the full picture.
-- **A gap is a finding.** Record it; do not paper over it by reading source and moving on. In a calibration cycle, a link the source confirms and the graph lacks is staged in the cycle report's `graph_gap_candidates.yaml` (`write-report` item 5; `tools/graph_gaps.py`) for human review, and drawn in the report's mechanism graph (`tools/plot_kb_network.py`).
+- **A gap is a finding.** Record it; do not paper over it by reading source and moving on. In a calibration cycle, a link the source confirms and the graph lacks is staged in the cycle report's `graph_gap_candidates.yaml` (`write-report` item 5; `tools/graph_gaps.py`), reviewed and promoted by the agent at cycle end, and drawn in the report's mechanism graph (`tools/plot_kb_network.py`).
 - **Tier 3 is read here and written elsewhere.** A conclusion reached in this session goes to memory only after a Phase 5 test verifies it and a human curates it ([[feedback_no_kb_injection_before_verified_test]]).
 - **The profile is resolved, never typed** (`tools/kb_profile.py`).
 

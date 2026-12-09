@@ -119,7 +119,7 @@
       "node_type": "Mechanism",
       "name": "Turgor_Based_Stomatal_Stress",
       "description": "Stomatal resistance is the CO2-gradient-over-carboxylation resistance at a prescribed Ci:Ca (FCO2), bounded by a minimum and by the cuticular resistance (RSMX), and moved toward the cuticular value by EXP(-canopy turgor/RCS); turgor comes from canopy water potential and an osmotic potential set by OSMO and nonstructural solutes. The same stress sets photosynthesis (RSL, non-stomatal factor) and the transpiration resistance.",
-      "code_location": "f90src/Plant_bgc/StomatesMod.F90:268 (StomatalDynamics); f90src/Plant_bgc/StomatesMod.F90:1059-1065 (PhotoActivePFT); f90src/Plant_bgc/GrosubsMod.F90:548-556 (StagePlantForGrowth); f90src/Plant_bgc/PlantMathFuncMod.F90:69-72 (update_osmo_turg_pressure); f90src/Plant_bgc/PlantMathFuncMod.F90:569-570 (CalcStomataResist4H2O); f90src/Plant_bgc/PhotoSynsMod.F90:139-152 (ComputeGPP_C3); f90src/Plant_bgc/UptakesMod.F90:899 (CanopyEnergyH2OIter_func); f90src/Plant_bgc/InitPlantMod.F90:189-190 (InitShootGrowth)",
+      "code_location": "f90src/Plant_bgc/StomatesMod.F90:268 (StomatalDynamics); f90src/Plant_bgc/StomatesMod.F90:1059-1065 (PhotoActivePFT); f90src/Plant_bgc/GrosubsMod.F90:549-557 (StagePlantForGrowth); f90src/Plant_bgc/PlantMathFuncMod.F90:69-72 (update_osmo_turg_pressure); f90src/Plant_bgc/PlantMathFuncMod.F90:569-570 (CalcStomataResist4H2O); f90src/Plant_bgc/PhotoSynsMod.F90:139-152 (ComputeGPP_C3); f90src/Plant_bgc/UptakesMod.F90:900 (CanopyEnergyH2OIter_func); f90src/Plant_bgc/InitPlantMod.F90:189-190 (InitShootGrowth)",
       "module": null,
       "id": "mechanism:Turgor_Based_Stomatal_Stress"
     },
@@ -167,7 +167,7 @@
       "node_type": "Mechanism",
       "name": "Prescribed_Tissue_Stoichiometry",
       "description": "Prescribed organ N:C and P:C used to price and build new growth: leaf and sheath ratios after emergence (root ratios before), stalk, reserve (also for the grain partition), husk and ear exactly; leaf ratios are maxima scaled by nonstructural N,P status.",
-      "code_location": "f90src/Plant_bgc/GrosubsMod.F90:463-468 (StagePlantForGrowth); f90src/Plant_bgc/PlantBranchMod.F90:392-408 (BranchBiomAllocate); f90src/Plant_bgc/PlantBranchMod.F90:517-533 (UpdateBranchAllometry); f90src/Plant_bgc/PlantBranchMod.F90:542-552 (UpdateBranchAllometry)",
+      "code_location": "f90src/Plant_bgc/GrosubsMod.F90:464-469 (StagePlantForGrowth); f90src/Plant_bgc/PlantBranchMod.F90:392-408 (BranchBiomAllocate); f90src/Plant_bgc/PlantBranchMod.F90:517-533 (UpdateBranchAllometry); f90src/Plant_bgc/PlantBranchMod.F90:542-552 (UpdateBranchAllometry)",
       "module": null,
       "id": "mechanism:Prescribed_Tissue_Stoichiometry"
     },
@@ -175,7 +175,7 @@
       "node_type": "Mechanism",
       "name": "Root_Hydraulic_Architecture",
       "description": "Root radii and porosity set root length, surface and volume per unit C; radial (RSRR), fine-root axial (ARSRA, RVSR, RRAD2M), primary axial (ARSRA, RVSR) and stalk axial (RSSA) resistances in series with a soil resistance give each rooted layer's conductance for water uptake; layers act in parallel.",
-      "code_location": "f90src/Plant_bgc/UptakesMod.F90:1279-1280 (CalcPlantHydroResistance); f90src/Plant_bgc/UptakesMod.F90:1290-1291 (CalcPlantHydroResistance); f90src/Plant_bgc/UptakesMod.F90:1302-1316 (CalcPlantHydroResistance); f90src/Plant_bgc/UptakesMod.F90:1324-1335 (CalcPlantHydroResistance); f90src/Ecosim_mods/StartqMod.F90:580-583 (InitPlantPhenoMorphoBio); f90src/Ecosim_mods/StartqMod.F90:536-549 (InitDimensionsandUptake); f90src/Plant_bgc/UptakesMod.F90:985-993 (CanopyEnergyH2OIter_func)",
+      "code_location": "f90src/Plant_bgc/UptakesMod.F90:1282-1283 (CalcPlantHydroResistance); f90src/Plant_bgc/UptakesMod.F90:1293-1294 (CalcPlantHydroResistance); f90src/Plant_bgc/UptakesMod.F90:1305-1319 (CalcPlantHydroResistance); f90src/Plant_bgc/UptakesMod.F90:1327-1338 (CalcPlantHydroResistance); f90src/Ecosim_mods/StartqMod.F90:580-583 (InitPlantPhenoMorphoBio); f90src/Ecosim_mods/StartqMod.F90:536-549 (InitDimensionsandUptake); f90src/Plant_bgc/UptakesMod.F90:986-994 (CanopyEnergyH2OIter_func)",
       "module": null,
       "id": "mechanism:Root_Hydraulic_Architecture"
     },
@@ -191,7 +191,7 @@
       "node_type": "Mechanism",
       "name": "Root_Growth_Allocation",
       "description": "Per layer and structural axis, root nonstructural C is oxidised at VMXCSpec (temperature, root water potential, root N/P status, grain-fill downregulation), maintenance is paid on structural N, the remainder drives growth limited by nonstructural N and P through FNP; growth yield DMRT converts consumed C to structure; RTFQ sets new fine-root axes; PR gates new structural axes.",
-      "code_location": "f90src/Plant_bgc/RootMod.F90:1577 (GrowRootMycoAxes); f90src/Plant_bgc/RootMod.F90:1599 (GrowRootMycoAxes); f90src/Plant_bgc/RootMod.F90:688-758 (Grow2ndRootAxes); f90src/Plant_bgc/RootMod.F90:829-847 (Grow2ndRootAxes); f90src/Plant_bgc/RootMod.F90:1889-1997 (Grow1stRootElongZoneLayL); f90src/Plant_bgc/RootMod.F90:5732-5802 (SummarizeRootSink); f90src/Plant_bgc/PlantPhenolMod.F90:374-379 (root_shoot_branching); f90src/Plant_bgc/GrosubsMod.F90:514-533 (StagePlantForGrowth)",
+      "code_location": "f90src/Plant_bgc/RootMod.F90:1577 (GrowRootMycoAxes); f90src/Plant_bgc/RootMod.F90:1599 (GrowRootMycoAxes); f90src/Plant_bgc/RootMod.F90:688-758 (Grow2ndRootAxes); f90src/Plant_bgc/RootMod.F90:829-847 (Grow2ndRootAxes); f90src/Plant_bgc/RootMod.F90:1889-1997 (Grow1stRootElongZoneLayL); f90src/Plant_bgc/RootMod.F90:5732-5802 (SummarizeRootSink); f90src/Plant_bgc/PlantPhenolMod.F90:374-379 (root_shoot_branching); f90src/Plant_bgc/GrosubsMod.F90:515-534 (StagePlantForGrowth)",
       "module": null,
       "id": "mechanism:Root_Growth_Allocation"
     },
@@ -271,7 +271,7 @@
       "node_type": "Mechanism",
       "name": "Plant_Autotrophic_Respiration",
       "description": "Per branch, nonstructural C is oxidised at VMXC times the canopy growth temperature function, N/P status, grain fill and water status; maintenance RmSpecPlant*TFN5*structural N is paid first; the surplus, scaled by turgor, is growth respiration limited by nonstructural N and P through the growth-respiration quotient; the deficit triggers remobilization. Pre-emergence branches, roots and nodules use layer temperature functions; all terms, plus C4 leakage and grazing, accumulate negative in Eco_AutoR_CumYr_col.",
-      "code_location": "f90src/Plant_bgc/PlantBranchMod.F90:3191-3192 (ComputRAutoAfEmergence); f90src/Plant_bgc/PlantBranchMod.F90:3205-3209 (ComputRAutoAfEmergence); f90src/Plant_bgc/PlantBranchMod.F90:3220-3246 (ComputRAutoAfEmergence); f90src/Plant_bgc/PlantBranchMod.F90:3288-3296 (ComputRAutoAfEmergence); f90src/Plant_bgc/PlantBranchMod.F90:3381-3397 (ComputRAutoB4Emergence); f90src/Plant_bgc/PlantBranchMod.F90:3492-3497 (ComputRAutoB4Emergence); f90src/Plant_bgc/PlantBranchMod.F90:512-516 (UpdateBranchAllometry); f90src/Plant_bgc/GrosubsMod.F90:501-507 (StagePlantForGrowth); f90src/Plant_bgc/PlantMathFuncMod.F90:166-177 (calc_plant_maint_tempf); f90src/Plant_bgc/UptakesMod.F90:1619-1624 (SetCanopyGrowthFuncs); f90src/Plant_bgc/PlantNonstElmDynMod.F90:442-443 (ShootRootElmTransfer); f90src/Plant_bgc/PlantBranchMod.F90:3820-3829 (RemobilizeBranch)",
+      "code_location": "f90src/Plant_bgc/PlantBranchMod.F90:3191-3192 (ComputRAutoAfEmergence); f90src/Plant_bgc/PlantBranchMod.F90:3205-3209 (ComputRAutoAfEmergence); f90src/Plant_bgc/PlantBranchMod.F90:3220-3246 (ComputRAutoAfEmergence); f90src/Plant_bgc/PlantBranchMod.F90:3288-3296 (ComputRAutoAfEmergence); f90src/Plant_bgc/PlantBranchMod.F90:3381-3397 (ComputRAutoB4Emergence); f90src/Plant_bgc/PlantBranchMod.F90:3492-3497 (ComputRAutoB4Emergence); f90src/Plant_bgc/PlantBranchMod.F90:512-516 (UpdateBranchAllometry); f90src/Plant_bgc/GrosubsMod.F90:502-508 (StagePlantForGrowth); f90src/Plant_bgc/PlantMathFuncMod.F90:166-177 (calc_plant_maint_tempf); f90src/Plant_bgc/UptakesMod.F90:1622-1627 (SetCanopyGrowthFuncs); f90src/Plant_bgc/PlantNonstElmDynMod.F90:442-443 (ShootRootElmTransfer); f90src/Plant_bgc/PlantBranchMod.F90:3820-3829 (RemobilizeBranch)",
       "module": null,
       "id": "mechanism:Plant_Autotrophic_Respiration"
     },
@@ -279,7 +279,7 @@
       "node_type": "Mechanism",
       "name": "Leaf_Area_Expansion",
       "description": "Organ geometry from new mass: leaf area grows by EtiolationCoeff*SLA1*dMC**SLA2*turgor per unit leaf C, where dMC is the per-plant leaf C of the growing node; sheath and internode lengths follow the same form with SSL1/SSL2 and SNL1/SNL2. Growth is spread over the concurrently growing nodes.",
-      "code_location": "f90src/Plant_bgc/PlantBranchMod.F90:3578-3582 (GrowLeavesOnBranch); f90src/Plant_bgc/PlantBranchMod.F90:3662-3665 (GrowPetolShethOnBranch); f90src/Plant_bgc/PlantBranchMod.F90:3731-3733 (GrowStalkOnBranch); f90src/Plant_bgc/PlantBranchMod.F90:426-429 (BranchBiomAllocate); f90src/Plant_bgc/GrosubsMod.F90:546 (StagePlantForGrowth)",
+      "code_location": "f90src/Plant_bgc/PlantBranchMod.F90:3578-3582 (GrowLeavesOnBranch); f90src/Plant_bgc/PlantBranchMod.F90:3662-3665 (GrowPetolShethOnBranch); f90src/Plant_bgc/PlantBranchMod.F90:3731-3733 (GrowStalkOnBranch); f90src/Plant_bgc/PlantBranchMod.F90:426-429 (BranchBiomAllocate); f90src/Plant_bgc/GrosubsMod.F90:547 (StagePlantForGrowth)",
       "module": null,
       "id": "mechanism:Leaf_Area_Expansion"
     },
@@ -303,7 +303,7 @@
       "node_type": "Mechanism",
       "name": "Plant_Mass_Balance_And_Root_Clamp",
       "description": "Hourly per-PFT C, N, P budget check that aborts the run on error, plus the balance-only root totals that cover layer MaxNumRootLays+1, the default-off root-clamp conservation switch and the default-off dying-stand guard.",
-      "code_location": "f90src/Plant_bgc/PlantBalMod.F90:845-854 (CheckPlantBalanceZ); f90src/Plant_bgc/PlantBalMod.F90:874-877 (CheckPlantBalanceZ); f90src/Plant_bgc/PlantBalMod.F90:905 (CheckPlantBalanceZ); f90src/Plant_bgc/PlantBalMod.F90:630-683 (SumRootPoolsForBalance); f90src/Plant_bgc/PlantBalMod.F90:709-711 (EnterPlantBalance); f90src/Plant_bgc/RootMod.F90:3252-3271 (GrowFibrous1stRootAxes); f90src/Plant_bgc/RootMod.F90:3326-3342 (ChargeRootDeficitUpAxis); f90src/Modelconfig/EcoSIMCtrlMod.F90:41-46 (<module scope>)",
+      "code_location": "f90src/Plant_bgc/PlantBalMod.F90:865-874 (CheckPlantBalanceZ); f90src/Plant_bgc/PlantBalMod.F90:894-897 (CheckPlantBalanceZ); f90src/Plant_bgc/PlantBalMod.F90:925 (CheckPlantBalanceZ); f90src/Plant_bgc/PlantBalMod.F90:637-691 (SumRootPoolsForBalance); f90src/Plant_bgc/PlantBalMod.F90:699-703 (RootAcctLayerEnd); f90src/Plant_bgc/PlantBalMod.F90:729-731 (EnterPlantBalance); f90src/Plant_bgc/RootMod.F90:3252-3271 (GrowFibrous1stRootAxes); f90src/Plant_bgc/RootMod.F90:3326-3342 (ChargeRootDeficitUpAxis); f90src/Modelconfig/EcoSIMCtrlMod.F90:41-46 (<module scope>)",
       "module": null,
       "id": "mechanism:Plant_Mass_Balance_And_Root_Clamp"
     },
@@ -319,7 +319,7 @@
       "node_type": "Mechanism",
       "name": "Soil_Mineral_N_P_Supply_To_Roots",
       "description": "Roots take NH4, NO3 and H2PO4 from the same soil solution pools the microbes exchange with, each uptaker limited to its share of the previous hour's total root plus microbial demand; uptake leaves the soil as a solute sink and enters root nonstructural N and P.",
-      "code_location": "f90src/Plant_bgc/NutUptakeMod.F90:1255-1275 (UptakeMineralNitrogen); f90src/Plant_bgc/NutUptakeMod.F90:765-818 (UptakeNH4); f90src/Plant_bgc/NutUptakeMod.F90:577-626 (UptakeNO3); f90src/Plant_bgc/NutUptakeMod.F90:1117-1149 (UptakeH2PO4); f90src/Plant_bgc/ExtractsMod.F90:273 (TotalGasandSoluteUptake); f90src/Plant_bgc/ExtractsMod.F90:294-296 (TotalGasandSoluteUptake); f90src/Transport/Nonsalt/InitNoSaltTransportMod.F90:459-466 (StageSoilFluxes); f90src/Plant_bgc/RootMod.F90:5682-5693 (SummarizeRootSink)",
+      "code_location": "f90src/Plant_bgc/NutUptakeMod.F90:1255-1275 (UptakeMineralNitrogen); f90src/Plant_bgc/NutUptakeMod.F90:765-818 (UptakeNH4); f90src/Plant_bgc/NutUptakeMod.F90:577-626 (UptakeNO3); f90src/Plant_bgc/NutUptakeMod.F90:1117-1149 (UptakeH2PO4); f90src/Plant_bgc/ExtractsMod.F90:284 (TotalGasandSoluteUptake); f90src/Plant_bgc/ExtractsMod.F90:305-307 (TotalGasandSoluteUptake); f90src/Transport/Nonsalt/InitNoSaltTransportMod.F90:459-466 (StageSoilFluxes); f90src/Plant_bgc/RootMod.F90:5682-5693 (SummarizeRootSink)",
       "module": null,
       "id": "mechanism:Soil_Mineral_N_P_Supply_To_Roots"
     },
@@ -351,7 +351,7 @@
       "node_type": "Mechanism",
       "name": "Evapotranspiration_Accumulation",
       "description": "ECO_ET_col is the year-to-date sum of hourly ground plus canopy vapour loss, m2mm*QEvap_CumYr_col/AREA, with QEvap_CumYr_col -= VapXAir2GSurf_col + QVegET_col each hour and a reset on day 1; the ground term sums bare-soil, snow and litter vapour exchange over the NPH iterations, the canopy term sums transpiration plus interception evaporation and sublimation over active PFTs.",
-      "code_location": "f90src/Balances/RedistMod.F90:408-410 (HandleSurfaceBoundary); f90src/Modelforc/YearMod.F90:68 (SetAnnualAccumlators); f90src/HydroTherm/SurfPhys/SurfPhysMod.F90:1096 (AccumWaterVaporHeatFluxesM); f90src/HydroTherm/SurfPhys/SurfPhysMod.F90:1596 (SumAftEnergyBalanceM); f90src/Plant_bgc/ExtractsMod.F90:398 (ExtractCanopyFluxes)",
+      "code_location": "f90src/Balances/RedistMod.F90:408-410 (HandleSurfaceBoundary); f90src/Modelforc/YearMod.F90:68 (SetAnnualAccumlators); f90src/HydroTherm/SurfPhys/SurfPhysMod.F90:1096 (AccumWaterVaporHeatFluxesM); f90src/HydroTherm/SurfPhys/SurfPhysMod.F90:1596 (SumAftEnergyBalanceM); f90src/Plant_bgc/ExtractsMod.F90:409 (ExtractCanopyFluxes)",
       "module": null,
       "id": "mechanism:Evapotranspiration_Accumulation"
     },
@@ -359,7 +359,7 @@
       "node_type": "Mechanism",
       "name": "Canopy_Transpiration",
       "description": "Per-PFT transpiration Transpiration_pft = EX*Rb/(Rb+Rs), EX = CdVapCanopyAir*(VPA - VPLeaf) less any interception evaporation already taken, VPLeaf from the Kelvin relation on canopy water potential; Rs from CalcStomataResist4H2O = Rmin + (Rcut - Rmin)*exp(-turgor/RCS); solved jointly with canopy temperature and the root-uptake water balance.",
-      "code_location": "f90src/Plant_bgc/UptakesMod.F90:857 (CanopyEnergyH2OIter_func); f90src/Plant_bgc/UptakesMod.F90:899 (CanopyEnergyH2OIter_func); f90src/Plant_bgc/PlantMathFuncMod.F90:569-570 (CalcStomataResist4H2O); f90src/Plant_bgc/UptakesMod.F90:832 (CanopyEnergyH2OIter_func); f90src/Plant_bgc/PlantMathFuncMod.F90:71-72 (update_osmo_turg_pressure); f90src/Ecosim_mods/StartqMod.F90:176 (InitShootGrowth)",
+      "code_location": "f90src/Plant_bgc/UptakesMod.F90:858 (CanopyEnergyH2OIter_func); f90src/Plant_bgc/UptakesMod.F90:900 (CanopyEnergyH2OIter_func); f90src/Plant_bgc/PlantMathFuncMod.F90:569-570 (CalcStomataResist4H2O); f90src/Plant_bgc/UptakesMod.F90:833 (CanopyEnergyH2OIter_func); f90src/Plant_bgc/PlantMathFuncMod.F90:71-72 (update_osmo_turg_pressure); f90src/Ecosim_mods/StartqMod.F90:176 (InitShootGrowth)",
       "module": null,
       "id": "mechanism:Canopy_Transpiration"
     },
@@ -367,7 +367,7 @@
       "node_type": "Mechanism",
       "name": "Canopy_Interception_Evaporation",
       "description": "Rain and snow are intercepted up to capacities FoliarWatRetcap(IGTYP class) and FoliarSnowRetcap(ISNTYP class) times leaf+stalk area, snow is unloaded by wind and above 270 K; held water evaporates at EX*Rb/(Rb+ResistLeafSurf), first liquid then sublimation of held snow, and condensation goes to the canopy surface as dew.",
-      "code_location": "f90src/HydroTherm/CanopyPhys/CanopyHydroMod.F90:57-63 (CanopyInterceptPrecip); f90src/HydroTherm/CanopyPhys/CanopyHydroMod.F90:69-75 (CanopyInterceptPrecip); f90src/Plant_bgc/UptakesMod.F90:858 (CanopyEnergyH2OIter_func); f90src/Plant_bgc/UptakesMod.F90:876 (CanopyEnergyH2OIter_func); f90src/Plant_bgc/UptakesMod.F90:882-886 (CanopyEnergyH2OIter_func); f90src/Plant_bgc/UptakesMod.F90:1524-1525 (UpdatePlantWaterVars)",
+      "code_location": "f90src/HydroTherm/CanopyPhys/CanopyHydroMod.F90:57-63 (CanopyInterceptPrecip); f90src/HydroTherm/CanopyPhys/CanopyHydroMod.F90:69-75 (CanopyInterceptPrecip); f90src/Plant_bgc/UptakesMod.F90:859 (CanopyEnergyH2OIter_func); f90src/Plant_bgc/UptakesMod.F90:877 (CanopyEnergyH2OIter_func); f90src/Plant_bgc/UptakesMod.F90:883-887 (CanopyEnergyH2OIter_func); f90src/Plant_bgc/UptakesMod.F90:1527-1528 (UpdatePlantWaterVars)",
       "module": null,
       "id": "mechanism:Canopy_Interception_Evaporation"
     },
@@ -415,15 +415,15 @@
       "node_type": "Mechanism",
       "name": "Harvest_Cutting_Partition",
       "description": "Management harvest and cutting. On a management day, at solar noon (grazing and herbivory hourly), each organ group loses the fraction above the cut height times its PFT-level harvest fraction (ECUT11-14), or the population fraction THIN (PCUT); population is scaled by (1 - THIN). Of the removed mass the ecosystem-level fraction (ECUT21-24) is exported (plant disturbance loss, harvest accumulator, NBP debit) and the rest goes to surface litter, or for woody plants partly back to standing dead. Standing dead then decays to surface litter at a fixed hourly rate scaled by the canopy-growth temperature function.",
-      "code_location": "f90src/IOutils/PlantInfoMod.F90:332-349 (ReadPlantMgmtinfo); f90src/Plant_bgc/PlantDisturbsMod.F90:814-816 (RemoveBiomByHarvest); f90src/Plant_bgc/PlantDisturbsMod.F90:837-840 (RemoveBiomByHarvest); f90src/Plant_bgc/PlantDisturbsMod.F90:1719-1729 (HarvestCanopy); f90src/Plant_bgc/PlantDisturbsMod.F90:1127-1138 (CutBranchStalk); f90src/Plant_bgc/PlantDisturbsMod.F90:265-291 (RemoveStandingDead); f90src/Plant_bgc/PlantDisturbsMod.F90:669-680 (ApplyDisturbanceBiomRemoval); f90src/Plant_bgc/PlantDisturbsMod.F90:546-549 (AbvgBiomRemovalByDisturb); f90src/Plant_bgc/PlantDisturbsMod.F90:564-568 (AbvgBiomRemovalByDisturb); f90src/Plant_bgc/PlantDisturbsMod.F90:626-630 (AbvgBiomRemovalByDisturb); f90src/Plant_bgc/PlantDisturbsMod.F90:437-462 (LiterfallByDisturbance); f90src/Plant_bgc/GrosubsMod.F90:206-217 (Live2DeadTransformation)",
+      "code_location": "f90src/IOutils/PlantInfoMod.F90:332-349 (ReadPlantMgmtinfo); f90src/Plant_bgc/PlantDisturbsMod.F90:818-820 (RemoveBiomByHarvest); f90src/Plant_bgc/PlantDisturbsMod.F90:841-844 (RemoveBiomByHarvest); f90src/Plant_bgc/PlantDisturbsMod.F90:1724-1734 (HarvestCanopy); f90src/Plant_bgc/PlantDisturbsMod.F90:1132-1143 (CutBranchStalk); f90src/Plant_bgc/PlantDisturbsMod.F90:268-294 (RemoveStandingDead); f90src/Plant_bgc/PlantDisturbsMod.F90:673-684 (ApplyDisturbanceBiomRemoval); f90src/Plant_bgc/PlantDisturbsMod.F90:549-552 (AbvgBiomRemovalByDisturb); f90src/Plant_bgc/PlantDisturbsMod.F90:567-571 (AbvgBiomRemovalByDisturb); f90src/Plant_bgc/PlantDisturbsMod.F90:630-634 (AbvgBiomRemovalByDisturb); f90src/Plant_bgc/PlantDisturbsMod.F90:440-465 (LiterfallByDisturbance); f90src/Plant_bgc/GrosubsMod.F90:206-217 (Live2DeadTransformation)",
       "module": null,
       "id": "mechanism:Harvest_Cutting_Partition"
     },
     {
       "node_type": "Mechanism",
       "name": "Plant_Death_Root_Litterfall_And_Replanting",
-      "description": "What happens to a plant's root mass when the plant dies, is disturbed, or is replanted. When the roots die, ResetDeadPlant calls SetDeadPlant, LiterFallDeadRoots and LiterFallRootShootStorage, which move the root pools to litter layer by layer, and ResetBranchRootStates then zeroes the root states. Tillage, harvest thinning, annual death and annual termination remove root mass layer by layer too. On a planting day a plant slot that is not active is re-initialised by StartPlants, and InitRootMychorMorphoBio zeroes every root pool over all layers 1..NL. Every one of those removal loops ends at MaxNumRootLays, one layer short of NK = MaxNumRootLays + 1, the deepest layer roots grow into.",
-      "code_location": "f90src/Plant_bgc/LitterFallMod.F90:87-95 (ResetDeadPlant); f90src/Plant_bgc/LitterFallMod.F90:503-517 (LiterFallDeadRoots); f90src/Plant_bgc/LitterFallMod.F90:912 (ResetBranchRootStates); f90src/Plant_bgc/InitPlantMod.F90:114-130 (StartPlants); f90src/Plant_bgc/InitPlantMod.F90:1045-1062 (InitRootMychorMorphoBio); f90src/Plant_bgc/PlantBalMod.F90:484-488 (ZeroGrosub); f90src/Plant_bgc/GrosubsMod.F90:238-245 (Live2DeadTransformation); f90src/Plant_bgc/ExtractsMod.F90:109-117 (ExtractLitterfall)",
+      "description": "What happens to a plant's root mass when the plant dies, is disturbed, or is replanted. When the roots die, ResetDeadPlant calls SetDeadPlant, LiterFallDeadRoots and LiterFallRootShootStorage, which move the root pools to litter layer by layer, and ResetBranchRootStates then zeroes the root states. Tillage, harvest thinning, annual death and annual termination remove root mass layer by layer too. On a planting day a plant slot that is not active is re-initialised by StartPlants, and InitRootMychorMorphoBio zeroes every root pool over all layers 1..NL. Every one of those removal loops ends at RootAcctLayerEnd(), which is MaxNumRootLays by default, one layer short of NK = MaxNumRootLays + 1, the deepest layer roots grow into, so a dead stand's layer-NK roots are erased at replanting with no flux; NK with the default-off namelist switch root_accounting_to_nk on (commit 9136415c), which also carries the hourly litter reset, the litter terms of the plant balance and SumRootBiome to NK and makes ExtractLitterfall read that fixed range instead of the moving MaxSoilLays4Root_pft.",
+      "code_location": "f90src/Plant_bgc/LitterFallMod.F90:89-97 (ResetDeadPlant); f90src/Plant_bgc/LitterFallMod.F90:506-523 (LiterFallDeadRoots); f90src/Plant_bgc/LitterFallMod.F90:922 (ResetBranchRootStates); f90src/Plant_bgc/InitPlantMod.F90:114-130 (StartPlants); f90src/Plant_bgc/InitPlantMod.F90:1045-1062 (InitRootMychorMorphoBio); f90src/Plant_bgc/PlantBalMod.F90:490-494 (ZeroGrosub); f90src/Plant_bgc/GrosubsMod.F90:239-246 (Live2DeadTransformation); f90src/Plant_bgc/ExtractsMod.F90:118-128 (ExtractLitterfall); f90src/Plant_bgc/PlantBalMod.F90:699-703 (RootAcctLayerEnd)",
       "module": null,
       "id": "mechanism:Plant_Death_Root_Litterfall_And_Replanting"
     },
@@ -566,7 +566,7 @@
       "description": "N2 fixation",
       "units": "none",
       "bounds": null,
-      "code_location": null,
+      "code_location": "f90src/IOutils/PlantInfoMod.F90:1727 (ReadPlantTraitTable); f90src/Plant_bgc/PlantMathFuncMod.F90:302-310 (is_root_N2fix); f90src/Plant_bgc/NoduleBGCMod.F90:512 (RootNodulBiochemistry)",
       "read_site": "ReadPlantTraitTable (f90src/IOutils/PlantInfoMod.F90:1727)",
       "fortran_var": "iPlantNfixType_tab",
       "id": "parameter:INTYP"
@@ -650,7 +650,7 @@
       "description": "thermal adaptation zone",
       "units": "none",
       "bounds": null,
-      "code_location": "f90src/IOutils/PlantInfoMod.F90:1735 (ReadPlantTraitTable); f90src/Ecosim_mods/StartqMod.F90:450-453 (PFTThermalAcclimation); f90src/Plant_bgc/InitPlantMod.F90:485-489 (PFTThermalAcclimation); f90src/IOutils/PlantInfoMod.F90:527-528 (ReadPlantProperties); f90src/Plant_bgc/StomatesMod.F90:957 (PrepPhotosynthesis); f90src/Plant_bgc/GrosubsMod.F90:501-502 (StagePlantForGrowth); f90src/Plant_bgc/UptakesMod.F90:1619-1620 (SetCanopyGrowthFuncs); f90src/Plant_bgc/PlantPhenolMod.F90:1056-1057 (CalcPhenolEnvfactor); f90src/Modelforc/WthrMod.F90:476-477 (CorrectClimate)",
+      "code_location": "f90src/IOutils/PlantInfoMod.F90:1735 (ReadPlantTraitTable); f90src/Ecosim_mods/StartqMod.F90:450-453 (PFTThermalAcclimation); f90src/Plant_bgc/InitPlantMod.F90:485-489 (PFTThermalAcclimation); f90src/IOutils/PlantInfoMod.F90:527-528 (ReadPlantProperties); f90src/Plant_bgc/StomatesMod.F90:957 (PrepPhotosynthesis); f90src/Plant_bgc/GrosubsMod.F90:502-503 (StagePlantForGrowth); f90src/Plant_bgc/UptakesMod.F90:1622-1623 (SetCanopyGrowthFuncs); f90src/Plant_bgc/PlantPhenolMod.F90:1056-1057 (CalcPhenolEnvfactor); f90src/Modelforc/WthrMod.F90:476-477 (CorrectClimate)",
       "read_site": "ReadPlantTraitTable (f90src/IOutils/PlantInfoMod.F90:1735)",
       "fortran_var": "PlantInitThermoAdaptZone_tab",
       "id": "parameter:ZTYPI"
@@ -866,7 +866,7 @@
       "description": "intercellular",
       "units": "none",
       "bounds": null,
-      "code_location": "f90src/Plant_bgc/StomatesMod.F90:268 (StomatalDynamics); f90src/Plant_bgc/StomatesMod.F90:943 (PrepPhotosynthesis); f90src/Plant_bgc/PlantBalMod.F90:832 (CheckPlantBalanceZ)",
+      "code_location": "f90src/Plant_bgc/StomatesMod.F90:268 (StomatalDynamics); f90src/Plant_bgc/StomatesMod.F90:943 (PrepPhotosynthesis); f90src/Plant_bgc/PlantBalMod.F90:852 (CheckPlantBalanceZ)",
       "read_site": "ReadPlantTraitTable (f90src/IOutils/PlantInfoMod.F90:1749)",
       "fortran_var": "CanopyCi2CaRatio_pft_tab",
       "id": "parameter:FCO2"
@@ -957,7 +957,7 @@
       "description": "chilling temperature for CO2 fixation, seed loss",
       "units": "oC",
       "bounds": null,
-      "code_location": "f90src/IOutils/PlantInfoMod.F90:1756 (ReadPlantTraitTable); f90src/Plant_bgc/PlantPhenolMod.F90:870 (ColdDeciduousBranchPhenology); f90src/Plant_bgc/PlantPhenolMod.F90:730 (ColdDroughtDeciduPhenology); f90src/Plant_bgc/PlantBranchMod.F90:772 (CalcPartitionCoeff); f90src/Plant_bgc/PlantBranchMod.F90:2144-2148 (GrainFillOnBranch); f90src/Plant_bgc/UptakesMod.F90:1635 (SetCanopyGrowthFuncs)",
+      "code_location": "f90src/IOutils/PlantInfoMod.F90:1756 (ReadPlantTraitTable); f90src/Plant_bgc/PlantPhenolMod.F90:870 (ColdDeciduousBranchPhenology); f90src/Plant_bgc/PlantPhenolMod.F90:730 (ColdDroughtDeciduPhenology); f90src/Plant_bgc/PlantBranchMod.F90:772 (CalcPartitionCoeff); f90src/Plant_bgc/PlantBranchMod.F90:2144-2148 (GrainFillOnBranch); f90src/Plant_bgc/UptakesMod.F90:1638 (SetCanopyGrowthFuncs)",
       "read_site": "ReadPlantTraitTable (f90src/IOutils/PlantInfoMod.F90:1756)",
       "fortran_var": "TCChill4Seed_tab",
       "id": "parameter:CTC"
@@ -1269,7 +1269,7 @@
       "description": "radius of secondary roots",
       "units": "m",
       "bounds": null,
-      "code_location": "f90src/Ecosim_mods/StartqMod.F90:543 (InitDimensionsandUptake); f90src/Ecosim_mods/StartqMod.F90:582 (InitPlantPhenoMorphoBio); f90src/Plant_bgc/RootMod.F90:530 (DiagRootGeometry); f90src/Plant_bgc/UptakesMod.F90:528 (UpdateRootProperty); f90src/Plant_bgc/UptakesMod.F90:1305 (CalcPlantHydroResistance)",
+      "code_location": "f90src/Ecosim_mods/StartqMod.F90:543 (InitDimensionsandUptake); f90src/Ecosim_mods/StartqMod.F90:582 (InitPlantPhenoMorphoBio); f90src/Plant_bgc/RootMod.F90:530 (DiagRootGeometry); f90src/Plant_bgc/UptakesMod.F90:529 (UpdateRootProperty); f90src/Plant_bgc/UptakesMod.F90:1308 (CalcPlantHydroResistance)",
       "read_site": "ReadPlantTraitTable (f90src/IOutils/PlantInfoMod.F90:1786)",
       "fortran_var": "Root2ndMaxRadius_tab",
       "id": "parameter:RRAD2M"
@@ -1308,7 +1308,7 @@
       "description": "radial root resistivity",
       "units": "m2 MPa-1 h-1",
       "bounds": null,
-      "code_location": "f90src/Plant_bgc/UptakesMod.F90:1291 (CalcPlantHydroResistance)",
+      "code_location": "f90src/Plant_bgc/UptakesMod.F90:1294 (CalcPlantHydroResistance)",
       "read_site": "ReadPlantTraitTable (f90src/IOutils/PlantInfoMod.F90:1795)",
       "fortran_var": "RootRadialResist_tab",
       "id": "parameter:RSRR"
@@ -1321,7 +1321,7 @@
       "description": "Axial resistance corrector from lumen to acutal vessel",
       "units": "[-]",
       "bounds": null,
-      "code_location": "f90src/Ecosim_mods/StartqMod.F90:580 (InitPlantPhenoMorphoBio); f90src/Plant_bgc/UptakesMod.F90:1310 (CalcPlantHydroResistance)",
+      "code_location": "f90src/Ecosim_mods/StartqMod.F90:580 (InitPlantPhenoMorphoBio); f90src/Plant_bgc/UptakesMod.F90:1313 (CalcPlantHydroResistance)",
       "read_site": "ReadPlantTraitTable (f90src/IOutils/PlantInfoMod.F90:1797)",
       "fortran_var": "AlphaVesselAxialResist_tab",
       "id": "parameter:ARSRA"
@@ -1347,7 +1347,7 @@
       "description": "Stalk axial root resistance",
       "units": "MPa h m-4",
       "bounds": null,
-      "code_location": "f90src/Plant_bgc/UptakesMod.F90:1309 (CalcPlantHydroResistance)",
+      "code_location": "f90src/Plant_bgc/UptakesMod.F90:1312 (CalcPlantHydroResistance)",
       "read_site": "ReadPlantTraitTable (f90src/IOutils/PlantInfoMod.F90:1783)",
       "fortran_var": "StalkAxialResist_tab",
       "id": "parameter:RSSA"
@@ -1542,7 +1542,7 @@
       "description": "leaf osmotic potential at zero leaf water potential",
       "units": "MPa",
       "bounds": null,
-      "code_location": "f90src/Plant_bgc/PlantMathFuncMod.F90:71-72 (update_osmo_turg_pressure); f90src/Plant_bgc/UptakesMod.F90:832 (CanopyEnergyH2OIter_func); f90src/Plant_bgc/InitPlantMod.F90:971 (InitPlantHeatWater)",
+      "code_location": "f90src/Plant_bgc/PlantMathFuncMod.F90:71-72 (update_osmo_turg_pressure); f90src/Plant_bgc/UptakesMod.F90:833 (CanopyEnergyH2OIter_func); f90src/Plant_bgc/InitPlantMod.F90:971 (InitPlantHeatWater)",
       "read_site": "ReadPlantTraitTable (f90src/IOutils/PlantInfoMod.F90:1811)",
       "fortran_var": "CanOsmoPsi0pt_tab",
       "id": "parameter:OSMO"
@@ -1555,7 +1555,7 @@
       "description": "e-folding turgor pressure for stomatal resistance",
       "units": "MPa",
       "bounds": null,
-      "code_location": "f90src/Plant_bgc/GrosubsMod.F90:554 (StagePlantForGrowth); f90src/Plant_bgc/PlantMathFuncMod.F90:569 (CalcStomataResist4H2O)",
+      "code_location": "f90src/Plant_bgc/GrosubsMod.F90:555 (StagePlantForGrowth); f90src/Plant_bgc/PlantMathFuncMod.F90:569 (CalcStomataResist4H2O)",
       "read_site": "ReadPlantTraitTable (f90src/IOutils/PlantInfoMod.F90:1812)",
       "fortran_var": "RCS_tab",
       "id": "parameter:RCS"
@@ -1734,7 +1734,7 @@
       "description": "NC ratio in plant leaves",
       "units": "gN gC-1",
       "bounds": null,
-      "code_location": "f90src/IOutils/PlantInfoMod.F90:1825 (ReadPlantTraitTable); f90src/Plant_bgc/GrosubsMod.F90:463 (StagePlantForGrowth); f90src/Plant_bgc/PlantBranchMod.F90:499 (UpdateBranchAllometry)",
+      "code_location": "f90src/IOutils/PlantInfoMod.F90:1825 (ReadPlantTraitTable); f90src/Plant_bgc/GrosubsMod.F90:464 (StagePlantForGrowth); f90src/Plant_bgc/PlantBranchMod.F90:499 (UpdateBranchAllometry)",
       "read_site": "ReadPlantTraitTable (f90src/IOutils/PlantInfoMod.F90:1825)",
       "fortran_var": "rNCLeaf_tab",
       "id": "parameter:CNLF"
@@ -1747,7 +1747,7 @@
       "description": "NC ratio in plant petiole",
       "units": "gN gC-1",
       "bounds": null,
-      "code_location": "f90src/IOutils/PlantInfoMod.F90:1826 (ReadPlantTraitTable); f90src/Plant_bgc/GrosubsMod.F90:465 (StagePlantForGrowth); f90src/Plant_bgc/PlantBranchMod.F90:500 (UpdateBranchAllometry)",
+      "code_location": "f90src/IOutils/PlantInfoMod.F90:1826 (ReadPlantTraitTable); f90src/Plant_bgc/GrosubsMod.F90:466 (StagePlantForGrowth); f90src/Plant_bgc/PlantBranchMod.F90:500 (UpdateBranchAllometry)",
       "read_site": "ReadPlantTraitTable (f90src/IOutils/PlantInfoMod.F90:1826)",
       "fortran_var": "rNCSheath_tab",
       "id": "parameter:CNSHE"
@@ -1760,7 +1760,7 @@
       "description": "NC ratio in plant stalk",
       "units": "gN gC-1",
       "bounds": null,
-      "code_location": "f90src/IOutils/PlantInfoMod.F90:1827 (ReadPlantTraitTable); f90src/Plant_bgc/PlantBranchMod.F90:395 (BranchBiomAllocate); f90src/Plant_bgc/PlantBranchMod.F90:522 (UpdateBranchAllometry); f90src/Plant_bgc/PlantBranchMod.F90:543 (UpdateBranchAllometry); f90src/Plant_bgc/GrosubsMod.F90:467 (StagePlantForGrowth)",
+      "code_location": "f90src/IOutils/PlantInfoMod.F90:1827 (ReadPlantTraitTable); f90src/Plant_bgc/PlantBranchMod.F90:395 (BranchBiomAllocate); f90src/Plant_bgc/PlantBranchMod.F90:522 (UpdateBranchAllometry); f90src/Plant_bgc/PlantBranchMod.F90:543 (UpdateBranchAllometry); f90src/Plant_bgc/GrosubsMod.F90:468 (StagePlantForGrowth)",
       "read_site": "ReadPlantTraitTable (f90src/IOutils/PlantInfoMod.F90:1827)",
       "fortran_var": "rNCStalk_tab",
       "id": "parameter:CNSTK"
@@ -1866,7 +1866,7 @@
       "description": "NC ratio in plant root",
       "units": "gN gC-1",
       "bounds": null,
-      "code_location": "f90src/Plant_bgc/GrosubsMod.F90:467 (StagePlantForGrowth); f90src/Ecosim_mods/StartqMod.F90:513 (InitDimensionsandUptake); f90src/Ecosim_mods/StartqMod.F90:181 (InitShootGrowth)",
+      "code_location": "f90src/Plant_bgc/GrosubsMod.F90:468 (StagePlantForGrowth); f90src/Ecosim_mods/StartqMod.F90:513 (InitDimensionsandUptake); f90src/Ecosim_mods/StartqMod.F90:181 (InitShootGrowth)",
       "read_site": "ReadPlantTraitTable (f90src/IOutils/PlantInfoMod.F90:1833)",
       "fortran_var": "rNCRoot_tab",
       "id": "parameter:CNRT"
@@ -1918,7 +1918,7 @@
       "description": "PC ratio in plant leaves",
       "units": "gP gC-1",
       "bounds": null,
-      "code_location": "f90src/IOutils/PlantInfoMod.F90:1838 (ReadPlantTraitTable); f90src/Plant_bgc/GrosubsMod.F90:464 (StagePlantForGrowth); f90src/Plant_bgc/PlantBranchMod.F90:501 (UpdateBranchAllometry)",
+      "code_location": "f90src/IOutils/PlantInfoMod.F90:1838 (ReadPlantTraitTable); f90src/Plant_bgc/GrosubsMod.F90:465 (StagePlantForGrowth); f90src/Plant_bgc/PlantBranchMod.F90:501 (UpdateBranchAllometry)",
       "read_site": "ReadPlantTraitTable (f90src/IOutils/PlantInfoMod.F90:1838)",
       "fortran_var": "rPCLeaf_tab",
       "id": "parameter:CPLF"
@@ -2050,7 +2050,7 @@
       "description": "PC ratio in plant root",
       "units": "gP gC-1",
       "bounds": null,
-      "code_location": "f90src/Plant_bgc/GrosubsMod.F90:468 (StagePlantForGrowth); f90src/Ecosim_mods/StartqMod.F90:514 (InitDimensionsandUptake)",
+      "code_location": "f90src/Plant_bgc/GrosubsMod.F90:469 (StagePlantForGrowth); f90src/Ecosim_mods/StartqMod.F90:514 (InitDimensionsandUptake)",
       "read_site": "ReadPlantTraitTable (f90src/IOutils/PlantInfoMod.F90:1845)",
       "fortran_var": "rPCRootr_tab",
       "id": "parameter:CPRT"
@@ -3655,7 +3655,7 @@
       "description": "Layer number of maximum rooting layer",
       "units": "none",
       "bounds": null,
-      "code_location": "f90src/IOutils/readimod.F90:454 (readTopoNC); f90src/IOutils/readimod.F90:460 (readTopoNC); f90src/APIs/PlantColumnTransferMod.F90:194-197 (SendPlantColumnInputs); f90src/Plant_bgc/RootMod.F90:5459 (GetInLayerRootDepth); f90src/Plant_bgc/PlantBalMod.F90:572 (SumRootBiome)",
+      "code_location": "f90src/IOutils/readimod.F90:454 (readTopoNC); f90src/IOutils/readimod.F90:460 (readTopoNC); f90src/APIs/PlantColumnTransferMod.F90:194-197 (SendPlantColumnInputs); f90src/Plant_bgc/RootMod.F90:5459 (GetInLayerRootDepth); f90src/Plant_bgc/PlantBalMod.F90:579 (SumRootBiome)",
       "read_site": "readTopoNC (f90src/IOutils/readimod.F90:454)",
       "fortran_var": "MaxNumRootLays_col",
       "id": "parameter:NJ"
@@ -5089,7 +5089,7 @@
     {
       "node_type": "Output",
       "name": "Ar_DIF_FLX_col",
-      "description": "",
+      "description": "soil Ar flux through advection+diffusion (<0 into atmosphere)",
       "units": "umol Ar/m2/s",
       "level": "column",
       "id": "output:Ar_DIF_FLX_col"
@@ -5097,7 +5097,7 @@
     {
       "node_type": "Output",
       "name": "Ar_EBU_FLX_col",
-      "description": "",
+      "description": "soil Ar ebullition flux (<0 into atmosphere)",
       "units": "umol Ar/m2/s",
       "level": "column",
       "id": "output:Ar_EBU_FLX_col"
@@ -5105,7 +5105,7 @@
     {
       "node_type": "Output",
       "name": "Ar_PLTROOT_FLX_col",
-      "description": "",
+      "description": "soil AR flux through plants(<0 into atmosphere)",
       "units": "umol Ar/m2/s",
       "level": "column",
       "id": "output:Ar_PLTROOT_FLX_col"
@@ -5113,7 +5113,7 @@
     {
       "node_type": "Output",
       "name": "Ar_SEMIS_FLX_col",
-      "description": "",
+      "description": "soil Ar flux (< 0 into atmosphere), ",
       "units": "umol Ar/m2/s",
       "level": "column",
       "id": "output:Ar_SEMIS_FLX_col"
@@ -5265,7 +5265,7 @@
     {
       "node_type": "Output",
       "name": "CAN_LE_pft",
-      "description": "",
+      "description": "Canopy latent heat flux (<0 to ATM)",
       "units": "W/m2",
       "level": "pft",
       "id": "output:CAN_LE_pft"
@@ -5273,7 +5273,7 @@
     {
       "node_type": "Output",
       "name": "CAN_NEE_col",
-      "description": "",
+      "description": "Canopy net CO2 exchange (<0 into atmosphere)",
       "units": "umol C/m2/s",
       "level": "column",
       "id": "output:CAN_NEE_col"
@@ -5369,7 +5369,7 @@
     {
       "node_type": "Output",
       "name": "CH4_DIF_FLX_col",
-      "description": "",
+      "description": "soil CH4 flux through advection+diffusion (<0 into atmosphere)",
       "units": "umol C/m2/s",
       "level": "column",
       "id": "output:CH4_DIF_FLX_col"
@@ -5377,7 +5377,7 @@
     {
       "node_type": "Output",
       "name": "CH4_EBU_FLX_col",
-      "description": "",
+      "description": "soil CH4 ebullition flux (<0 into atmosphere)",
       "units": "umol C/m2/s",
       "level": "column",
       "id": "output:CH4_EBU_FLX_col"
@@ -5385,7 +5385,7 @@
     {
       "node_type": "Output",
       "name": "CH4_PLTROOT_FLX_col",
-      "description": "",
+      "description": "soil CH4 flux through plants(<0 into atmosphere)",
       "units": "umol C/m2/s",
       "level": "column",
       "id": "output:CH4_PLTROOT_FLX_col"
@@ -5393,7 +5393,7 @@
     {
       "node_type": "Output",
       "name": "CH4_SEMIS_FLX_col",
-      "description": "",
+      "description": "Surface CH4 flux (<0 into atmosphere), ",
       "units": "umol C/m2/s",
       "level": "column",
       "id": "output:CH4_SEMIS_FLX_col"
@@ -5449,7 +5449,7 @@
     {
       "node_type": "Output",
       "name": "CO2_DIF_FLX_col",
-      "description": "",
+      "description": "soil CO2 flux through advection+diffusion (<0 into atmosphere)",
       "units": "umol C/m2/s",
       "level": "column",
       "id": "output:CO2_DIF_FLX_col"
@@ -5473,7 +5473,7 @@
     {
       "node_type": "Output",
       "name": "CO2_PLTROOT_FLX_col",
-      "description": "",
+      "description": "soil CO2 flux through plants(<0 into atmosphere)",
       "units": "umol C/m2/s",
       "level": "column",
       "id": "output:CO2_PLTROOT_FLX_col"
@@ -5481,7 +5481,7 @@
     {
       "node_type": "Output",
       "name": "CO2_SEMIS_FLX_col",
-      "description": "",
+      "description": "Surface CO2 flux (< 0 into atmosphere), ",
       "units": "umol C/m2/s",
       "level": "column",
       "id": "output:CO2_SEMIS_FLX_col"
@@ -5545,9 +5545,9 @@
     {
       "node_type": "Output",
       "name": "C_PARTS_brch_",
-      "description": "",
-      "units": "",
-      "level": "column",
+      "description": "C allocation to different morph unit in branch ",
+      "units": "none",
+      "level": "morph_unit",
       "id": "output:C_PARTS_brch_"
     },
     {
@@ -5833,7 +5833,7 @@
     {
       "node_type": "Output",
       "name": "Den_NO3toNO2_vr",
-      "description": "",
+      "description": "Vertically resolved NO3(-) to NO2(-) reduction rate by denitrifcation",
       "units": "gN/m2/hr",
       "level": "soil_layer",
       "id": "output:Den_NO3toNO2_vr"
@@ -5865,7 +5865,7 @@
     {
       "node_type": "Output",
       "name": "ECO_HR_CO2_col",
-      "description": "",
+      "description": "Ecosystem heterotrophic respiration as CO2 (<0 into atmosphere)",
       "units": "gC/m2/hr",
       "level": "column",
       "id": "output:ECO_HR_CO2_col"
@@ -5897,7 +5897,7 @@
     {
       "node_type": "Output",
       "name": "ECO_Heat2G_col",
-      "description": "",
+      "description": "Heat flux to warm the ecosystem (<0 into atmosphere),",
       "units": "W/m2",
       "level": "column",
       "id": "output:ECO_Heat2G_col"
@@ -5905,7 +5905,7 @@
     {
       "node_type": "Output",
       "name": "ECO_HeatS_col",
-      "description": "",
+      "description": "Ecosystem sensible heat flux (>0 into surface)",
       "units": "W/m2",
       "level": "column",
       "id": "output:ECO_HeatS_col"
@@ -5921,7 +5921,7 @@
     {
       "node_type": "Output",
       "name": "ECO_LE_col",
-      "description": "",
+      "description": "Ecosystem latent heat flux (>0 into surface)",
       "units": "W/m2",
       "level": "column",
       "id": "output:ECO_LE_col"
@@ -5929,7 +5929,7 @@
     {
       "node_type": "Output",
       "name": "ECO_NEE_CO2_col",
-      "description": "",
+      "description": "ecosystem net CO2 exchange (<0 into atmosphere)",
       "units": "umol C/m2/s",
       "level": "column",
       "id": "output:ECO_NEE_CO2_col"
@@ -5963,13 +5963,13 @@
       "name": "ECO_RH_CH4",
       "description": "Ecosystem heterotrophic respiration as CH4",
       "units": "gC/m2/hr",
-      "level": "column",
+      "level": "pft",
       "id": "output:ECO_RH_CH4"
     },
     {
       "node_type": "Output",
       "name": "ECO_RH_col",
-      "description": "",
+      "description": "Cumulative ecosystem heterotrophic respiration (<0 into atmosphere)",
       "units": "gC/m2",
       "level": "column",
       "id": "output:ECO_RH_col"
@@ -5977,7 +5977,7 @@
     {
       "node_type": "Output",
       "name": "ECO_Radnet_col",
-      "description": "",
+      "description": "Ecosystem net radiation (>0 into ecosystem, short+sky_long - plant_long-surf_long)",
       "units": "W/m2",
       "level": "column",
       "id": "output:ECO_Radnet_col"
@@ -5993,7 +5993,7 @@
     {
       "node_type": "Output",
       "name": "EVAPGrnd_col",
-      "description": "",
+      "description": "Column-integrated ground surface evaporation(>0 into soil)",
       "units": "mm H2O/m2/hr",
       "level": "column",
       "id": "output:EVAPGrnd_col"
@@ -6001,7 +6001,7 @@
     {
       "node_type": "Output",
       "name": "EXUD_CumYr_C_FLX_pft",
-      "description": "",
+      "description": "Cumulative root organic C uptake (<0 exudation into soil)",
       "units": "gC/m2",
       "level": "pft",
       "id": "output:EXUD_CumYr_C_FLX_pft"
@@ -6009,7 +6009,7 @@
     {
       "node_type": "Output",
       "name": "EXUD_CumYr_N_FLX_pft",
-      "description": "",
+      "description": "Cumulative Root organic N uptake (<0 exudation into soil)",
       "units": "gN/m2",
       "level": "pft",
       "id": "output:EXUD_CumYr_N_FLX_pft"
@@ -6017,7 +6017,7 @@
     {
       "node_type": "Output",
       "name": "EXUD_CumYr_P_FLX_pft",
-      "description": "",
+      "description": "Cumulative root organic P uptake (<0 exudation into soil)",
       "units": "gP/m2",
       "level": "pft",
       "id": "output:EXUD_CumYr_P_FLX_pft"
@@ -6033,7 +6033,7 @@
     {
       "node_type": "Output",
       "name": "EmergHeight_pft",
-      "description": "",
+      "description": "Hypocotyl height exceeds seeding depth for emergence (>0 yes)",
       "units": "m",
       "level": "pft",
       "id": "output:EmergHeight_pft"
@@ -6185,7 +6185,7 @@
     {
       "node_type": "Output",
       "name": "FracLitMix_vr",
-      "description": "",
+      "description": "Fraction of litter to mixed with the next layer (>0 downward mixing)",
       "units": "none",
       "level": "soil_layer",
       "id": "output:FracLitMix_vr"
@@ -6313,7 +6313,7 @@
     {
       "node_type": "Output",
       "name": "H2_SEMIS_FLX_col",
-      "description": "",
+      "description": "Surface H2 flux (<0 into atmosphere), ",
       "units": "gH/m2/hr",
       "level": "column",
       "id": "output:H2_SEMIS_FLX_col"
@@ -6377,7 +6377,7 @@
     {
       "node_type": "Output",
       "name": "HR_CO2_litr_col",
-      "description": "",
+      "description": "Heterotrophic respiration as CO2 in litter (<0 into atmosphere)",
       "units": "gC/m2/hr",
       "level": "column",
       "id": "output:HR_CO2_litr_col"
@@ -6497,7 +6497,7 @@
     {
       "node_type": "Output",
       "name": "HeatUptk_vr",
-      "description": "",
+      "description": "soil heat flow by plant water uptake (<0 into roots)",
       "units": "MJ m-3 hr-1",
       "level": "soil_layer",
       "id": "output:HeatUptk_vr"
@@ -6521,9 +6521,9 @@
     {
       "node_type": "Output",
       "name": "HydrolCSOM_",
-      "description": "",
-      "units": "",
-      "level": "column",
+      "description": "Layer resolved carbon hydrolysis in ",
+      "units": "gC/m2/hr",
+      "level": "soil_layer",
       "id": "output:HydrolCSOM_"
     },
     {
@@ -6745,9 +6745,9 @@
     {
       "node_type": "Output",
       "name": "MAOM_C_vr",
-      "description": "",
-      "units": "",
-      "level": "column",
+      "description": "Vertically resolved mineral associated organic C (resulting from sorption process)",
+      "units": "gC (kg soil)-1",
+      "level": "soil_layer",
       "id": "output:MAOM_C_vr"
     },
     {
@@ -6761,7 +6761,7 @@
     {
       "node_type": "Output",
       "name": "MacPFlo_vr",
-      "description": "",
+      "description": "Macropore water flow (>0) into soil",
       "units": "mm H2O h-1",
       "level": "soil_layer",
       "id": "output:MacPFlo_vr"
@@ -6785,7 +6785,7 @@
     {
       "node_type": "Output",
       "name": "MicPFlo_vr",
-      "description": "",
+      "description": "Micropore water flow (>0) into soil layer",
       "units": "mm H2O h-1",
       "level": "soil_layer",
       "id": "output:MicPFlo_vr"
@@ -6801,9 +6801,9 @@
     {
       "node_type": "Output",
       "name": "MicrobAct_",
-      "description": "",
-      "units": "",
-      "level": "column",
+      "description": "Layer resolved respiration-based microbial acitivity for hydrolysis in ",
+      "units": "gC/m2/hr",
+      "level": "soil_layer",
       "id": "output:MicrobAct_"
     },
     {
@@ -6857,7 +6857,7 @@
     {
       "node_type": "Output",
       "name": "N2OProd_vr",
-      "description": "",
+      "description": "Vertically resolved total N2O production rate by nitrification and (chemo)denitrifcation",
       "units": "gN/m2/hr",
       "level": "soil_layer",
       "id": "output:N2OProd_vr"
@@ -6873,7 +6873,7 @@
     {
       "node_type": "Output",
       "name": "N2O_SEMIS_FLX_col",
-      "description": "",
+      "description": "Surface N2O flux (<0 into atmosphere), ",
       "units": "gN/m2/hr",
       "level": "column",
       "id": "output:N2O_SEMIS_FLX_col"
@@ -6905,7 +6905,7 @@
     {
       "node_type": "Output",
       "name": "N2_SEMIS_FLX_col",
-      "description": "",
+      "description": "Surface N2 flux (<0 into atmosphere), ",
       "units": "gN/m2/hr",
       "level": "column",
       "id": "output:N2_SEMIS_FLX_col"
@@ -6937,7 +6937,7 @@
     {
       "node_type": "Output",
       "name": "NBP_col",
-      "description": "",
+      "description": "Cumulative net biosphere productivity (<0 into atmosphere)",
       "units": "gC/m2",
       "level": "column",
       "id": "output:NBP_col"
@@ -6945,7 +6945,7 @@
     {
       "node_type": "Output",
       "name": "NET_N_MIN_col",
-      "description": "",
+      "description": "Cumulative net microbial NH4 mineralization (<0 immobilization)",
       "units": "gN/m2",
       "level": "column",
       "id": "output:NET_N_MIN_col"
@@ -6953,7 +6953,7 @@
     {
       "node_type": "Output",
       "name": "NET_P_MIN_col",
-      "description": "",
+      "description": "Cumulative net microbial P mineralization (<0 immobilization)",
       "units": "gP/m2",
       "level": "column",
       "id": "output:NET_P_MIN_col"
@@ -6961,7 +6961,7 @@
     {
       "node_type": "Output",
       "name": "NH3Oxi_litr_col",
-      "description": "",
+      "description": "Nitrifier NH3 to NO2(-) oxidation in litter layer",
       "units": "gN/m2/h",
       "level": "column",
       "id": "output:NH3Oxi_litr_col"
@@ -6977,7 +6977,7 @@
     {
       "node_type": "Output",
       "name": "NH3_DIF_FLX_col",
-      "description": "",
+      "description": "soil NH3 flux through advection+diffusion (<0 into atmosphere)",
       "units": "umol N/m2/s",
       "level": "column",
       "id": "output:NH3_DIF_FLX_col"
@@ -6993,7 +6993,7 @@
     {
       "node_type": "Output",
       "name": "NH3_SEMIS_FLX_col",
-      "description": "",
+      "description": "Surface NH3 flux (<0 into atmosphere), ",
       "units": "gN/m2/hr",
       "level": "column",
       "id": "output:NH3_SEMIS_FLX_col"
@@ -7041,7 +7041,7 @@
     {
       "node_type": "Output",
       "name": "NO2Oxi_litr_col",
-      "description": "",
+      "description": "Nitrifier NO2(-) to NO3(-) oxidation rate in litter layer",
       "units": "gN/m2/h",
       "level": "column",
       "id": "output:NO2Oxi_litr_col"
@@ -7065,7 +7065,7 @@
     {
       "node_type": "Output",
       "name": "NO3redux_litr_col",
-      "description": "",
+      "description": "Denitrifier NO3(-) to NO2(-) reduction rate in litter layer",
       "units": "gN/m2/h",
       "level": "column",
       "id": "output:NO3redux_litr_col"
@@ -7089,7 +7089,7 @@
     {
       "node_type": "Output",
       "name": "Nit_NH3Oxid_vr",
-      "description": "",
+      "description": "Vertically resolved NH3 to NO2(-) oxidation rate",
       "units": "gN/m2/hr",
       "level": "soil_layer",
       "id": "output:Nit_NH3Oxid_vr"
@@ -7097,7 +7097,7 @@
     {
       "node_type": "Output",
       "name": "Nit_NO2Oxid_vr",
-      "description": "",
+      "description": "Vertically resolved NO2(-) to NO3(-) oxidation rate",
       "units": "gN/m2/hr",
       "level": "soil_layer",
       "id": "output:Nit_NO2Oxid_vr"
@@ -7153,7 +7153,7 @@
     {
       "node_type": "Output",
       "name": "O2_DIF_FLX_col",
-      "description": "",
+      "description": "soil O2 flux through advection+diffusion (<0 into atmosphere)",
       "units": "umol O2/m2/s",
       "level": "column",
       "id": "output:O2_DIF_FLX_col"
@@ -7161,7 +7161,7 @@
     {
       "node_type": "Output",
       "name": "O2_PLTROOT_FLX_col",
-      "description": "",
+      "description": "soil O2 flux through plants(<0 into atmosphere)",
       "units": "umol O2/m2/s",
       "level": "column",
       "id": "output:O2_PLTROOT_FLX_col"
@@ -7169,7 +7169,7 @@
     {
       "node_type": "Output",
       "name": "O2_SEMIS_FLX_col",
-      "description": "",
+      "description": "Surface O2 flux (<0 into atmosphere)",
       "units": "umol O2/m2/s",
       "level": "column",
       "id": "output:O2_SEMIS_FLX_col"
@@ -7289,7 +7289,7 @@
     {
       "node_type": "Output",
       "name": "POM_C_vr",
-      "description": "",
+      "description": "Vertically resolved particulate organic C (resulting from the humification process)",
       "units": "gC/m3",
       "level": "soil_layer",
       "id": "output:POM_C_vr"
@@ -7425,9 +7425,9 @@
     {
       "node_type": "Output",
       "name": "ProteinNperm2LeafArea_pnd",
-      "description": "",
-      "units": "",
-      "level": "column",
+      "description": "Areal leaf protein N concentration by node",
+      "units": "gN/(m2 leaf area)",
+      "level": "pft",
       "id": "output:ProteinNperm2LeafArea_pnd"
     },
     {
@@ -7441,7 +7441,7 @@
     {
       "node_type": "Output",
       "name": "QDischarge_FLX_col",
-      "description": "",
+      "description": "grid water lateral discharge with respect external water table (>0 out of grid)",
       "units": "mmH2O/m2/hr",
       "level": "column",
       "id": "output:QDischarge_FLX_col"
@@ -7457,7 +7457,7 @@
     {
       "node_type": "Output",
       "name": "QTransp_col",
-      "description": "",
+      "description": "Soil water loss through transpiration (<0 into atmosphere)",
       "units": "mm H2O/hr",
       "level": "column",
       "id": "output:QTransp_col"
@@ -7465,7 +7465,7 @@
     {
       "node_type": "Output",
       "name": "QVegET_col",
-      "description": "",
+      "description": "Column-integrated canopy evapotranspiration(<0 int atmosphere)",
       "units": "mm H2O/m2/hr",
       "level": "column",
       "id": "output:QVegET_col"
@@ -7473,7 +7473,7 @@
     {
       "node_type": "Output",
       "name": "QVegEvap_col",
-      "description": "",
+      "description": "Column-integrated canopy evaporation(<0 int atmosphere)",
       "units": "mm H2O/m2/hr",
       "level": "column",
       "id": "output:QVegEvap_col"
@@ -7481,7 +7481,7 @@
     {
       "node_type": "Output",
       "name": "QVegTransp_pft",
-      "description": "",
+      "description": "Canopy transpiration (<0 into atmosphere)",
       "units": "mmH2O/m2/h",
       "level": "pft",
       "id": "output:QVegTransp_pft"
@@ -7489,7 +7489,7 @@
     {
       "node_type": "Output",
       "name": "Qdrain_col",
-      "description": "",
+      "description": "Drainage water flux out (>0) of the soil column",
       "units": "mm H2O/hr",
       "level": "column",
       "id": "output:Qdrain_col"
@@ -7625,7 +7625,7 @@
     {
       "node_type": "Output",
       "name": "RCanMaintDef_CO2_pft",
-      "description": "",
+      "description": "Canopy maintenance respiraiton deficit as CO2 (<0 deficit)",
       "units": "gC m-2 h-1",
       "level": "pft",
       "id": "output:RCanMaintDef_CO2_pft"
@@ -7857,9 +7857,9 @@
     {
       "node_type": "Output",
       "name": "Root1stLenPP_pvr",
-      "description": "",
-      "units": "",
-      "level": "column",
+      "description": "Mean primary root axes length in soil layer",
+      "units": "m (plant)-1",
+      "level": "soil_layer",
       "id": "output:Root1stLenPP_pvr"
     },
     {
@@ -7881,7 +7881,7 @@
     {
       "node_type": "Output",
       "name": "Root1stSinkWeight_pvr",
-      "description": "",
+      "description": "Root nonstructural allocation weight for primary roots of each pft (excluding tip)",
       "units": "d-2",
       "level": "soil_layer",
       "id": "output:Root1stSinkWeight_pvr"
@@ -8025,7 +8025,7 @@
     {
       "node_type": "Output",
       "name": "RootH2OUptake_vr",
-      "description": "",
+      "description": "soil water taken up by root (<0 into roots)",
       "units": "mmH2O/hr",
       "level": "soil_layer",
       "id": "output:RootH2OUptake_vr"
@@ -8033,7 +8033,7 @@
     {
       "node_type": "Output",
       "name": "RootH2OUptkStress_pvr",
-      "description": "",
+      "description": "Rate indicated root water uptake stress of each pft (>0 hydraulic stress)",
       "units": "m3 m-2 h-1",
       "level": "soil_layer",
       "id": "output:RootH2OUptkStress_pvr"
@@ -8041,7 +8041,7 @@
     {
       "node_type": "Output",
       "name": "RootH2OUptk_pvr",
-      "description": "",
+      "description": "Plant root water uptake from soil (>0 release water to soil)",
       "units": "mm H2O h-1",
       "level": "soil_layer",
       "id": "output:RootH2OUptk_pvr"
@@ -8057,7 +8057,7 @@
     {
       "node_type": "Output",
       "name": "RootLDS_pvr",
-      "description": "",
+      "description": "Root length density (including root hair)",
       "units": "cm/cm3",
       "level": "soil_layer",
       "id": "output:RootLDS_pvr"
@@ -8065,7 +8065,7 @@
     {
       "node_type": "Output",
       "name": "RootLen_pft",
-      "description": "",
+      "description": "Root length per pft (excluding root hair)",
       "units": "m plant-1",
       "level": "pft",
       "id": "output:RootLen_pft"
@@ -8081,7 +8081,7 @@
     {
       "node_type": "Output",
       "name": "RootMaintDef_CO2_pft",
-      "description": "",
+      "description": "Root maintenance respiraiton deficit as CO2 (<0 deficit)",
       "units": "gC m-2 h-1",
       "level": "pft",
       "id": "output:RootMaintDef_CO2_pft"
@@ -8089,7 +8089,7 @@
     {
       "node_type": "Output",
       "name": "RootMaintDef_CO2_pvr",
-      "description": "",
+      "description": "Plant root maintenance deficit each pft (<0 deficit)",
       "units": "g CO2 m-2 h-1",
       "level": "soil_layer",
       "id": "output:RootMaintDef_CO2_pvr"
@@ -8337,7 +8337,7 @@
     {
       "node_type": "Output",
       "name": "RootShootCX_pvr",
-      "description": "",
+      "description": "Vertically resolved pft root shoot C exchange (>0 to root)",
       "units": "gC m-2 h-1",
       "level": "soil_layer",
       "id": "output:RootShootCX_pvr"
@@ -8345,7 +8345,7 @@
     {
       "node_type": "Output",
       "name": "RootShootNX_pvr",
-      "description": "",
+      "description": "Vertically resolved pft root shoot N exchange (>0 to root)",
       "units": "gN m-2 h-1",
       "level": "soil_layer",
       "id": "output:RootShootNX_pvr"
@@ -8353,7 +8353,7 @@
     {
       "node_type": "Output",
       "name": "RootShootPX_pvr",
-      "description": "",
+      "description": "Vertically resolved pft root shoot P exchange (>0 to root)",
       "units": "gP m-2 h-1",
       "level": "soil_layer",
       "id": "output:RootShootPX_pvr"
@@ -8369,7 +8369,7 @@
     {
       "node_type": "Output",
       "name": "RootSurfAreaPP_pvr",
-      "description": "",
+      "description": "Root surface area per plant (for nutrient uptake)",
       "units": "m2 surface per plant",
       "level": "soil_layer",
       "id": "output:RootSurfAreaPP_pvr"
@@ -8521,8 +8521,8 @@
     {
       "node_type": "Output",
       "name": "SLA_pft",
-      "description": "",
-      "units": "",
+      "description": "Specific leaf area",
+      "units": "cm2 leaf (gC leaf)-1",
       "level": "pft",
       "id": "output:SLA_pft"
     },
@@ -8553,15 +8553,15 @@
     {
       "node_type": "Output",
       "name": "SOC_",
-      "description": "",
-      "units": "",
-      "level": "column",
+      "description": "Layer resolved carbon in ",
+      "units": "gC/m2",
+      "level": "soil_layer",
       "id": "output:SOC_"
     },
     {
       "node_type": "Output",
       "name": "SOIL_G_col",
-      "description": "",
+      "description": "total heat flux out of ground surface (>0 into atmosphere)",
       "units": "W/m2",
       "level": "column",
       "id": "output:SOIL_G_col"
@@ -8569,7 +8569,7 @@
     {
       "node_type": "Output",
       "name": "SOIL_H_col",
-      "description": "",
+      "description": "Sensible heat flux into ground surface (exclude plant canopy)",
       "units": "W/m2",
       "level": "column",
       "id": "output:SOIL_H_col"
@@ -8577,7 +8577,7 @@
     {
       "node_type": "Output",
       "name": "SOIL_LE_col",
-      "description": "",
+      "description": "Latent heat flux into ground surface (exclude plant canopy)",
       "units": "W/m2",
       "level": "column",
       "id": "output:SOIL_LE_col"
@@ -8585,7 +8585,7 @@
     {
       "node_type": "Output",
       "name": "SOIL_RN_col",
-      "description": "",
+      "description": "total net radiation at ground surface (incoming short/long wave - outgoing short/long wave at soil/snow/litter)",
       "units": "W/m2",
       "level": "column",
       "id": "output:SOIL_RN_col"
@@ -8601,9 +8601,9 @@
     {
       "node_type": "Output",
       "name": "SOMHydrlScal_",
-      "description": "",
-      "units": "",
-      "level": "column",
+      "description": "Layer resolved SOM hydrolysis scalar in ",
+      "units": "none",
+      "level": "soil_layer",
       "id": "output:SOMHydrlScal_"
     },
     {
@@ -8857,7 +8857,7 @@
     {
       "node_type": "Output",
       "name": "SWECanopy_col",
-      "description": "",
+      "description": "Column-integrated canopy held  (water equivalent) snow",
       "units": "mmH2O/m2",
       "level": "column",
       "id": "output:SWECanopy_col"
@@ -8905,7 +8905,7 @@
     {
       "node_type": "Output",
       "name": "ShootRoot_XFER_C_pft",
-      "description": "",
+      "description": "Shoot C transfered to root via phloem (>0 to roots)",
       "units": "gC/hr/plant",
       "level": "pft",
       "id": "output:ShootRoot_XFER_C_pft"
@@ -8913,7 +8913,7 @@
     {
       "node_type": "Output",
       "name": "ShootRoot_XFER_N_pft",
-      "description": "",
+      "description": "Shoot N transfered to root via phloem and xylem (>0 to roots)",
       "units": "gN/hr/plant",
       "level": "pft",
       "id": "output:ShootRoot_XFER_N_pft"
@@ -8921,7 +8921,7 @@
     {
       "node_type": "Output",
       "name": "ShootRoot_XFER_P_pft",
-      "description": "",
+      "description": "Shoot P transfered to root via phloem and xylem (>0 to roots)",
       "units": "gP/hr/plant",
       "level": "pft",
       "id": "output:ShootRoot_XFER_P_pft"
@@ -9185,7 +9185,7 @@
     {
       "node_type": "Output",
       "name": "Uptk_N_CumYr_FLX_pft",
-      "description": "",
+      "description": "Cumulative Root N uptake (including <0 exudation to soil)",
       "units": "gN/m2",
       "level": "pft",
       "id": "output:Uptk_N_CumYr_FLX_pft"
@@ -9201,7 +9201,7 @@
     {
       "node_type": "Output",
       "name": "Uptk_P_CumYr_FLX_pft",
-      "description": "",
+      "description": "Cumulative Root P uptake (including <0 exudation to soil)",
       "units": "gP/m2",
       "level": "pft",
       "id": "output:Uptk_P_CumYr_FLX_pft"
@@ -9249,17 +9249,17 @@
     {
       "node_type": "Output",
       "name": "VmaxNH4Root_pvr",
-      "description": "",
-      "units": "",
-      "level": "column",
+      "description": "Maximum NH4 uptake rate for given pft",
+      "units": "umolN h-1 (gC root)-1",
+      "level": "soil_layer",
       "id": "output:VmaxNH4Root_pvr"
     },
     {
       "node_type": "Output",
       "name": "VmaxNO3Root_pvr",
-      "description": "",
-      "units": "",
-      "level": "column",
+      "description": "Maximum NO3 uptake rate for given pft",
+      "units": "umolN h-1 (gC root)-1",
+      "level": "soil_layer",
       "id": "output:VmaxNO3Root_pvr"
     },
     {
@@ -9289,7 +9289,7 @@
     {
       "node_type": "Output",
       "name": "WTR_TBL_col",
-      "description": "",
+      "description": "internal water table depth (<0 below soil surface)",
       "units": "m",
       "level": "column",
       "id": "output:WTR_TBL_col"
@@ -9297,7 +9297,7 @@
     {
       "node_type": "Output",
       "name": "Z0_col",
-      "description": "",
+      "description": "Roughness length of the grid (considering vegetation cover)",
       "units": "m",
       "level": "column",
       "id": "output:Z0_col"
@@ -9393,7 +9393,7 @@
     {
       "node_type": "Output",
       "name": "cumFIRE_CH4_col",
-      "description": "",
+      "description": "cumulative CH4 flux from fire (<0 into atmosphere)",
       "units": "gC d-2",
       "level": "column",
       "id": "output:cumFIRE_CH4_col"
@@ -9401,7 +9401,7 @@
     {
       "node_type": "Output",
       "name": "cumFIRE_CO2_col",
-      "description": "",
+      "description": "cumulative CO2 flux from fire (<0 into atmosphere)",
       "units": "gC m-2",
       "level": "column",
       "id": "output:cumFIRE_CO2_col"
@@ -9417,7 +9417,7 @@
     {
       "node_type": "Output",
       "name": "dCAN_GPP_CLIM_pft",
-      "description": "",
+      "description": "Plant canopy CO2-limited gross CO2 fixation minus acutal value (>0 light-limitation)",
       "units": "gC/m2/hr",
       "level": "pft",
       "id": "output:dCAN_GPP_CLIM_pft"
@@ -9425,7 +9425,7 @@
     {
       "node_type": "Output",
       "name": "dCAN_GPP_eLIM_pft",
-      "description": "",
+      "description": "Plant canopy light-limited gross CO2 fixation minus actual value (>0 C-limitation)",
       "units": "gC/m2/hr",
       "level": "pft",
       "id": "output:dCAN_GPP_eLIM_pft"
@@ -9433,7 +9433,7 @@
     {
       "node_type": "Output",
       "name": "d_col",
-      "description": "",
+      "description": "Zero plane displacement of the grid (considering vegetation cover)",
       "units": "m",
       "level": "column",
       "id": "output:d_col"
@@ -9545,7 +9545,7 @@
     {
       "node_type": "Output",
       "name": "rWatFLP_vr",
-      "description": "",
+      "description": "Fraction of soil porosity filled by water (relative saturation)",
       "units": "m3 H2O/m3 soil pore",
       "level": "soil_layer",
       "id": "output:rWatFLP_vr"
@@ -9561,7 +9561,7 @@
     {
       "node_type": "Output",
       "name": "tEXCH_PO4_col",
-      "description": "",
+      "description": "Column-integrated total bioavailable (exchangeable) mineral P: H2PO4+HPO4",
       "units": "gP/m2",
       "level": "column",
       "id": "output:tEXCH_PO4_col"
@@ -9569,7 +9569,7 @@
     {
       "node_type": "Output",
       "name": "tLITR_C_col",
-      "description": "",
+      "description": "Column integrated total (above+belowground) litter C",
       "units": "gC/m2",
       "level": "column",
       "id": "output:tLITR_C_col"
@@ -9577,7 +9577,7 @@
     {
       "node_type": "Output",
       "name": "tLITR_N_col",
-      "description": "",
+      "description": "Column integrated total (above+belowground) litter N",
       "units": "gN/m2",
       "level": "column",
       "id": "output:tLITR_N_col"
@@ -9585,7 +9585,7 @@
     {
       "node_type": "Output",
       "name": "tLITR_P_col",
-      "description": "",
+      "description": "Column integrated total (above+belowground) litter P",
       "units": "gP/m2",
       "level": "column",
       "id": "output:tLITR_P_col"
@@ -9593,7 +9593,7 @@
     {
       "node_type": "Output",
       "name": "tLITRf_C_col",
-      "description": "",
+      "description": "Column-integrated total (above+belowground) litrFall C flux",
       "units": "gC/m2/hr",
       "level": "column",
       "id": "output:tLITRf_C_col"
@@ -9601,7 +9601,7 @@
     {
       "node_type": "Output",
       "name": "tLITRf_N_FLX",
-      "description": "",
+      "description": "Column-integrated total (above+belowground) litrFall N",
       "units": "gN/m2/hr",
       "level": "column",
       "id": "output:tLITRf_N_FLX"
@@ -9609,7 +9609,7 @@
     {
       "node_type": "Output",
       "name": "tLITRf_P",
-      "description": "",
+      "description": "Column-integrated total (above+belowground) litrFall P",
       "units": "gP/m2/hr",
       "level": "column",
       "id": "output:tLITRf_P"
@@ -9617,7 +9617,7 @@
     {
       "node_type": "Output",
       "name": "tMICROB_C_col",
-      "description": "",
+      "description": "Column-integrated micriobial C (include surface litter)",
       "units": "gC/m2",
       "level": "column",
       "id": "output:tMICROB_C_col"
@@ -9625,7 +9625,7 @@
     {
       "node_type": "Output",
       "name": "tMICROB_N_col",
-      "description": "",
+      "description": "Column-integrated micriobial N (include surface litter)",
       "units": "gN/m2",
       "level": "column",
       "id": "output:tMICROB_N_col"
@@ -9633,7 +9633,7 @@
     {
       "node_type": "Output",
       "name": "tMICROB_P_col",
-      "description": "",
+      "description": "Column-integrated micriobial P (include surface litter)",
       "units": "gP/m2",
       "level": "column",
       "id": "output:tMICROB_P_col"
@@ -9753,7 +9753,7 @@
     {
       "node_type": "Output",
       "name": "tSHeat_col",
-      "description": "",
+      "description": "column integrated heat content (include snow)",
       "units": "MJ/m2",
       "level": "column",
       "id": "output:tSHeat_col"
@@ -9761,7 +9761,7 @@
     {
       "node_type": "Output",
       "name": "tSOCL_vr",
-      "description": "",
+      "description": "Layer resolved total soil organic C (everything organic)",
       "units": "gC/m3",
       "level": "soil_layer",
       "id": "output:tSOCL_vr"
@@ -9769,7 +9769,7 @@
     {
       "node_type": "Output",
       "name": "tSOC_vr",
-      "description": "",
+      "description": "Vertically resolved total soil organic C (everything organic)",
       "units": "gC/m3",
       "level": "soil_layer",
       "id": "output:tSOC_vr"
@@ -9777,7 +9777,7 @@
     {
       "node_type": "Output",
       "name": "tSON_vr",
-      "description": "",
+      "description": "Vertically resolved total soil organic N (everything organic)",
       "units": "gN/m3",
       "level": "soil_layer",
       "id": "output:tSON_vr"
@@ -9785,7 +9785,7 @@
     {
       "node_type": "Output",
       "name": "tSOP_vr",
-      "description": "",
+      "description": "Vertically resolved total soil organic P (everything organic)",
       "units": "gP/m3",
       "level": "soil_layer",
       "id": "output:tSOP_vr"
@@ -9817,7 +9817,7 @@
     {
       "node_type": "Output",
       "name": "tSWC_col",
-      "description": "",
+      "description": "column integrated water content (include snow)",
       "units": "mmH2O/m2",
       "level": "column",
       "id": "output:tSWC_col"
@@ -9849,7 +9849,7 @@
     {
       "node_type": "Output",
       "name": "tTRANSPN_pft",
-      "description": "",
+      "description": "Cumulative canopy evapotranspiration (>0 into atmosphere)",
       "units": "mmH2O/m2",
       "level": "pft",
       "id": "output:tTRANSPN_pft"
@@ -14013,9 +14013,21 @@
     {
       "relation_type": "affects",
       "weight": 1.0,
-      "driver_kind": "indirect",
+      "driver_kind": "direct",
       "source": "parameter:INTYP",
-      "target": "output:LEAF_N_pft"
+      "target": "output:RootNodule_N_pft"
+    },
+    {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "source": "parameter:INTYP",
+      "target": "output:RootNodule_C_pft"
+    },
+    {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "source": "parameter:INTYP",
+      "target": "output:Root_N_FIX_col"
     },
     {
       "relation_type": "affects",
@@ -14027,9 +14039,9 @@
     {
       "relation_type": "affects",
       "weight": 1.0,
-      "driver_kind": "direct",
+      "driver_kind": "indirect",
       "source": "parameter:INTYP",
-      "target": "output:RootNodule_N_pft"
+      "target": "output:LEAF_N_pft"
     },
     {
       "relation_type": "controls",

@@ -43,7 +43,7 @@ python tools/diagnose_ensemble_status.py --cases 1-4890
 |-------|--------|-------------|
 | X matrix | Phase 0 | Parameter samples (`FATES_*_Morris_*.txt`) |
 | Completed simulations | HPC | TRANS phase history files (`*.elm.h0.*.nc`) |
-| SALib problem file | `use_cases/{site}/parameters/` | Parameter names and bounds |
+| SALib problem file | `use_cases/<Model>_<Case>/parameters/` | Parameter names and bounds |
 
 ---
 
@@ -162,7 +162,7 @@ After Morris analysis, AI interprets the results:
 | Discovery Type | Destination | Example |
 |----------------|-------------|---------|
 | Generic FATES mechanism | `memory/data/discoveries.json` | "PID controller (pid_kp) dominates allocation for all PFTs" |
-| Site-specific pattern | `use_cases/{site}/memory/discoveries.json` | "At Kougarok, P-uptake parameters matter more than N-uptake" |
+| Site-specific pattern | `use_cases/<Model>_<Case>/memory/discoveries.json` | "At Kougarok, P-uptake parameters matter more than N-uptake" |
 | Parameter insight | `memory/data/parameters.json` | "leaf_slatop has high μ* but also high σ - interacts with vcmax" |
 
 ### AI Analysis Command

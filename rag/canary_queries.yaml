@@ -1,11 +1,14 @@
 # RAG coverage canaries (docs/33 §3c). Catches the "a kb_source or a key wiki file was
 # silently dropped from the index" bug class — the 2026-07-05/06 bug where the ELM wiki was
 # entirely absent from the index despite DEFAULT_KNOWLEDGE_BASES listing it. Metadata-only
-# (kb_source counts + source-file presence); no embedding model needed.
+# (kb_source and chunk-type counts + source-file presence); no embedding model needed.
 #
 # Floors are deliberately loose — the failure mode drops a count to 0, not to "a bit low".
 # Update after a legitimate rebuild (the counts move; the *presence* invariant should not).
-collection: fates_knowledge
+#
+# The collection each profile is read from is its milestone's `collection_name` in
+# rag/milestones.json, not a key here. A profile the milestone marks `legacy` reports problems
+# without failing (tools/check_rag_coverage.py).
 profiles:
   api-43-1:
     min_total: 4000
@@ -20,3 +23,91 @@ profiles:
     kb_sources:
       fates: 500
     must_contain_sources: []
+
+  # The adapter indexes tag only their WIKI chunks with a kb_source; parameter and output
+  # definitions and the curated chunks carry an empty one by design. So each layer gets its own
+  # `chunk_types` floor, at about half of the 2026-10-28 count.
+  ecosim-cb243228:
+    min_total: 1500        # 3,156 on 2026-10-28
+    kb_sources:
+      ecosim: 1000         # 2,131
+    chunk_types:
+      codebase-wiki: 1000          # 2,131
+      parameter-definition: 150    # 318
+      output-definition: 300       # 649
+      curated-mechanism: 20        # 42
+    must_contain_sources:
+      - plant_bgc/photosynthesis_and_respiration.md
+      - microbial_bgc/decomposition_and_som.md
+      - reference/calibration_parameter_source_map.md   # generated for this commit; 2dea74d9 has none
+  ecosim-2dea74d9:         # legacy, frozen 2026-10-15
+    min_total: 1000        # 2,012
+    kb_sources:
+      ecosim: 600          # 1,226
+    chunk_types:
+      codebase-wiki: 600           # 1,226
+      parameter-definition: 80     # 175
+      output-definition: 300       # 581
+      curated-mechanism: 10        # 20
+    must_contain_sources:
+      - plant_bgc/photosynthesis_and_respiration.md
+      - microbial_bgc/decomposition_and_som.md
+  pflotran-157a26f7:
+    min_total: 700         # 1,374
+    kb_sources:
+      pflotran: 650        # 1,314
+    chunk_types:
+      codebase-wiki: 650           # 1,314
+      curated-parameter: 13        # 27
+      curated-output: 7            # 14
+      curated-mechanism: 5         # 10
+    must_contain_sources:
+      - geochemistry/mineral_kinetics.md
+      - input_deck/deck_grammar_and_reader.md
+      - output_io/mass_balance_file.md
+  ats-88356cde:
+    min_total: 540         # 1,084
+    kb_sources:
+      ats: 330             # 671
+    chunk_types:
+      codebase-wiki: 330           # 671
+      output-definition: 120       # 243
+      parameter-definition: 75     # 153
+      curated-mechanism: 4         # 9
+      curated-category: 4          # 8
+    must_contain_sources:
+      - 05_constitutive_relations/water_retention.md
+      - 02_flow_energy/surface_flow.md
+      - 02_flow_energy/richards_pk.md
+      - 03_bgc_transport_deform/surface_balance.md
+  dvmdostem-a0d37bcb:
+    min_total: 600
+    kb_sources:
+      dvmdostem: 400
+    chunk_types:
+      codebase-wiki: 400
+      parameter-definition: 100    # 198 labels over the eight parameter files
+      output-definition: 65        # 131 rows of config/output_spec.csv
+      curated-mechanism: 16        # 33 (seed v0.2)
+      curated-parameter: 99        # 198
+      curated-output: 65           # 131 (seed v0.3)
+    must_contain_sources:
+      - 02_parameters/cmt_calparbgc.md
+      - 09_output_variables/index.md
+      - 10_restart_and_calibration/developers_calibration_procedure.md
+      - 03_vegetation_bgc/gpp_npp_and_respiration.md
+  ecosys-8e15619:
+    min_total: 1000
+    kb_sources:
+      ecosys: 1000
+    chunk_types:
+      codebase-wiki: 300           # 80 pages; set from the first build's count below
+      parameter-definition: 100    # 215 fields of the plant-type, soil, site and topography files
+      output-definition: 270       # 540 column headers of the output registry
+      curated-mechanism: 36        # 73 (seed v0.1)
+      curated-parameter: 107       # 215
+      curated-output: 259          # 519
+    must_contain_sources:
+      - 02_inputs_and_initialization/soil_file.md
+      - 03_soil_water_and_energy/lateral_flow_between_cells.md
+      - 11_outputs_and_checkpoints/transect_and_multicell_output.md

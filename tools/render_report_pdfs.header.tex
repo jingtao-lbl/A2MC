@@ -1,0 +1,16 @@
+% LaTeX header for tools/render_report_pdfs.sh, which passes it to pandoc with -H.
+% visibility: public
+\usepackage{booktabs}
+\usepackage{float}
+% Keep each figure with its bold caption paragraph: the caption is markdown text, not a LaTeX \caption,
+% so a floating figure would drift away from it.
+\let\origfigure\figure \let\endorigfigure\endfigure
+\renewenvironment{figure}[1][2]{\expandafter\origfigure\expandafter[H]}{\endorigfigure}
+% Long inline paths break at / _ . - : through render_report_pdfs.filters.lua, which inserts the break
+% points without hyphens. Tables are set smaller so a row of sentences does not run to a page.
+\usepackage{etoolbox}
+\AtBeginEnvironment{longtable}{\footnotesize}
+\setlength{\emergencystretch}{3em}
+\hbadness=10000
+% pdflatex has no default mapping for the Unicode minus sign.
+\DeclareUnicodeCharacter{2212}{\ensuremath{-}}

@@ -179,3 +179,20 @@ def test_an_existing_dir_with_no_matching_logs_still_PASSES(tmp_path):
     d = tmp_path / "use_cases" / "New_Case" / "memory" / "logs"
     d.mkdir(parents=True)
     assert cole.main(["--site", str(tmp_path / "use_cases" / "New_Case")]) == 0
+
+
+P0 = "20261021b_phase0_design_r03_demo"
+
+
+def test_a_monitoring_section_saying_none_is_not_a_claim(tmp_path):
+    """A held Phase 0 states why the section does not apply; that is not a watcher to archive."""
+    log = _site(tmp_path, P0, "## Monitoring Armed\n\nNone: nothing is running.\n\n## Next\n\nx\n")
+    errs, warns = cole.check_log(log, REPO)
+    assert not any("monitoring was armed" in w for w in warns)
+
+
+def test_a_monitoring_claim_without_a_state_file_still_warns(tmp_path):
+    """The rule must still fire on a real claim: a watcher described, no state file archived."""
+    log = _site(tmp_path, P0, "## Monitoring Armed\n\nwatch_slurm_array.sh -j 123 armed with a Monitor.\n")
+    errs, warns = cole.check_log(log, REPO)
+    assert any("monitoring was armed" in w for w in warns)

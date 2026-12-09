@@ -44,14 +44,14 @@ from typing import Dict
 from ..base import ModelDataset
 
 
-# The case bundle is not in this repo. Allow an env override so a different
+# The base input bundle (A2MC_BASE_INPUT_DIR) is not in this repo. Allow an env override so a different
 # machine (or Perlmutter) can point at its own copy without editing code --
 # same escape hatch EcoSIM needed once the work moved off one laptop.
 _DEFAULT_CASE_DIR = Path(
     os.environ.get(
-        "A2MC_PFLOTRAN_CASE_DIR",
+        "A2MC_BASE_INPUT_DIR",
         # A machine-local fallback for the PI's own workstation layout. Set
-        # A2MC_PFLOTRAN_CASE_DIR rather than relying on it.
+        # A2MC_BASE_INPUT_DIR rather than relying on it.
         str(Path.home() / "Desktop/Work/Subsurface/PFLOTRAN_Case/scenario1_miniLEO"),
     )
 )

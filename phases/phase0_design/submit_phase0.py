@@ -18,7 +18,7 @@ Workflow:
 
 Usage:
   source a2mc_config.sh
-  source use_cases/<site>/config/<round>_config.sh
+  source use_cases/<Model>_<Case>/config/<round>_config.sh
 
   # Dry run: generate scripts + print plan, no submission
   python phases/phase0_design/submit_phase0.py --start 1 --end 4890 --dry-run
@@ -88,7 +88,7 @@ class Config:
                 print(f"  - ${v}  ({required[v]})", file=sys.stderr)
             print("\nFix:", file=sys.stderr)
             print("  source a2mc_config.sh", file=sys.stderr)
-            print("  source use_cases/<site>/config/<round>_config.sh", file=sys.stderr)
+            print("  source use_cases/<Model>_<Case>/config/<round>_config.sh", file=sys.stderr)
             raise SystemExit(2)
 
         # Locate the A2MC repo root: parent of phases/phase0_design/

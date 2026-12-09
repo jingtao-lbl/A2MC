@@ -1,0 +1,78 @@
+{
+  "metadata_schema_version": 1,
+  "profile_name": "ecosys-8e15619",
+  "adapter": "ecosys",
+  "built_at": "2026-11-28T05:19:20.795625+00:00",
+  "model_commit_built": "8e15619314a09668ccac0b515783b023cdb6dab6",
+  "kb_commit": "8e15619314a09668ccac0b515783b023cdb6dab6",
+  "patches": [],
+  "wiki_subdir": "ecosys-codebase-wiki-8e15619",
+  "param_file": "docs/ecosys-knowledge-base/ecosys_input_fields_8e15619.yaml",
+  "output_cdl": "docs/ecosys-knowledge-base/ecosys_output_info_8e15619.yaml",
+  "curated_yaml": "models/ecosys/curated_seed.yaml",
+  "layers_built": [
+    "vector",
+    "graph"
+  ],
+  "index_update": {
+    "mode": "proportional",
+    "added": 5,
+    "text_changed": 44,
+    "metadata_changed": 0,
+    "deleted": 0,
+    "unchanged": 4226,
+    "duplicate_ids_skipped": 0
+  },
+  "seed_relations_not_built": [],
+  "stats": {
+    "chunk_count": 4275,
+    "graph_nodes": 832,
+    "graph_edges": 18855,
+    "input_fields": 215,
+    "output_columns": 540
+  },
+  "build_history": [
+    {
+      "built_at": "2026-11-28T03:27:52.229358+00:00",
+      "kb_commit": "8e15619314a09668ccac0b515783b023cdb6dab6",
+      "index": "proportional",
+      "reason": "the wiki's parameter map re-cites the seed reserve and six phosphorus fields at their own source lines",
+      "initial_build": true
+    },
+    {
+      "built_at": "2026-11-28T05:19:20.795625+00:00",
+      "kb_commit": "8e15619314a09668ccac0b515783b023cdb6dab6",
+      "index": "proportional",
+      "reason": "NCNG=3 breaks snow drift on a grid of more than one cell: seed edges NCNG->Snow_Drift_Between_Cells and NCNG->SNOWPACK, notes, five wiki passages, one golden query (Ecosys_Kougarok 20261127d)",
+      "added": {
+        "nodes": 0,
+        "edges": 2,
+        "chunk_sources": 0
+      },
+      "changed": {
+        "nodes": 0,
+        "edges": 0,
+        "chunk_sources": 8
+      },
+      "retired": {
+        "nodes": 0,
+        "edges": 0,
+        "chunk_sources": 0
+      },
+      "added_items": {
+        "edges": [
+          [
+            "parameter:NCNG",
+            "affects",
+            "output:SNOWPACK"
+          ],
+          [
+            "parameter:NCNG",
+            "controls",
+            "mechanism:Snow_Drift_Between_Cells"
+          ]
+        ]
+      }
+    }
+  ]
+}

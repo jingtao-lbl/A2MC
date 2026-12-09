@@ -25,6 +25,9 @@ pointing TMPDIR somewhere legal does not bless a write that names `/tmp` outrigh
 The test builds its trigger strings by concatenation. The hook inspects command text, so a test
 that spells the words out gets its own probe blocked -- which happened twice while writing this.
 
+A fourth hole, a redirect written with no space before the path, is recorded in
+`memory/dev_logs_adapterkit/20261028r_The_Forbidden_Writes_Hook_Missed_Every_Redirect_Without_A_Space.md`.
+
 Author: Jing Tao with Claude.
 """
 from __future__ import annotations
@@ -68,6 +71,12 @@ def _run(cmd: str, tmpdir: str, session_id: str = "", config_dir: str = "") -> b
 
 ALWAYS_DENIED = [
     ("shell redirect", f"echo x > {SYS_TMP}/foo"),
+    # no space after the redirect: `>` must be a path boundary (dev log 20261028r)
+    ("redirect with no space", f"echo x >{SYS_TMP}/foo"),
+    ("stderr redirect with no space", f"cmd 2>{SYS_TMP}/foo"),
+    ("append with no space", f"echo x >>{SYS_TMP}/foo"),
+    ("both streams with no space", f"cmd &>{SYS_TMP}/foo"),
+    ("numbered redirect to shared memory", "cmd 1>" + "/" + "dev/shm/foo"),
     ("bare shell temp maker", f"{MKTEMP} -d"),
     ("file op into system temp", f"cp a.txt {SYS_TMP}/"),
     # HOLE 3, and the widest: the path IS in the text, but no shell verb accompanies it.
@@ -155,9 +164,11 @@ def test_a_safe_session_export_does_not_bless_a_literal_system_path(label: str, 
 @pytest.mark.parametrize("label,cmd", [
     ("reading from system temp", f"cat {SYS_TMP}/somefile"),
     ("writing to the repo's own tmp", "echo x > ./tmp/foo"),
+    ("writing to the repo's own tmp with no space", "echo x >./tmp/foo"),
+    ("an INPUT redirect from system temp is a read", f"cat <{SYS_TMP}/foo"),
     ("an explicitly pinned dir=", f"""python3 -c "import tempfile; tempfile.{MKDTEMP}(dir='./tmp')" """),
     ("a shell temp maker with -p", f"{MKTEMP} -p ./tmp"),
-], ids=["read", "repo_tmp", "pinned_dir", "mktemp_p"])
+], ids=["read", "repo_tmp", "repo_tmp_nospace", "input_redirect", "pinned_dir", "mktemp_p"])
 def test_legitimate_commands_are_not_blocked(label: str, cmd: str, tmpdir: str):
     """A gate that fires on correct work gets disabled, and then it guards nothing."""
     assert not _run(cmd, tmpdir), f"blocked a legitimate command: {label}"

@@ -38,7 +38,7 @@ The letter (a, b, c...) indicates sequence within a day.
 These templates are for **A2MC runtime reasoning logs** - documentation of the AI's reasoning during actual calibration runs. Stored per use case:
 
 ```
-use_cases/{site}/memory/logs/
+use_cases/<Model>_<Case>/memory/logs/
 ├── phase0_design/
 ├── phase1_exploration/
 ├── phase2_screening/
@@ -112,5 +112,5 @@ Logging templates define HOW to document it.
 ## Source Files
 
 These templates are based on patterns from the first (offline) calibration iteration:
-- `~/Desktop/Work/SourceCode/ELM_FATES/fates_knowledge_base/memory/`
+- `/Users/jingtao/Desktop/Work/SourceCode/ELM_FATES/fates_knowledge_base/memory/`
 - See `A2MC/Backup/curated_list.txt` for the full list

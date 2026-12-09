@@ -36,9 +36,9 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
 # A COMPLETE hourly case: the only kind on which the daytime reduction is even defined.
-REF_CASE = Path("~/EcoSIM_BioCON_fe075014/DIEL_hourly/HR_BEST")
+REF_CASE = Path("/global/cfs/cdirs/m5199/jingtao/EcoSIM_BioCON_fe075014/DIEL_hourly/HR_BEST")
 TARGETS = REPO / "use_cases/EcoSIM_BioCON/validation/targets.yaml"
-TOOL = REPO / "tools/plot_sim_vs_obs_timeseries_ecosim_biocon.py"
+TOOL = REPO / "use_cases/EcoSIM_BioCON/scripts/plot_sim_vs_obs_timeseries_ecosim_biocon.py"
 ON_PERLMUTTER = Path("/global/cfs").is_dir()
 
 pytestmark = pytest.mark.skipif(
@@ -108,4 +108,4 @@ def test_plotting_tool_reproduces_the_backend(tmp_path, backend_values):
         assert abs(got[k] - ref) <= max(1e-6, abs(ref) * 1e-4), (
             f"{k}: tool reports {got[k]:.6g} but the backend scores {ref:.6g}. A tool that reports "
             f"a scored target must reproduce the backend reduction, not approximate it "
-            f"(tools/plot_sim_vs_obs_timeseries_ecosim_biocon.py).")
+            f"(use_cases/EcoSIM_BioCON/scripts/plot_sim_vs_obs_timeseries_ecosim_biocon.py).")

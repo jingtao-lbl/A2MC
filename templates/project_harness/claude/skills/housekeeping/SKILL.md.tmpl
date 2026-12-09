@@ -1,0 +1,116 @@
+---
+name: housekeeping
+description: Bring every durable record in __PROJECT__ back into agreement with reality: audit the project's memory bucket against current understanding, then refresh RESEARCH_PLAN.md, PROJECT_STATE.json, the deliverables, CLAUDE.md and the root documents, and regenerate the generated views. Run it on a fixed cadence (weekly by default), at session start after a break or compaction, at the end of a long session, when asked to "do housekeeping", "tidy up the records", "update everything", "check the memories", or whenever a decision changed and you are unsure what still reflects it. Memory edits are proposed, and a memory you did not write is NEVER changed without its author's approval.
+---
+
+# Housekeeping: bring the records back into agreement
+
+Records drift. A decision changes and reaches the code, a log and the board, but not the plan, the deliverable or the memory. Nothing is wrong exactly, and everything disagrees slightly. This skill is the sweep that pulls them back together.
+
+**The commonest drift is a sentence that was true when it was written**: not a contradiction anybody introduced, but a statement that outlived the change that falsified it. None of those is checkable by a script, because each is well-formed and disagrees only with the world. That is the class this sweep exists for, and the argument for running it on its cadence rather than when something feels wrong: nothing will feel wrong.
+
+**Seven steps, in this order.** Step 1 is read-only until approved; steps 2 to 6 are edits; step 7 writes the sweep down. Run `python3 __PROJECT__/scripts/whoami.py` first: the sweep needs to know whose memories it may edit and whose it may only propose changes to.
+
+## Step 1: audit the memory bucket (READ ONLY until approved)
+
+```bash
+python3 __PROJECT__/scripts/check_memory.py
+```
+
+That validates frontmatter, names, index parity, authors and personal paths. **It does not check whether anything a memory says is true.** That is this step. Read every file and check each claim against current understanding:
+
+| what to look for | why it rots |
+|---|---|
+| a **decision** that has since been superseded | decisions move faster than the notes about them |
+| a **number or identifier** that has been superseded | a commit, a count, a version |
+| an **inference** later contradicted by evidence | the most dangerous kind: it reads as established |
+| a **file, symbol or path** that no longer exists | verify by opening it, not by recalling it |
+| **imprecise wording** that will mislead | "it works" where "it builds and is inert" is meant |
+
+**Then STOP and propose**: a short table of file, author, the claim, what is wrong and the proposed correction.
+
+> **Approval rules differ by author.** A memory **you** wrote: correct it, and say what changed and why in the body. A memory **someone else** wrote: propose the correction to that author and never silently rewrite it; if it is actively misleading and they are unavailable, add a dated correction note inside it, keeping their `author` and their text, and flag it in the sweep log. Approval for one file is not approval for the rest.
+
+When approved, prefer updating the existing file over creating a new one, keep `MEMORY.md` in step, and re-run `check_memory.py`. **Deleting a refuted memory is right**: a stale memory is recalled with the same confidence as a true one.
+
+## Step 2: `RESEARCH_PLAN.md`
+
+Does it still describe the question and the pathway being followed? Are its open questions still open? A settled one moves out and onto the board's `decisions_closed`, with its resolution and date.
+
+## Step 3: `PROJECT_STATE.json`
+
+```bash
+python3 __PROJECT__/scripts/state.py check     # errors fail; [warn] lines are the board falling behind
+python3 __PROJECT__/scripts/state.py chores    # what recurring work is due
+python3 __PROJECT__/scripts/state.py
+```
+
+**Start from the `[warn]` lines.** They are the machine-visible half of the drift: a log that says complete for a task that is not, a task in progress with no log or none for weeks, a board committed later than its own `updated` stamp (edited by hand, or saved and left uncommitted), a chore overdue. Each one is either fixed here or explained in the sweep log; none is left unread.
+
+- Close tasks that are done. **A task left `in_progress` after the work finished is the failure a board is most prone to**: read the recent logs and reconcile.
+- Add tasks for work in flight that started without one.
+- Are the **owners** still right? A reassignment that reached a conversation and not the board is invisible.
+- Record **decisions that are someone's to make** in `decisions_open` with an owner, rather than leaving them in a log.
+- Update `key_facts` for anything a fresh session would otherwise have to rediscover.
+
+## Step 4: deliverables
+
+Does each deliverable's status match reality? Has evidence appeared that was never attached? Is a definition of done still blank because a decision is open? Has anything become **partially met**? Recording that honestly is worth more than an assertion either way.
+
+## Step 5: the reader-facing documents
+
+`__PROJECT__/CLAUDE.md`, the root `README.md`, `CLAUDE.md` and `AGENTS.md` (their project part), and any area `README.md`.
+
+- **Read at least one end to end per sweep**, and any edited more than about five times since the last sweep. Not the diffs: the whole file, as a reader meets it. Every individual edit can be correct while the document degrades anyway: a heading counting the wrong number of steps, a paragraph orphaned from the table it explains, one point made twice.
+- Do the stated **rules** match what the scripts and hooks actually enforce?
+- Are **paths, commands and script names** still real? Run them.
+- **Audit the case boundary**: has a record a calibration round depends on drifted into this folder, or has anything been written into `use_cases/` from here without a pointer?
+
+## Step 6: the generated views
+
+```bash
+python3 __PROJECT__/scripts/todo.py
+```
+
+`TODO.md` is generated from the board and never hand-written. This step is a backstop: regenerating belongs to whoever edits the board, in the same commit.
+
+## Step 7: log the sweep
+
+**A sweep that leaves no log is a sweep nobody can audit.** Write `__PROJECT__/logs/YYYYMMDDx_Housekeeping.md` and record, for each record touched: what had drifted (quoted, not paraphrased), why it drifted, which record was entitled to be right and how that was decided, what was deliberately left alone, and the memory findings whether or not they were approved. Record the sweep's own mistakes too: a pass that reports only what it fixed reads as infallible.
+
+## Finishing
+
+Run the validators and report their output verbatim:
+
+```bash
+python3 __PROJECT__/scripts/state.py check
+python3 __PROJECT__/scripts/check_memory.py
+python3 __PROJECT__/scripts/check_setup.py
+```
+
+**Then record the chores, or the sweep did not happen as far as the board can tell:**
+
+```bash
+python3 __PROJECT__/scripts/state.py ran C1    # the board was reconciled with the work
+python3 __PROJECT__/scripts/state.py ran C2    # this sweep
+python3 __PROJECT__/scripts/todo.py            # recording a chore changes the board
+```
+
+Commit steps 2 to 7 together, by explicit path, with a message saying what drifted and why.
+
+## When two records disagree, decide which one is ENTITLED to be right
+
+The job is not to make records agree; it is to ask **where each value came from** before editing either one.
+
+- **evidence outranks any document**, including every document agreeing with each other: unanimity among documents is not evidence;
+- **a stated decision outranks a record of an earlier discussion**, but only where the record says the decision was made;
+- **the source outranks a description of it**, and a comment about code can be confidently false.
+
+**If the answer is not clear, flag it as an open decision on the board and change nothing.** A record silently bent to match another is worse than a flagged disagreement, because it destroys the evidence that there ever was one.
+
+## What this skill will not do
+
+- **Edit a memory without approval**, or touch someone else's beyond a dated, attributed correction note.
+- **Invent agreement.** If the right answer is unclear, say so and leave it.
+- **Rewrite logs.** A log with an error gets a marked correction appended, so the history is not falsified.
+- **Rewrite framework files this repository carries.** A fix the framework needs is made upstream.

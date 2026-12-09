@@ -20,6 +20,12 @@ project's logging convention the answer is very often not in the log you find fi
 Ranks by hit count, prints each log's title and any correction banner it carries, and lists the
 logs that cite it. EXIT 0 always: this is a research aid, not a gate.
 
+WITH --site IT ALSO SEARCHES THE MODEL'S EVOLUTION: the `memory/model_evolution/` records of every case
+on the site's model (the prefix before the first underscore, so `EcoSIM_Kougarok` searches every
+`EcoSIM_` case), and the model template's generated `MODEL_BUILDS.md`. A fix verified in a sibling
+case is recorded there and nowhere in this case's own logs, so a diagnosis that searched only its own
+case could not find it.
+
 Author: Jing Tao with Claude
 """
 from __future__ import annotations
@@ -50,6 +56,8 @@ def enumerate_logs(site: str | None, all_streams: bool) -> list[str]:
     if site:
         specs.append(f"use_cases/{site}/memory/logs/*.md")
         specs.append(f"use_cases/{site}/reports/*/*.md")
+        # Every same-model case's model-evolution records, and the template's MODEL_BUILDS.md.
+        specs.append("use_cases/%s_*/memory/model_evolution/*.md" % site.split("_", 1)[0])
     if all_streams or not site:
         specs += ["memory/*logs*/*.md"]
     out = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard", "--", *specs],
@@ -93,7 +101,9 @@ def main() -> int:
     hits.sort(key=lambda h: (-h[0], -h[1]))
     print(f"  searched {len(files)} log(s) for {a.keywords}; {len(hits)} carry at least one\n")
     for matched, n, rel, title, banners in hits[:a.top]:
-        print(f"  [{matched}/{len(a.keywords)} terms, {n} hits] {pathlib.Path(rel).name}")
+        parts = rel.split("/")
+        where = f"{parts[1]}/model_evolution/{parts[-1]}" if "/model_evolution/" in rel else parts[-1]
+        print(f"  [{matched}/{len(a.keywords)} terms, {n} hits] {where}")
         print(f"      {title[:104]}")
         for b in banners:
             print(f"      ** {b}")

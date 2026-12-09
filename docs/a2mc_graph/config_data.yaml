@@ -1,0 +1,564 @@
+# The hand-written half of A2MC's configuration graph (ships). The derived half -- who sets and reads each variable -- comes from tools/config_graph.py.
+# Each variable: its category and a meaning written from its readers, not its name; for some, the setup step that
+# asks for it, whether it is required, and its default policy. Regenerate the graph: python tools/generate_config_graph.py
+schema: 1
+categories:
+  paths:
+    title: 'Paths: the A2MC checkout, the model checkout, simulation output, extracted results'
+    rule: Shared. One name for every model; each user and case sets the value in the config files.
+  identity:
+    title: Model, case, site and round identity
+    rule: Shared. They say which model, case and round the configs describe.
+  params:
+    title: Parameter files and the parameter list
+    rule: Shared. The base files each case's perturbed parameter files are written from. A model with several parameter files uses the numbered surfaces.
+  sampling:
+    title: Sampling and ensemble design
+    rule: Shared. How the parameter space is sampled, how big the ensemble is and how its cases are named.
+  targets:
+    title: Validation targets and scoring windows
+    rule: Shared. What the runs are scored against, and over which years.
+  runmode:
+    title: Run mode and scheduler
+    rule: 'Shared. Where and how cases run: on a scheduler or a workstation, and with what resources.'
+  concept:
+    title: 'Concept variables: one shared name for a quantity every model has in its own form'
+    rule: A2MC code reads the shared name `A2MC_MODEL_<ROLE>`; each site config sets it from its model's own `A2MC_<MODEL>_<ROLE>` on the next line. Each model's `spec.py` declares its bindings.
+  modelonly:
+    title: Model-only variables
+    rule: A quantity only one model has, so there is nothing to share or parallel.
+  loop:
+    title: 'Calibration loop: limits, counters and replay'
+    rule: Shared. The three loop limits, the loop position passed to the logger, and the FATES-era subset replay.
+  ai:
+    title: AI provider
+    rule: Shared, set in both machine configs, for the online agent's API calls.
+  kb:
+    title: Knowledge base and memory
+    rule: Shared, except the two FATES definition files.
+  user:
+    title: User and environment
+    rule: Shared. Who is running A2MC, and with which Python environment, on which machine.
+  toolopt:
+    title: 'Tool options: monitoring, plotting, packed and task-farm job scripts'
+    rule: Set on a tool's command line or environment for one run of that tool, not in the config files.
+variables:
+  A2MC_AGENT_MODE:
+    category: loop
+    meaning: '`online` (session-folder log layout) or `offline` (dated topic stems) for `PhaseLogger`.'
+  A2MC_AGGREGATION_METHOD:
+    category: targets
+    meaning: How errors are aggregated (FATES case). Set, never read.
+  A2MC_AI_API_KEY_ENV:
+    category: ai
+    meaning: Name of the environment variable holding the API key; derived from the provider when empty.
+  A2MC_AI_BASE_URL:
+    category: ai
+    meaning: API base URL override, for custom endpoints.
+  A2MC_AI_DIAG_MAX_TOKENS:
+    category: ai
+    meaning: Response token limit for Phase 3 diagnosis calls.
+  A2MC_AI_MAX_TOKENS:
+    category: ai
+    meaning: Response token limit for most calls.
+  A2MC_AI_MODEL:
+    category: ai
+    meaning: The model name; derived from the provider when unset.
+  A2MC_AI_PROVIDER:
+    category: ai
+    meaning: '`anthropic`, `openai` or `cborg`.'
+  A2MC_AMANZI_PATH:
+    category: modelonly
+    meaning: 'The Amanzi tree, the framework ATS is built in, for resolving `[amanzi: path:N]` citations in `tools/check_ats_seed_citations.py` (added 2026-11-06, 20261106i). Not the ATS checkout, which `A2MC_MODEL_PATH` names three levels below it. Set by nothing: the checker takes `--amanzi`, or derives the tree from the ATS checkout three folders up. Kept as an ATS-only variable (PI, 2026-11-12); if two-level paths turn out to help map the knowledge base, or one host model carries several physics models, it may become one binding of a concept variable `A2MC_<HOSTMODEL>_PATH`, with none for EcoSIM and PFLOTRAN.'
+  A2MC_ATS_DECK:
+    category: modelonly
+    meaning: 'Site-config helper: the case''s ATS input deck, which `A2MC_BASE_PARAM_FILE` defaults to. Only the site configs read it; no tool or backend does.'
+  A2MC_ATS_TPL_DOWNLOADS:
+    category: modelonly
+    meaning: Where the ATS build bootstrap downloads its third-party libraries (build time only).
+  A2MC_AUTHOR:
+    category: user
+    meaning: Author shown on generated presentations; set by nothing.
+  A2MC_AUTOMON_LOG_DIR:
+    category: toolopt
+    meaning: 'Ensemble monitor: its log folder.'
+  A2MC_BASE_INPUT_DIR:
+    category: paths
+    meaning: 'The folder of the base model inputs a case''s runs start from: the deck or namelist and every file it names. PFLOTRAN cases set it; EcoSIM and ATS name their inputs by absolute paths inside the namelist or deck. Replaced `A2MC_PFLOTRAN_CASE_DIR` (v2.668).'
+  A2MC_BASE_PARAM_FILE:
+    category: params
+    meaning: The base parameter file each case's perturbed file is written from (the primary surface). For ATS and PFLOTRAN it is the input deck itself.
+  A2MC_BASE_PARAM_FILE_2:
+    category: params
+    meaning: Legacy name of `A2MC_SECONDARY_PARAM_FILE`, still accepted as a fallback through the same tuple.
+  A2MC_BASE_PARAM_FILE_3:
+    category: params
+    meaning: The tertiary base file (for EcoSIM, the microbial parameters).
+  A2MC_BASE_PARAM_FILE_4:
+    category: params
+    meaning: The quaternary base file (for EcoSIM, the grid and soil file); unset unless a round samples soil properties.
+  A2MC_BINARY_ARCHIVE_ROOT:
+    category: paths
+    meaning: The folder holding each model's archived binaries, one `<Model>/build_archive` folder per model (the display name in its `spec.py`). The machine config carries a placeholder; a case's site config sets it. Read by `tools/binary_archive_manifest.py` and `tools/model_archive_build.sh`.
+    asked_by: onboard-model Step 0a
+    required: false
+    default: a placeholder in the machine config, refused by the archive tools
+  A2MC_CALIBRATION_ROUND:
+    category: identity
+    meaning: The calibration round number. Set by round wrappers and at run time.
+  A2MC_CASE_LIST_FILE:
+    category: sampling
+    meaning: A file listing the cases to analyse; read by the orchestrator, Phase 1 and one tool; set by nothing.
+  A2MC_CASE_NAME_PATTERN:
+    category: sampling
+    meaning: 'Case name pattern: `{N}` is the member index, `{PHASE}` the spin-up phase.'
+  A2MC_CENSUS_JOBIDS:
+    category: toolopt
+    meaning: The job ids read from that file, for the census script.
+  A2MC_CONFIDENCE_THRESHOLD:
+    category: loop
+    meaning: Hypothesis confidence that ends skip-testing early (0 to 1).
+  A2MC_DIR:
+    category: paths
+    meaning: Set by `tools/populate_experiments.py` to the repository root (with `setdefault`); no tracked code reads it.
+  A2MC_DRY_RUN:
+    category: runmode
+    meaning: Makes the EcoSIM and PFLOTRAN backends prepare a submission without submitting it.
+  A2MC_DVMDOSTEM_BASE_DIR:
+    category: modelonly
+    meaning: 'Site-config helper: a DVM-DOS-TEM case''s BASE working directory, made once with the model''s own tools (`pyddt-swd`, `pyddt-runmask`, `pyddt-outspec`). `A2MC_BASE_PARAM_FILE` defaults to its `parameters/` folder, and the backend copies its `config/` and `run-mask.nc` into every case. Only the site configs read it.'
+  A2MC_DVMDOSTEM_CMT:
+    category: modelonly
+    meaning: 'The community type (CMT) a DVM-DOS-TEM case calibrates: the number of the block the model reads in each `parameters/cmt_*.txt` file, passed to the binary as `--force-cmt`. Set in the case''s site config; read by `models/dvmdostem/backend.py` and its parameter parser. No default: a case is one community type.'
+  A2MC_DVMDOSTEM_RUN_ARGS:
+    category: modelonly
+    meaning: 'The arguments a DVM-DOS-TEM case runs the binary with, apart from the community type: the years of the five run stages and the log level (`-p 100 -e 1000 -s 0 -t 0 -n 0 -l fatal` is pre-run, equilibrium, spin-up, transient, scenario). It is the model''s run-length control. Set in the case''s site config; read by `models/dvmdostem/backend.py`.'
+  A2MC_DVMDOSTEM_TOOLS_ENV:
+    category: modelonly
+    meaning: 'The environment holding DVM-DOS-TEM''s Python tools, the `pyddt-*` commands (`models/dvmdostem/BUILD.md`). Read by `stage_variants_from_base.py` in the model''s case template, which takes its default output-selection tool from `$A2MC_DVMDOSTEM_TOOLS_ENV/bin/pyddt-outspec`; its `--outspec-tool` option overrides that. No config file sets it yet, so unset it gives `/bin/pyddt-outspec`, and the script refuses to stage an arm that switches an output on unless `--outspec-tool` names the tool.'
+  A2MC_ECOSIM_BASE_NAMELIST:
+    category: modelonly
+    meaning: EcoSIM's base runfile namelist, from which each case's `runfile.nml` is built. EcoSIM's run input, the counterpart of the ATS and PFLOTRAN decks.
+  A2MC_ECOSYS_BASE_DIR:
+    category: modelonly
+    meaning: 'An ecosys case''s BASE deck directory: the runscript and every input file it names (site, topography, soil, one weather file per year, options, soil and plant management, the plant-type files). `A2MC_BASE_PARAM_FILE` defaults to it, and the backend makes each case as a copy of it with perturbed plant-type and soil files. Set in the case''s site config.'
+  A2MC_ECOSYS_RUNSCRIPT:
+    category: modelonly
+    meaning: 'The file name, inside an ecosys case''s base deck, of the runscript: the master control file `ecosys.x` reads on standard input, giving the grid extent, the site and topography files, and the scenario blocks (weather, options, management and output control per year). It is the model''s run-length control. Set in the case''s site config; read by `models/ecosys/backend.py`.'
+  A2MC_ENSEMBLE_JOBID_FILE:
+    category: toolopt
+    meaning: File the submit step writes the ensemble's job ids to (EcoSIM site configs).
+  A2MC_ENSEMBLE_LABEL:
+    category: toolopt
+    meaning: 'Ensemble monitor: label in its messages.'
+  A2MC_ENSEMBLE_MATRIX_FILE:
+    category: sampling
+    meaning: 'The sample matrix Phase 0 writes: one row per case, one column per parameter.'
+  A2MC_ENSEMBLE_NAME:
+    category: sampling
+    meaning: Name of this round's ensemble, identifying the config and the round.
+  A2MC_ENSEMBLE_PREFIX:
+    category: sampling
+    meaning: Prefix of the ensemble's case names.
+  A2MC_ERROR_METHOD:
+    category: targets
+    meaning: Error metric (FATES case). Set, never read.
+  A2MC_EXEC_MODE:
+    category: runmode
+    meaning: 'Where simulations run: `hpc` (submitted to the scheduler) or `local` (a workstation such as a Mac). Asked at setup; the backends refuse it unset.'
+    asked_by: a2mc-init Step 0
+    required: true
+    default: 'none: the backends refuse it unset'
+  A2MC_EXPECTED_CASE_SECONDS:
+    category: runmode
+    meaning: Measured run time of one case, used to size packed jobs.
+  A2MC_EXPERIMENT_COUNT:
+    category: loop
+    meaning: The loop's experiment-cycle counter, passed to `PhaseLogger`.
+  A2MC_EXTRACTED_DATA:
+    category: paths
+    meaning: Folder the extracted results are written to.
+  A2MC_EXTRACTED_NC_GLOB:
+    category: toolopt
+    meaning: 'Ensemble monitor: the glob matching extracted files.'
+  A2MC_FATES_OUTPUT_DEF_FILE:
+    category: kb
+    meaning: FATES output definition file for the same; set by nothing.
+  A2MC_FATES_PARAM_DEF_FILE:
+    category: kb
+    meaning: FATES parameter definition file for the FATES graph builder (`rag/graph_builder.py`); set by nothing.
+  A2MC_HPC_ACCOUNT:
+    category: runmode
+    meaning: The allocation each job is charged to.
+    asked_by: onboard-case round 1A
+    required: true
+    default: none on a machine with a scheduler
+  A2MC_HPC_CPUS_PER_TASK:
+    category: runmode
+    meaning: CPUs per task.
+  A2MC_HPC_MPI_RANKS:
+    category: runmode
+    meaning: MPI ranks per case.
+  A2MC_HPC_NODES:
+    category: runmode
+    meaning: Nodes per job.
+  A2MC_HPC_QUEUE:
+    category: runmode
+    meaning: The scheduler queue or quality of service.
+  A2MC_HPC_WALLTIME:
+    category: runmode
+    meaning: Each job's time limit, set from a first test run's measured time.
+  A2MC_ITERATION:
+    category: loop
+    meaning: The skip-testing iteration, passed to `PhaseLogger`.
+  A2MC_LAUNCH_TIME:
+    category: toolopt
+    meaning: 'Ensemble monitor: when the ensemble was launched.'
+  A2MC_LOCAL_WORKERS:
+    category: runmode
+    meaning: In local mode, how many cases run at once (default the smaller of 4 and the CPU count). Read by EcoSIM only.
+  A2MC_MACHINE:
+    category: user
+    meaning: The machine's name (`pm-cpu` on Perlmutter); read by CIME case creation.
+  A2MC_MAX_CASE_NUM:
+    category: toolopt
+    meaning: 'Ensemble monitor: highest case number counted.'
+  A2MC_MAX_EXPERIMENTS:
+    category: loop
+    meaning: Most experiment cycles (Phase 3 to 6) in a round.
+  A2MC_MAX_SKIP_TESTING:
+    category: loop
+    meaning: Most skip-testing cycles (Phase 3 to 4) in one experiment cycle.
+  A2MC_MAX_SURROGATE_ATTEMPTS:
+    category: loop
+    meaning: Most attempts in one surrogate build (docs/49). Set in both machine configs; nothing reads it yet.
+  A2MC_MEMORY_WRITE_MODE:
+    category: kb
+    meaning: '`MemoryManager`''s write mode, `interactive` or `propose`; set by nothing.'
+  A2MC_MILESTONE_STEP:
+    category: toolopt
+    meaning: 'Ensemble monitor: completed cases between plot regenerations (default 250).'
+  A2MC_MODEL:
+    category: identity
+    meaning: 'The adapter model the case runs: `ecosim`, `pflotran` or `ats`. Unset means the built-in FATES path (`models/registry.py`).'
+  A2MC_MODEL_PATH:
+    category: paths
+    meaning: The model's source checkout. Required; it also selects the knowledge-base profile (`rag/milestones.json`).
+    asked_by: onboard-model Step 0a
+    required: true
+    default: 'none: required'
+  A2MC_MODEL_VERSION:
+    category: identity
+    meaning: The registry's explicit override for which knowledge-base profile of the model to load, after `A2MC_RAG_ACTIVE` (`models/registry.py`, "Rare (mostly for dev/test)"). Set by nothing, by design. Not the model commit a round runs, which is the concept `A2MC_MODEL_COMMIT`.
+  A2MC_MODIFIED_PARAM_FILE:
+    category: params
+    meaning: Placeholder in the `models/_template` CIME run templates, linked as `user_param_file.nc`; set by nothing.
+  A2MC_MPI_LAUNCH:
+    category: runmode
+    meaning: MPI launcher prefix for the plain ATS run script written when no run template is named; set by nothing.
+  A2MC_NEEDS_LIST_FILE:
+    category: toolopt
+    meaning: 'Ensemble monitor: the list of cases still needing extraction.'
+  A2MC_N_PARAMS:
+    category: sampling
+    meaning: Number of parameters in the list.
+  A2MC_N_SAMPLES:
+    category: sampling
+    meaning: The design's sample count, its only name since the two older spellings were retired on 2026-11-12 (v2.667). Whether a design uses it depends on `A2MC_SAMPLING_SCHEME`.
+  A2MC_N_TRAJECTORIES:
+    category: sampling
+    meaning: 'For the `morris` scheme only: the number of trajectories.'
+  A2MC_OBS_MONTH:
+    category: targets
+    meaning: Observation month for the same (default 7); set by nothing.
+  A2MC_OBS_YEAR:
+    category: targets
+    meaning: Observation year for scoring a FATES experiment (default 2016); set by nothing.
+  A2MC_OMP_NUM_THREADS:
+    category: runmode
+    meaning: OpenMP threads per rank (default 1).
+  A2MC_OUTPUT_DIR:
+    category: paths
+    derived_from:
+    - A2MC_OUTPUT_ROOT
+    meaning: This round's ensemble output folder, derived from `A2MC_OUTPUT_ROOT`; each case is `A2MC_OUTPUT_DIR/<case>`.
+  A2MC_OUTPUT_ROOT:
+    category: paths
+    meaning: Root folder for simulation output. Asked of the user at setup; the site config sets it.
+    asked_by: onboard-case round 1A
+    required: true
+    default: 'none: the backends refuse a missing A2MC_OUTPUT_DIR'
+  A2MC_PACKED_CASE_TIMEOUT_S:
+    category: toolopt
+    meaning: 'Packed-node job script: time limit per case.'
+  A2MC_PACKED_REQUIRED_SYMBOL:
+    category: toolopt
+    meaning: 'Packed-node job script: a symbol the binary must contain, as a lineage check.'
+  A2MC_PACKED_RESERVE_S:
+    category: toolopt
+    meaning: 'Packed-node job script: time kept in reserve before the job ends.'
+  A2MC_PACKED_WORKERS:
+    category: toolopt
+    meaning: 'Packed-node job script: cases run at once per node (default 128).'
+  A2MC_PACKED_WORKLIST:
+    category: toolopt
+    meaning: 'Packed-node job script: the list of cases to run.'
+  A2MC_PARAM_LIST_FILE:
+    category: params
+    meaning: 'The parameter list: names, bounds and where each bound came from.'
+  A2MC_PFLOTRAN_DATABASE:
+    category: modelonly
+    meaning: PFLOTRAN's geochemistry database file. Set, never read.
+  A2MC_PFLOTRAN_DECK:
+    category: modelonly
+    meaning: 'Site-config helper: the original deck inside PFLOTRAN''s base input bundle. The PFLOTRAN template sets `A2MC_BASE_PARAM_FILE` to it; `scripts/build_pflotran_rag.py` reads it as a fallback deck for the knowledge-graph build.'
+  A2MC_PFLOTRAN_REFERENCE_MAS:
+    category: modelonly
+    meaning: PFLOTRAN's reference mass-balance output (`pflotran-mas.dat`).
+  A2MC_PFLOTRAN_ROUND_BASE:
+    category: modelonly
+    meaning: Override for the round's base deck in the `PFLOTRAN_miniLEO` site config; set by nothing.
+  A2MC_PLOT_EXTRA_DIR:
+    category: toolopt
+    meaning: 'Workflow diagram script (`plot/visualize_a2mc_horizontal.py`): an extra output folder.'
+  A2MC_PLOT_OBS_CSV:
+    category: toolopt
+    meaning: '`EcoSIM_Lusignan` plotting scripts: observations file.'
+  A2MC_PLOT_OUTPUT_DIR:
+    category: toolopt
+    meaning: 'Milestone plot tool: output folder.'
+  A2MC_PLOT_OUT_DIR:
+    category: toolopt
+    meaning: '`EcoSIM_Lusignan` plotting scripts: output folder (a second name for the same idea as `A2MC_PLOT_OUTPUT_DIR`).'
+  A2MC_PLOT_PREFIX:
+    category: toolopt
+    meaning: 'Milestone plot tool: file name prefix.'
+  A2MC_PLOT_RUN_DIR:
+    category: toolopt
+    meaning: '`EcoSIM_Lusignan` plotting scripts: the run to plot.'
+  A2MC_PLOT_SCRIPT_DIR:
+    category: toolopt
+    meaning: 'Milestone plot tool: folder of the plotting script.'
+  A2MC_PLOT_SRC_CSV:
+    category: toolopt
+    meaning: '`EcoSIM_Lusignan` plotting scripts: simulated-against-observed file.'
+  A2MC_PLOT_WINDOW:
+    category: toolopt
+    meaning: '`EcoSIM_Lusignan` plotting scripts: months of the seasonal window.'
+  A2MC_PLOT_WINDOW_LABEL:
+    category: toolopt
+    meaning: '`EcoSIM_Lusignan` plotting scripts: that window''s label.'
+  A2MC_PLOT_Y0:
+    category: toolopt
+    meaning: '`EcoSIM_Lusignan` plotting scripts: first year plotted.'
+  A2MC_PLOT_Y1:
+    category: toolopt
+    meaning: '`EcoSIM_Lusignan` plotting scripts: last year plotted.'
+  A2MC_POLL_INTERVAL_SECONDS:
+    category: toolopt
+    meaning: 'Ensemble monitor: seconds between checks (default 1800).'
+  A2MC_RAG_ACTIVE:
+    category: kb
+    meaning: The active knowledge-base profile; the orchestrator's alignment hook sets it from `A2MC_MODEL_PATH`, or a site config pins it.
+  A2MC_RAG_AUTO_REBUILD:
+    category: kb
+    meaning: Whether the orchestrator rebuilds the RAG when it detects drift (default false).
+  A2MC_RAG_DIR:
+    category: kb
+    meaning: Root of the RAG storage (default `<repo>/rag`).
+  A2MC_RAG_T3_AUTO_DISTANCE:
+    category: kb
+    meaning: Largest FATES API-epoch distance rebuilt automatically (default 100); set by nothing.
+  A2MC_REGEN_HELPER:
+    category: toolopt
+    meaning: 'Ensemble monitor: the script that regenerates the milestone plot.'
+  A2MC_REPLAY_OVERRIDES:
+    category: loop
+    meaning: 'Subset replay: parameter overrides applied to the replayed cases.'
+  A2MC_REPLAY_RANKING_METRIC:
+    category: loop
+    meaning: 'Subset replay: the ranking metric (default `composite_nrmse`).'
+  A2MC_REPLAY_SOURCE_PARAM_DIR:
+    category: loop
+    meaning: 'Subset replay: that round''s parameter files.'
+  A2MC_REPLAY_SOURCE_PARAM_PATTERN:
+    category: loop
+    meaning: 'Subset replay: their filename pattern.'
+  A2MC_REPLAY_SOURCE_ROUND:
+    category: loop
+    meaning: 'Subset replay: the earlier round whose top cases Phase 0 re-runs.'
+  A2MC_REPLAY_SOURCE_STATE:
+    category: loop
+    meaning: 'Subset replay: that round''s state file.'
+  A2MC_REPLAY_TOP_N:
+    category: loop
+    meaning: 'Subset replay: how many top cases (default 200).'
+  A2MC_REPO:
+    category: paths
+    meaning: The A2MC checkout, read by two `EcoSIM_Lusignan` case scripts whose default is a home-directory path.
+  A2MC_ROOT:
+    category: paths
+    meaning: The A2MC checkout's root. The machine configs set it from their own location.
+  A2MC_ROUND_CONFIG:
+    category: identity
+    meaning: Path of the round wrapper, kept separate from `A2MC_SITE_CONFIG`, which names the base config.
+  A2MC_ROUND_LABEL:
+    category: identity
+    meaning: The round's label, such as `R2c`.
+  A2MC_RUN_TYPE:
+    category: identity
+    meaning: How the round's runs start, such as `spin_up_then_run`; recorded for the round and read by one script.
+  A2MC_SALIB_PROBLEM_FILE:
+    category: sampling
+    meaning: The SALib problem file Phase 0 writes beside the sample.
+  A2MC_SAMPLING_SCHEME:
+    category: sampling
+    meaning: 'The sampling design: `morris`, `sobol`, `sobol_seq` or `lhs`.'
+  A2MC_SCRATCH_ROOT:
+    category: paths
+    meaning: Scratch root for `tools/hpc_utils.py`. Set by nothing.
+  A2MC_SECONDARY_PARAM_FILE:
+    category: params
+    meaning: The secondary base file (for EcoSIM, the management file). Read through the `SECONDARY_ENV_NAMES` tuple at `scripts/create_adapter_parameter_sample.py:319`, which no name pattern sees.
+  A2MC_SECONDARY_SWEEP:
+    category: params
+    meaning: A crossed sweep over a secondary parameter, such as `PPI:40,120,200,280`, for `scripts/materialize_adapter_crossed.py`.
+  A2MC_SESSION_ID:
+    category: loop
+    meaning: The online run's session id, used in log paths and memory records.
+  A2MC_SITE_CONFIG:
+    category: identity
+    meaning: Absolute path of the site config itself; read by the setup gate and `ConfigMode` as the sign a site config was sourced.
+  A2MC_SITE_DESCRIPTION:
+    category: identity
+    meaning: One line describing the site. Set, never read.
+  A2MC_SITE_LAT:
+    category: identity
+    meaning: Site latitude, decimal degrees. Set, never read.
+  A2MC_SITE_LON:
+    category: identity
+    meaning: Site longitude, decimal degrees. Set, never read.
+  A2MC_SITE_NAME:
+    category: identity
+    meaning: The site's name.
+  A2MC_SKIP_TESTING_COUNT:
+    category: loop
+    meaning: The skip-testing counter, passed to `PhaseLogger`.
+  A2MC_SOBOL_SECOND_ORDER:
+    category: sampling
+    meaning: 'For the `sobol` scheme only: whether its design includes second-order terms.'
+  A2MC_SOBOL_SEQ_VALID_SAMPLES:
+    category: sampling
+    meaning: 'For the `sobol_seq` scheme only: size of the held-out design used to validate a surrogate.'
+  A2MC_SOBOL_SEQ_VALID_SEED:
+    category: sampling
+    meaning: Scramble seed of that held-out sequence; a different seed is what makes it independent.
+  A2MC_TARGET_TOTAL:
+    category: toolopt
+    meaning: 'Ensemble monitor: how many cases to expect.'
+  A2MC_TF_CASES_PER_NODE:
+    category: toolopt
+    meaning: 'Task-farm job script: cases per node (default 128).'
+  A2MC_TF_DRYRUN:
+    category: toolopt
+    meaning: 'Task-farm job script: print instead of running.'
+  A2MC_TF_FIRST_CASE:
+    category: toolopt
+    meaning: 'Task-farm job script: first case.'
+  A2MC_TF_LAST_CASE:
+    category: toolopt
+    meaning: 'Task-farm job script: last case.'
+  A2MC_TOLERANCE:
+    category: targets
+    meaning: Accepted error, such as 20% (FATES case). Set, never read.
+  A2MC_TOP_N:
+    category: targets
+    meaning: How many top cases to keep (FATES case). Set, never read.
+  A2MC_TOTAL_ENSEMBLE:
+    category: sampling
+    meaning: Total ensemble size, computed from the scheme.
+  A2MC_TRANS_RESTART_PATH:
+    category: toolopt
+    meaning: 'Ensemble monitor: the glob of the restart file that shows a FATES case finished.'
+  A2MC_MACH_USER:
+    category: user
+    meaning: The user's login username on this machine (on an HPC machine, their HPC username); the account, not the person, whose name is `A2MC_USER_NAME`. Detected and confirmed at setup and recorded per clone in the gitignored `.mach_user` by `tools/whoami.py --set-mach-user`; without a record, `$USER`, then the login account.
+    asked_by: a2mc-init Step 0
+  A2MC_USER_NAME:
+    category: user
+    meaning: The person's name for Author lines, resolved by `tools/whoami.py`.
+  A2MC_USE_CASE_DIR:
+    category: identity
+    meaning: The case folder, `use_cases/<Model>_<Case>/`.
+  A2MC_VALIDATION_END_YEAR:
+    category: targets
+    meaning: Last calendar year of the model run, written into the round record as the run's span (`sim_years`). Not the scored window, which each target names in its own `window_years`. A FATES case sets it and nothing reads it.
+  A2MC_VALIDATION_FILE:
+    category: targets
+    meaning: An older targets-file name read by `tools/config.py`; set by nothing.
+  A2MC_VALIDATION_MONTHS:
+    category: targets
+    meaning: Months of the measurements (FATES case). Set, never read.
+  A2MC_VALIDATION_START_YEAR:
+    category: targets
+    meaning: Calendar year of the model run's first output record (for EcoSIM, `run.nml`'s `start_date`), the anchor that places each record in its calendar year when a target gives no `start_year`. Not the scored window, which each target names in its own `window_years`; setting the first scored year here scores the wrong years without any error. A FATES case sets it and nothing reads it.
+  A2MC_VALIDATION_TARGETS:
+    category: targets
+    meaning: The case's calibration targets file, the targets every run is scored against (`validation/targets.yaml`). The case's validation data, which the runs are not scored against, are a separate spec, `validation/validation_series.yaml`.
+  A2MC_VALID_MATRIX_FILE:
+    category: sampling
+    meaning: The held-out sample matrix, drawn with a different scramble seed.
+  A2MC_VENV:
+    category: user
+    meaning: The Python environment the machine configs activate.
+  A2MC_WATCHER_SNAPSHOT:
+    category: toolopt
+    meaning: Set by the job watcher's run-scoped copy of itself, so the copy does not copy itself again.
+  A2MC_WATCH_STEM:
+    category: toolopt
+    meaning: Stem of a watcher's records for an `EcoSIM_Lusignan` case script.
+concepts:
+  A2MC_MODEL_BINARY:
+    meaning: The model executable a case runs, an archived copy rather than the live build path.
+    why_per_model: each model builds its own executable, in its own tree
+    every_model: true
+  A2MC_MODEL_MODULES:
+    meaning: 'The runtime environment a run script sets up before the model: module loads or a sourced file.'
+    why_per_model: each model was built against its own toolchain
+    every_model: true
+  A2MC_MODEL_RUNTEMPLATE:
+    meaning: The template the backend renders into each case's run script.
+    why_per_model: each model is launched differently
+    every_model: true
+  A2MC_MODEL_PRE_RUN_HOOK:
+    meaning: Shell lines a run script runs before the model.
+    why_per_model: each model has its own preparation steps
+    every_model: true
+  A2MC_MODEL_POST_RUN_HOOK:
+    meaning: Shell lines a run script runs after the model.
+    why_per_model: each model has its own clean-up steps
+    every_model: true
+  A2MC_MODEL_BINARY_SHA256:
+    meaning: The executable's SHA256, checked by a job script when the job starts.
+    why_per_model: only models whose job scripts verify the binary at run time bind it
+    every_model: false
+  A2MC_MODEL_COMMIT:
+    meaning: The model commit a case's runs are built at, recorded in each round's record.
+    why_per_model: each model has its own repository and history
+    every_model: true
+retired:
+  A2MC_USER:
+    successor: A2MC_MACH_USER
+    how: renamed on this branch, since it read as the person's name (A2MC_USER_NAME); still set by the ELM line's a2mc_config.sh, which this branch does not maintain, and read by nothing here
+  A2MC_ATS_EXE:
+    successor: A2MC_ATS_BINARY
+    how: refused when set without its successor (the ATS backend)
+  A2MC_SUBMIT_CMD:
+    successor: A2MC_EXEC_MODE
+    how: 'ignored: nothing reads it (v2.661)'
+  A2MC_BASE_PARAM_FILE_2:
+    successor: A2MC_SECONDARY_PARAM_FILE
+    how: read as a fallback, only when the successor is unset
+not_configuration:
+  A2MC_COMPLETED: a marker file a run writes when it finishes, not a variable
+  A2MC_FAILED: a marker file a run writes when it fails, not a variable

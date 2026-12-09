@@ -32,7 +32,7 @@ def test_it_warns_when_the_current_phase_skill_was_not_invoked(tmp_path, monkeyp
     p = _state(tmp_path, phase="diagnosis")
     monkeypatch.setitem(sys.modules, "_stub", None)
     import check_skill_claims as csc
-    monkeypatch.setattr(csc, "invoked_skills", lambda: ({"calibration-log": "20260822"}, 1))
+    monkeypatch.setattr(csc, "invoked_skills", lambda: ({"calibration-log": "20260822"}, {}, -1, 1))
     w = cw._check_phase_skill_invoked(p, json.loads(p.read_text()))
     assert any("phase3-diagnosis" in x and "NOT been invoked" in x for x in w)
 
@@ -40,7 +40,7 @@ def test_it_warns_when_the_current_phase_skill_was_not_invoked(tmp_path, monkeyp
 def test_it_is_silent_when_the_skill_WAS_invoked(tmp_path, monkeypatch):
     p = _state(tmp_path, phase="diagnosis")
     import check_skill_claims as csc
-    monkeypatch.setattr(csc, "invoked_skills", lambda: ({"phase3-diagnosis": "20260822"}, 1))
+    monkeypatch.setattr(csc, "invoked_skills", lambda: ({"phase3-diagnosis": "20260822"}, {}, -1, 1))
     assert cw._check_phase_skill_invoked(p, json.loads(p.read_text())) == []
 
 
@@ -58,7 +58,7 @@ def test_the_mapping_covers_every_real_phase(monkeypatch):
 def test_it_maps_every_phase_to_a_skill(tmp_path, monkeypatch):
     """Each mapped phase must actually produce a warning naming its skill."""
     import check_skill_claims as csc
-    monkeypatch.setattr(csc, "invoked_skills", lambda: ({}, 1))
+    monkeypatch.setattr(csc, "invoked_skills", lambda: ({}, {}, -1, 1))
     for phase, skill in cw.PHASE_SKILL.items():
         p = _state(tmp_path / phase, phase=phase)
         w = cw._check_phase_skill_invoked(p, json.loads(p.read_text()))
@@ -68,14 +68,14 @@ def test_it_maps_every_phase_to_a_skill(tmp_path, monkeypatch):
 def test_a_converged_round_is_silent(tmp_path, monkeypatch):
     p = _state(tmp_path, phase="diagnosis", converged=True)
     import check_skill_claims as csc
-    monkeypatch.setattr(csc, "invoked_skills", lambda: ({}, 1))
+    monkeypatch.setattr(csc, "invoked_skills", lambda: ({}, {}, -1, 1))
     assert cw._check_phase_skill_invoked(p, json.loads(p.read_text())) == []
 
 
 def test_a_SUPERSEDED_round_is_silent(tmp_path, monkeypatch):
     """A finished round warning forever is how a nudge becomes noise and gets tuned out."""
     import check_skill_claims as csc
-    monkeypatch.setattr(csc, "invoked_skills", lambda: ({}, 1))
+    monkeypatch.setattr(csc, "invoked_skills", lambda: ({}, {}, -1, 1))
     old = _state(tmp_path, rr="02", phase="refinement")
     _state(tmp_path, rr="03", phase="diagnosis")          # a newer sibling exists
     assert cw._check_phase_skill_invoked(old, json.loads(old.read_text())) == []
@@ -85,8 +85,60 @@ def test_no_transcript_means_silence_not_a_false_warning(tmp_path, monkeypatch):
     """With no transcript the check knows nothing; inventing a warning would train it to be ignored."""
     p = _state(tmp_path, phase="diagnosis")
     import check_skill_claims as csc
-    monkeypatch.setattr(csc, "invoked_skills", lambda: ({}, 0))
+    monkeypatch.setattr(csc, "invoked_skills", lambda: ({}, {}, -1, 0))
     assert cw._check_phase_skill_invoked(p, json.loads(p.read_text())) == []
+
+
+# ------------------------------------------- the REAL return shape, through a real transcript
+
+def _transcript(path, skills):
+    path.write_text("\n".join(json.dumps({
+        "type": "assistant", "timestamp": "2026-11-03T10:00:00Z",
+        "message": {"content": [{"type": "tool_use", "name": "Skill", "input": {"skill": s}}]}})
+        for s in skills) + "\n")
+
+
+def test_it_warns_through_the_REAL_invoked_skills(tmp_path, monkeypatch):
+    """No stub. The stubs above returned two values while `invoked_skills` returned four, so the
+    unpack raised, a broad `except` swallowed it, and the warning could not fire while every stub
+    test passed. Against that code this test fails: the warning list comes back empty."""
+    import check_skill_claims as csc
+    tdir = tmp_path / "transcripts"
+    tdir.mkdir()
+    _transcript(tdir / "this-session.jsonl", ["calibration-log"])
+    monkeypatch.setattr(csc, "transcript_dirs", lambda: [tdir])
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "this-session")
+    p = _state(tmp_path, phase="diagnosis")
+    w = cw._check_phase_skill_invoked(p, json.loads(p.read_text()))
+    assert any("phase3-diagnosis" in x and "NOT been invoked" in x for x in w), w
+
+
+def test_THIS_session_is_read_not_the_newest_transcript(tmp_path, monkeypatch):
+    """Concurrent sessions share the transcript folder; another one invoking the phase skill must
+    not silence the warning for this one. The session id names this session's transcript."""
+    import os, time
+    import check_skill_claims as csc
+    tdir = tmp_path / "transcripts"
+    tdir.mkdir()
+    _transcript(tdir / "this-session.jsonl", ["calibration-log"])
+    _transcript(tdir / "other-session.jsonl", ["phase3-diagnosis"])
+    later = time.time() + 60
+    os.utime(tdir / "other-session.jsonl", (later, later))          # the other one is newest
+    monkeypatch.setattr(csc, "transcript_dirs", lambda: [tdir])
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "this-session")
+    p = _state(tmp_path, phase="diagnosis")
+    w = cw._check_phase_skill_invoked(p, json.loads(p.read_text()))
+    assert any("phase3-diagnosis" in x for x in w), w
+
+
+def test_a_broken_contract_is_said_out_loud(tmp_path, monkeypatch):
+    """The defect class itself: a return shape the caller does not expect must produce a warning
+    naming it, not the silence that hid the last one."""
+    import check_skill_claims as csc
+    monkeypatch.setattr(csc, "invoked_skills", lambda: ({}, 1))        # the OLD two-value shape
+    p = _state(tmp_path, phase="diagnosis")
+    w = cw._check_phase_skill_invoked(p, json.loads(p.read_text()))
+    assert any("could not run" in x and "ValueError" in x for x in w), w
 
 
 # --------------------------------------------------------------- the loop limit must be a number

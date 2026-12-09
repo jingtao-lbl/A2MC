@@ -282,7 +282,7 @@ i.e. cell id plus face centroid and area, no vertices. Only valid for `EXPLICIT_
 | `EXPLICIT_UNSTRUCTURED_GRID` | `UGridExplicitDecompose` | ParMETIS **or** PTScotch (`:648-652`) |
 | `POLYHEDRA_UNSTRUCTURED_GRID` | `UGridPolyhedraDecompose` | ParMETIS (`:655-659`) |
 | `ECLIPSE_UNSTRUCTURED_GRID` | `UGridExplicitDecompose` | ParMETIS or PTScotch (`:662-666`) |
-| `STRUCTURED_GRID` | nothing (PETSc `DMDA` owns it) | — |
+| `STRUCTURED_GRID` | nothing (PETSc's DMDA owns it) | — |
 
 `UGridDecompose()` (`src/pflotran/grid_unstructured.F90:556-1199`):
 

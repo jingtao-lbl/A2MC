@@ -1,5 +1,7 @@
 # =============================================================================
-# Validation Targets — PFLOTRAN TEMPLATE
+# Calibration Targets — PFLOTRAN TEMPLATE
+# Calibration targets only: every target here is scored. Validation data, the observations a
+# round checks but never scores, stay out of this file (validation/data/README.md).
 # =============================================================================
 # Copy this file to use_cases/PFLOTRAN_<YourCase>/validation/targets.yaml and edit.
 #
@@ -9,13 +11,20 @@
 # file is the SINGLE SOURCE for (a) the calibration targets, (b) how each observation
 # reduces from the extracted series, and (c) the cost metric. Full design:
 # docs/24_Generic_Obs_Comparison_Plan.md.
+#
+# THE TWO EXAMPLE TARGETS BELOW ARE THE EXAMPLE DECK'S, case_template/pflotran.in (the
+# miniLEO case, contributed by Jianwen Du), with `observed` left NULL: the structure is
+# the template, the numbers are your case's. Their `variable` and `denominator` are real
+# mass-balance columns of that deck, as the committed output registry
+# docs/pflotran-knowledge-base/pflotran_output_info_157a26f7.json records them; a new
+# deck has its own coupler names, so read your own tape's header for yours.
 # =============================================================================
 
 site: MySite
 model: pflotran
 observation_source: "[Source/Citation of the observation bundle]"
-observation_period: "[e.g. 0-768 h]"
-reference_run: "[path to the reference .dat / tape used to validate the extraction path]"
+observation_period: "[the measured period, in MEASURED hours, and the model hours it maps to]"
+reference_run: "[path to the reference *-mas.dat used to validate the extraction path]"
 
 grouping_axis: region        # PFLOTRAN's grouping axis is the mesh region/coupler name
 
@@ -25,28 +34,62 @@ cost_config:
   tolerance: 0.25
   tolerance_type: relative
 
+# --- The observation window is in MODEL hours ----------------------------------
+# `window` is in HOURS of the MODEL clock, not row indices and not the measured clock.
+# A deck that spins up before the experiment runs ahead of the observations: in the
+# example deck, measured hour 0 is MODEL hour 806 (the experiment start the case's own
+# figure script uses, and also the period on which its rainfall forcing repeats). A
+# window written in measured hours, [0, 768], scores the SPIN-UP and still returns
+# plausible-looking ratios. Find your deck's experiment start before writing a window,
+# and apply it exactly once (`pflotran-run-workflow` Step 6). Declare it on every target
+# as `experiment_start_h`: the backend adds it to a measured series' times, and its
+# default is the example deck's value, not yours.
+#
 # --- Targets -----------------------------------------------------------------
 # `reduce` is dispatched via models/pflotran/backend.py's `reduce_derived` seam --
-# check that module for the current, authoritative list. `window` is in HOURS, not
-# row indices (the generic index-based reducer REFUSES a PFLOTRAN target for this
-# reason -- see use_cases/PFLOTRAN_miniLEO/validation/targets.yaml's header for the
-# concrete incident this guards against).
+# check that module for the current, authoritative list.
 #
-# The common pattern below scores a CONCENTRATION RATIO (variable / denominator) at
-# the same coupler, so an unresolved area/scale normalization cancels out instead of
+# The first pattern scores a CONCENTRATION RATIO (variable / denominator) at one
+# coupler, so an unresolved area or scale normalization cancels out instead of
 # contaminating the fit -- a good default whenever the model/observation absolute
-# scale is not yet settled.
+# scale is not yet settled. The second scores a whole measured series (a hydrograph)
+# by NRMSE, which DOES depend on the plan area the flux is converted with.
 targets:
 
-  outflow_[Species]:
-    variable: "[region] [Species] [mol/h]"
-    denominator: "[region] Water Mass [kg/h]"
+  outflow_Si:
+    variable: "east SiO2(aq) [mol/h]"
+    denominator: "east Water Mass [kg/h]"
     reduce: outflow_concentration
-    region: "[region]"
-    pft: "[region]"                          # schema's grouping-axis slot
-    window: [0, 768]                         # hours
-    observed: X.XXXXe-XX
-    uncertainty: 0.3
+    region: east
+    pft: east                                # schema's grouping-axis slot
+    window: [806, 848.5]                     # MODEL hours: the first measured cycle, 0-42.5 h
+    experiment_start_h: 806.0                # the example deck's measured hour 0; yours is your deck's
+    observed: null                           # your time-mean observation, mol/L
+    uncertainty: 0.30
     units: mol/L
     priority: high
-    description: Example outflow concentration target for one solute species.
+    description: >-
+      Time-mean dissolved Si in the outflow, at the coupler the deck writes the outflow
+      face's mass balance under (BOUNDARY_CONDITION east, REGION seepage). A ratio of two
+      columns at one coupler, so the plan area cancels.
+
+  hydrograph:
+    variable: "east Water Mass [kg/h]"
+    reduce: outflow_flux
+    region: east
+    pft: east
+    window: [806, 1612]                      # MODEL hours: the hydrograph's OWN extent, not the chemistry's
+    experiment_start_h: 806.0                # added once to the measured series' times by the reduce
+    observed_series_file: "[validation/data/<your measured series>.txt]"
+    observed: 1.0                            # SENTINEL: the reduce returns 1.0 + NRMSE (see description)
+    uncertainty: 0.25
+    units: "NRMSE (dimensionless; simulated = 1.0 + nrmse)"
+    priority: high
+    description: >-
+      Full-series comparison of simulated and measured outflow against every row of the
+      measured series in the window, scored as NRMSE via PFLOTRANBackend._reduce_outflow_flux.
+      `observed: 1.0` is a sentinel, not a flow: the reduce returns 1.0 + NRMSE, so the shared
+      relative-error aggregation recovers the NRMSE exactly and `tolerance: 0.25` reads as
+      NRMSE <= 0.25. Unlike a concentration ratio, this depends on the plan area the flux is
+      converted with; confirm it for your mesh. Give a dataset with a different extent its
+      own window, as here.

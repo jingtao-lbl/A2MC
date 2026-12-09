@@ -46,9 +46,11 @@ def _ycsv(tmp_path, rows, cols=("a", "b")):
     return p
 
 
-def _run(y, targets):
+def _run(y, targets, declaration="collapse:\n  rule: none\n"):
+    v = Path(y).parent / "viability.yaml"
+    v.write_text(declaration)
     r = subprocess.run([sys.executable, str(SCRIPT), "--y-matrix", str(y),
-                        "--targets", str(targets)], capture_output=True, text=True)
+                        "--targets", str(targets), "--viability", str(v)], capture_output=True, text=True)
     return r.returncode, r.stdout + r.stderr
 
 
@@ -100,21 +102,56 @@ def test_the_band_is_per_target_uncertainty_not_a_global_tolerance(tmp_path):
     assert rc == GATE_OPEN, out
 
 
-def test_non_finite_and_blank_targets_count_as_out_of_band(tmp_path):
-    y = _ycsv(tmp_path, [{"case": 1, "status": "COMPLETED", "a": 1.0, "b": "nan"}])
+def test_a_completed_run_with_a_non_finite_target_is_unresolved_and_refused(tmp_path):
+    """A finished run with a missing output is a probable bug: it is fixed, not scored out of band."""
+    y = _ycsv(tmp_path, [{"case": 1, "status": "COMPLETED", "a": 1.0, "b": "nan"},
+                         {"case": 2, "status": "COMPLETED", "a": 1.0, "b": 100.0}])
     rc, out = _run(y, _yaml(tmp_path))
-    assert rc == GATE_CLOSED
+    assert rc not in (GATE_OPEN, GATE_CLOSED)
+    assert "1 outside_limits (cases 1)" in out and "model-evolution" in out
 
 
-def test_failed_cases_are_excluded_from_the_denominator(tmp_path):
-    """A FAILED row must not be scored, and must not count as a completed case."""
+def test_a_failed_run_is_refused_until_resolved_not_excluded_from_the_denominator(tmp_path):
+    """The PI's rule (2026-10-30): a crash is fixed and rerun before the gate is evaluated."""
     y = _ycsv(tmp_path, [
         {"case": 1, "status": "FAILED", "a": "nan", "b": "nan"},
         {"case": 2, "status": "COMPLETED", "a": 1.0, "b": 100.0},
     ])
     rc, out = _run(y, _yaml(tmp_path))
-    assert rc == GATE_OPEN
-    assert "1 COMPLETED" in out
+    assert rc not in (GATE_OPEN, GATE_CLOSED)
+    assert "1 crash (cases 1)" in out
+
+
+def test_a_collapsed_run_is_counted_and_never_in_band(tmp_path):
+    rule = ("collapse:\n  state: plant_C_end\n  condition: '<='\n  value: 0.0\n  meaning: the stand died\n"
+            "  evidence: y.csv\n  approved: 2026-10-30\n  min_collapsed_runs: 1\n")
+    y = _ycsv(tmp_path, [{"case": 1, "status": "COMPLETED", "a": 1.0, "b": 100.0, "plant_C_end": 0.0},
+                         {"case": 2, "status": "COMPLETED", "a": 1.0, "b": 100.0, "plant_C_end": 50.0}],
+              cols=("a", "b", "plant_C_end"))
+    rc, out = _run(y, _yaml(tmp_path), declaration=rule)
+    assert rc == GATE_OPEN and "1 valid, 1 collapsed" in out
+
+
+def test_the_gate_runs_without_a_declaration_as_rule_none(tmp_path):
+    """No declaration file means no collapse rule (viability.py): the gate reads every finished run as
+    valid. Against the previous code it refused with "no viability declaration"."""
+    y = _ycsv(tmp_path, [{"case": 1, "status": "COMPLETED", "a": 1.0, "b": 100.0}])
+    (tmp_path / "config").mkdir()                       # the case's own place, with no file in it
+    r = subprocess.run([sys.executable, str(SCRIPT), "--y-matrix", str(y), "--targets", str(_yaml(tmp_path)),
+                        "--viability", str(tmp_path / "config" / "viability.yaml")],
+                       capture_output=True, text=True)
+    assert r.returncode in (GATE_OPEN, GATE_CLOSED), r.stdout + r.stderr
+    assert "no viability declaration" not in r.stdout + r.stderr and "1 valid, 0 collapsed" in r.stdout
+
+
+def test_the_gate_refuses_a_given_declaration_path_that_does_not_exist(tmp_path):
+    """A misspelled --viability must not run as the default. Against the previous code the gate read
+    the missing file as `rule: none` and answered."""
+    y = _ycsv(tmp_path, [{"case": 1, "status": "COMPLETED", "a": 1.0, "b": 100.0}])
+    r = subprocess.run([sys.executable, str(SCRIPT), "--y-matrix", str(y), "--targets", str(_yaml(tmp_path)),
+                        "--viability", str(tmp_path / "viabilty.yaml")], capture_output=True, text=True)
+    assert r.returncode not in (GATE_OPEN, GATE_CLOSED)
+    assert "REFUSING" in r.stdout + r.stderr and "does not exist" in r.stdout + r.stderr
 
 
 def test_refuses_a_target_missing_its_band(tmp_path):
@@ -136,4 +173,40 @@ def test_refuses_an_ensemble_with_no_completed_case(tmp_path):
     y = _ycsv(tmp_path, [{"case": 1, "status": "FAILED", "a": "nan", "b": "nan"}])
     rc, out = _run(y, _yaml(tmp_path))
     assert rc not in (GATE_OPEN, GATE_CLOSED)
-    assert "not yet evaluable" in out
+    assert "unresolved" in out
+
+
+GUARD_YAML = TARGETS_YAML + """\
+  c:
+    observed: 10.0
+    uncertainty: 0.05
+    scored: false
+"""
+
+
+def test_an_unscored_guard_does_not_enter_the_gate(tmp_path):
+    """`scored: false` marks a guard outside the objective, so it cannot close the gate.
+
+    Measured on EcoSIM_Lusignan R2c (2026-10-21): the gate counted three annual guards declared
+    `scored: false`, reporting 15 targets where the objective has 12.
+    """
+    y = _ycsv(tmp_path, [{"case": 1, "status": "COMPLETED", "a": 1.0, "b": 100.0, "c": 99.0}],
+              cols=("a", "b", "c"))
+    rc, out = _run(y, _yaml(tmp_path, GUARD_YAML))
+    assert rc == GATE_OPEN, out
+    assert "excluded from the gate: ['c']" in out
+    assert "2 scored targets" in out
+
+
+def test_the_same_target_without_the_flag_does_close_the_gate(tmp_path):
+    """The control: drop `scored: false` and the out-of-band c must close the gate."""
+    y = _ycsv(tmp_path, [{"case": 1, "status": "COMPLETED", "a": 1.0, "b": 100.0, "c": 99.0}],
+              cols=("a", "b", "c"))
+    rc, out = _run(y, _yaml(tmp_path, GUARD_YAML.replace("    scored: false\n", "")))
+    assert rc == GATE_CLOSED, out
+
+
+def test_an_unscored_guard_needs_no_band(tmp_path):
+    """A guard without observed/uncertainty must not trip the missing-band refusal."""
+    text = TARGETS_YAML + "  c:\n    scored: false\n"
+    assert set(load_bands(_yaml(tmp_path, text))) == {"a", "b"}

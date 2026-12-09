@@ -6,6 +6,13 @@ that RESTATES a prior log with no first-hand analysis this session, yet stamps h
 For an offline topic-stem log (`logs/{stem}.md`, stem = YYYYMMDDx_phase{N}_{name}_r{RR}[...]) of
 an ANALYSIS phase (3 diagnosis / 4 hypothesis / 6 refinement), this checks:
 
+ERRORS (exit 1), for every offline phase log:
+  - a cited `phase_results/<stem>/` folder that does not exist (a dead artifact pointer);
+  - a cited phase-log stem that starts no log or results folder in any case (a stem typed rather than
+    copied; a prefix of a real stem passes), in logs stamped from BARE_STEM_RULE_EFFECTIVE;
+  - a cited artifact that exists on disk but that git ignores and does not track, so the commit carries the
+    citation without the file, in logs stamped from IGNORED_CITATION_SINCE.
+
 ERRORS (exit 1) — the restatement-blocker:
   - no resolvable FIRST-HAND ARTIFACT: the log must cite (or have produced) at least one non-`.md`
     artifact — a script (.py), figure (.png/.pdf), or data file (.csv/.txt/.nc/.json) — that EXISTS
@@ -21,11 +28,12 @@ WARNINGS (exit 0) — softer nudges (kept out of ERROR to avoid false positives)
 Non-analysis phases (0/1/2/5/7) and non-offline files are skipped. Dependency-free (stdlib only).
 
 Usage:
-    python3 tools/check_offline_log_evidence.py <log.md | logs_dir | --site use_cases/<site>>
+    python3 tools/check_offline_log_evidence.py <log.md | logs_dir> [...] | --site use_cases/<Model>_<Case>
 """
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -57,6 +65,33 @@ SUBMIT_ARCHIVE_SINCE = "20260823"
 #: `tools/record_run_status.py`. Non-retroactive for the same reason as the line above: a
 #: permanently-red check is one nobody reads.
 RUN_LEDGER_SINCE = "20260908"
+
+#: Where a stem folder archives its job scripts: `submit_scripts/`, or `run_tracking/submit_scripts/`.
+#: The submission gate (`.claude/hooks/require-run-skill-before-submit.py`) accepts either, so this check
+#: reads both and takes their union; reading one gave a false "absent" warning for a stem using the other.
+SUBMIT_ARCHIVE_DIRS = (("submit_scripts",), ("run_tracking", "submit_scripts"))
+
+
+def _submit_archives(topic):
+    """The stem folder's non-empty job-script archives, in SUBMIT_ARCHIVE_DIRS order."""
+    return [d for d in (topic.joinpath(*parts) for parts in SUBMIT_ARCHIVE_DIRS)
+            if d.is_dir() and any(d.iterdir())]
+
+
+def _submitted_cases(archives):
+    """The case names the archives record, in all three layouts in use: `<case>_submit.sh`,
+    `<case>.submit.sh`, and one folder per case holding `submit.sh` (`<case>/submit.sh`).
+
+    The folder layout is read too: before it was, a stem archiving one folder per case yielded no case
+    names, so the run-ledger cross-check below passed without reading anything."""
+    cases = set()
+    for d in archives:
+        for f in d.glob("*submit.sh"):
+            for suffix in ("_submit.sh", ".submit.sh"):
+                if f.name.endswith(suffix) and len(f.name) > len(suffix):
+                    cases.add(f.name[:-len(suffix)])
+        cases.update(f.parent.name for f in d.glob("*/submit.sh") if f.is_file())
+    return sorted(cases)
 
 #: Since this date, a phase that put jobs on a scheduler and SAYS it armed monitoring must archive
 #: the watcher's STATE-FILE snapshot in its stem folder (PI, 2026-10-10: "you should keep the watch
@@ -130,7 +165,7 @@ def parse_confidence(text):
 #: at write time -- so a log written before its state was repointed freezes the superseded stem.
 ARTIFACT_DIR_RE = re.compile(r"phase_results/(\d{8}[a-z]+_phase\d+_[A-Za-z0-9_]+)")
 
-#: A CROSS-CASE artifact citation, repo-rooted: `use_cases/<Case>/memory/phase_results/<stem>`.
+#: A CROSS-CASE artifact citation, repo-rooted: `use_cases/<Model>_<Case>/memory/phase_results/<stem>`.
 #: These are legitimate and are how a NEW case inherits evidence from an earlier one -- the whole
 #: point of seeding a case from a prior campaign. Resolved against the case the path NAMES, not
 #: against the log's own site_dir, which is what made a valid cross-case pointer indistinguishable
@@ -146,7 +181,7 @@ CROSS_CASE_DIR_RE = re.compile(
     r"(\d{8}[a-z]+_phase\d+_[A-Za-z0-9_]+)")
 
 #: An embedded image: ![](path) or ![alt](path). The convention is EMPTY alt text plus a bold
-#: **Figure N.** caption beneath (feedback_report_figure_embed / feedback_report_figure_empty_alt_text).
+#: **Figure N.** caption beneath (feedback_report_figure_empty_alt_text).
 EMBED_RE = re.compile(r"!\[[^\]]*\]\(([^)]+)\)")
 
 #: EFFECTIVE DATE of the embed-your-figures rule (PI, 2026-08-22). A log stamped BEFORE this is
@@ -192,6 +227,145 @@ def _dead_artifact_pointers(name, text, site_dir):
                 f"pointer. If the stem was renamed, the log must be REGENERATED after the state "
                 f"is repointed: PhaseLogger bakes the reasoning chain in at write time, so state "
                 f"first, log second.")
+    return out
+
+
+#: A phase-log stem named anywhere in a log: in prose, in backticks, in a `memory/logs/<stem>.md` path, or as a
+#: prefix (`20261126h_phase5_testing`, a shorthand the case logs use for a log they cite often).
+BARE_STEM_RE = re.compile(r"(\d{8}z*[a-z]_phase\d+_[A-Za-z0-9_]+)")
+#: From this date a cited phase-log stem must START at least one log or results folder in some case. The
+#: dead-pointer check above resolves only `phase_results/<stem>/` paths, so a stem typed into a payload
+#: constant passed it. Older logs are exempt: the rule's measurement and the commit it answers are in
+#: dev log 20261127d_A_Cited_Log_Stem_Must_Start_A_Real_One.
+BARE_STEM_RULE_EFFECTIVE = "20261127"
+_KNOWN_STEMS = {}
+
+
+def _known_stems(repo_root):
+    """Every offline log stem and results-folder name the branch holds, in any case.
+
+    Read from git (`--cached --others --exclude-standard`), so a log staged for this commit counts and an
+    ignored scratch file does not; outside a repository, a listing bounded to `use_cases/`."""
+    key = str(repo_root)
+    if key in _KNOWN_STEMS:
+        return _KNOWN_STEMS[key]
+    names = set()
+    try:
+        out = subprocess.run(["git", "-C", key, "ls-files", "--cached", "--others", "--exclude-standard", "--",
+                              "use_cases/*/memory/logs/*.md", "use_cases/*/memory/phase_results/*"],
+                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True,
+                             check=True).stdout.split("\n")
+        for line in out:
+            parts = Path(line).parts
+            if "logs" in parts and line.endswith(".md"):
+                names.add(Path(line).stem)
+            elif "phase_results" in parts:
+                i = parts.index("phase_results")
+                if i + 1 < len(parts):
+                    names.add(parts[i + 1])
+    except (OSError, subprocess.CalledProcessError):
+        names = set()
+    if not names:
+        root = Path(repo_root) / "use_cases"
+        for case in (root.iterdir() if root.is_dir() else []):
+            logs, pr = case / "memory" / "logs", case / "memory" / "phase_results"
+            names |= {f.stem for f in logs.glob("*.md")} if logs.is_dir() else set()
+            names |= {d.name for d in pr.iterdir()} if pr.is_dir() else set()
+    _KNOWN_STEMS[key] = names
+    return names
+
+
+def _dead_log_stems(name, text, stem, repo_root):
+    """ERROR on a cited phase-log stem that starts no log or results folder in any case.
+
+    A stem written as a prefix resolves when some real stem starts with it, so shorthand citations pass;
+    a stem with a mistyped or shortened descriptor starts nothing and is refused."""
+    if stem[:8] < BARE_STEM_RULE_EFFECTIVE:
+        return []
+    known = _known_stems(repo_root)
+    out, seen = [], set()
+    for s in BARE_STEM_RE.findall(text):
+        if s in seen:
+            continue
+        seen.add(s)
+        if s in known or any(k.startswith(s) for k in known):
+            continue
+        out.append(f"{name}: cites the phase-log stem `{s}`, which starts no log or results folder in any "
+                   f"case — a stem typed rather than copied. Copy it from the log's file name or its "
+                   f"phase_results/ folder name.")
+    return out
+
+
+#: From this date a cited artifact that exists on disk but that git IGNORES is refused: the file is never committed,
+#: so the commit carries the citation without the file and a reader cloning the branch finds nothing behind it.
+#: Older logs are exempt; the measurement and the self-review finding it answers are in the dev log that added it.
+IGNORED_CITATION_SINCE = "20261127"
+
+
+def _cited_paths(text, log_dir, site_dir, stem, repo_root):
+    """Each cited artifact that resolves to an existing file, as {citation: path}: relative to the log first, then the
+    repository root, then the log's paired results folder by name."""
+    out = {}
+    topic = site_dir / "memory" / "phase_results" / stem
+    for a in cited_artifacts(text):
+        p = Path(a)
+        cands = [p] if p.is_absolute() else [log_dir / a, repo_root / a]
+        cands.append(topic / p.name)
+        for c in cands:
+            try:
+                if c.is_file():
+                    out[a] = c.resolve()
+                    break
+            except OSError:
+                continue
+    return out
+
+
+def _git_ignored(paths, repo_root):
+    """The resolved paths among `paths` that git ignores and does not track (one `git check-ignore` call)."""
+    root = Path(repo_root).resolve()
+    rel = {}
+    for p in paths:
+        try:
+            rel[str(Path(p).resolve().relative_to(root))] = str(Path(p).resolve())
+        except ValueError:
+            continue
+    if not rel:
+        return set()
+    try:
+        r = subprocess.run(["git", "-C", str(root), "check-ignore", "--"] + sorted(rel),
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True)
+    except OSError:
+        return set()
+    return {rel[line] for line in r.stdout.splitlines() if line in rel}
+
+
+def _ignored_citations(name, text, log_dir, site_dir, stem, repo_root):
+    """ERROR on a cited artifact git ignores (and does not track): `git check-ignore` once for all of them.
+
+    `check-ignore` consults the index, so a tracked file is never reported even when a pattern matches it."""
+    if stem[:8] < IGNORED_CITATION_SINCE:
+        return []
+    root = Path(repo_root).resolve()
+    rel = {}
+    for a, f in _cited_paths(text, log_dir, site_dir, stem, repo_root).items():
+        try:
+            rel[str(f.relative_to(root))] = a
+        except ValueError:
+            continue                      # outside the repository: git has no say over it
+    if not rel:
+        return []
+    try:
+        r = subprocess.run(["git", "-C", str(root), "check-ignore", "-v", "--"] + sorted(rel),
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True)
+    except OSError:
+        return []
+    out = []
+    for line in r.stdout.splitlines():   # <source>:<line>:<pattern>\t<path>
+        src, _, path = line.partition("\t")
+        if path in rel:
+            out.append(f"{name}: cites `{rel[path]}`, which exists but git IGNORES ({src}), so the commit carries "
+                       f"the citation without the file. Write it under a name git keeps, or cite a committed file.")
     return out
 
 
@@ -243,6 +417,8 @@ def check_log(path, repo_root):
     # are universal -- and both were missed here on a phase-1 log, by a human reader rather than
     # by this tool, because the analysis-phase early return used to skip the whole function.
     errors += _dead_artifact_pointers(name, text, site_dir)
+    errors += _dead_log_stems(name, text, stem, repo_root)
+    errors += _ignored_citations(name, text, logs_dir, site_dir, stem, repo_root)
     warnings += _unembedded_figures(name, text, site_dir, stem)
 
     # --- WARN: a PHASE 0 or 5 folder must archive the JOB SCRIPTS it ran ---
@@ -273,10 +449,18 @@ def check_log(path, repo_root):
     if m_watch and stem[:8] >= WATCH_ARCHIVE_SINCE:
         sec = MONITORING_SECTION.search(text)
         body = (sec.group(1) if sec else "").strip()
-        claims = bool(body) and "not provided" not in body.lower()
+        # A body that opens by saying the section does not apply ("None: nothing was submitted")
+        # is the calibration-log contract's stated non-claim, not a claim that a watcher ran.
+        claims = (bool(body) and "not provided" not in body.lower()
+                  and not re.match(r"(none|not applicable|n/a)\b", body.lower()))
         if claims:
             folder = site_dir / "memory" / "phase_results" / stem
             snaps = [p for p in folder.rglob("*state*.json")] if folder.is_dir() else []
+            if snaps and stem[:8] >= IGNORED_CITATION_SINCE:
+                # A watcher writes its state file under a name git ignores (`**/*watch_state.json`), so a
+                # snapshot that is only on disk never reaches the commit: count the ones git keeps.
+                ignored = _git_ignored(snaps, repo_root)
+                snaps = [p for p in snaps if str(Path(p).resolve()) not in ignored]
             if not snaps:
                 warnings.append(
                     f"{name}: the log says monitoring was armed, but no watcher STATE-FILE "
@@ -289,12 +473,11 @@ def check_log(path, repo_root):
 
     m_ph = re.search(r"_phase(5)_", stem)
     if m_ph and stem[:8] >= SUBMIT_ARCHIVE_SINCE:
-        sub = (site_dir / "memory" / "phase_results" / stem) / "submit_scripts"
-        has = sub.is_dir() and any(sub.iterdir())
-        if not has:
+        archives = _submit_archives(site_dir / "memory" / "phase_results" / stem)
+        if not archives:
             warnings.append(
-                f"{name}: phase 5 ran hand-designed variants but "
-                f"phase_results/{stem}/submit_scripts/ is empty or absent — COPY the per-case "
+                f"{name}: phase 5 ran hand-designed variants but neither "
+                f"phase_results/{stem}/submit_scripts/ nor its run_tracking/submit_scripts/ holds anything — COPY the per-case "
                 f"submit script(s) and a representative runfile there (copy, do not move: the "
                 f"scheduler reads the operative copy). The run root is untracked scratch, and the "
                 f"submit script is the only record of which BINARY this run was bound to.")
@@ -308,9 +491,7 @@ def check_log(path, repo_root):
             # The submit_scripts archive is the right authority to check against precisely
             # BECAUSE it is checked above -- it cannot be quietly skipped to dodge this.
             # Both separators are in use for the filenames ([[feedback_exact_strings_are_contracts]]).
-            submitted = sorted({f.name[:-len("_submit.sh")] if f.name.endswith("_submit.sh")
-                                else f.name[:-len(".submit.sh")]
-                                for f in sub.glob("*submit.sh")})
+            submitted = _submitted_cases(archives)
             # The ledger is PER ROUND since 2026-10-13; the round is the stem's own `_r{RR}_`
             # token (already captured as m.group(3), the same group `phase` is read from a line
             # up) rather than re-derived or guessed -- a log always names the round it is in.
@@ -328,13 +509,17 @@ def check_log(path, repo_root):
                     f"it as the runs progress.")
             else:
                 try:
-                    recorded = {r.get("case") for r in
-                                json.loads(ledger.read_text()).get("records", [])}
+                    records = json.loads(ledger.read_text()).get("records", [])
+                    recorded = {r.get("case") for r in records}
+                    # A row for a whole submission (`submit_run.py --run-root ... --field case_prefix=...`)
+                    # registers every case under its prefix, as `record_run_status.py check` reads it.
+                    prefixes = [r["case_prefix"] for r in records if r.get("run_root") and r.get("case_prefix")]
                 except (ValueError, OSError) as exc:
                     warnings.append(f"{name}: could not read {ledger_name} ({exc})")
                     recorded = None
                 if recorded is not None:
-                    missing = [c for c in submitted if c not in recorded]
+                    missing = [c for c in submitted if c not in recorded
+                               and not any(c.startswith(px) for px in prefixes)]
                     if missing:
                         warnings.append(
                             f"{name}: {len(missing)} of {len(submitted)} submitted case(s) are "
@@ -437,12 +622,11 @@ def gather(target):
 
 def main(argv):
     if not argv:
-        print("usage: check_offline_log_evidence.py <log.md | logs_dir | --site use_cases/<site>>")
+        print("usage: check_offline_log_evidence.py <log.md | logs_dir> [...] | --site use_cases/<Model>_<Case>")
         return 2
-    if argv[0] == "--site":
-        target = argv[1]
-    else:
-        target = argv[0]
+    # EVERY PATH GIVEN IS CHECKED: a call on several logs that read only the first would pass the rest
+    # unread behind a green tick (dev log 20261128b_The_Offline_Log_Evidence_Checker_Reads_Every_Path_It_Is_Given).
+    targets = argv[1:2] if argv[0] == "--site" else argv
     repo_root = Path(__file__).resolve().parent.parent
 
     # A TARGET THAT RESOLVES TO NOTHING IS AN ERROR, NOT A PASS.
@@ -453,16 +637,21 @@ def main(argv):
     # about further down for SKIPPED files; the same hole was open one level up for a target that
     # was never found at all. Found by the 3-hourly self-review quoting its own green tick.
     # An existing path holding no matching logs stays a PASS: a young case legitimately has none.
-    if not Path(target).exists():
-        print(f"\n✘ target does not exist: {target}")
+    missing_targets = [t for t in targets if not Path(t).exists()]
+    if missing_targets:
+        for target in missing_targets:
+            print(f"\n✘ target does not exist: {target}")
         print("  A non-existent target is a FAILED check, not an empty one -- otherwise a typo")
         print("  reads as a clean gate. Did you mean `--site use_cases/<Site>`?")
         return 1
-    files = gather(target)
-    if not files:
-        print(f"  [note] {target} exists but holds no offline logs matching the stem pattern "
-              f"(YYYYMMDDx_phase{{N}}_{{name}}_r{{RR}}...). Passing: a case with no offline logs yet "
-              f"is legitimate. If you expected logs here, the STEM is what did not match.")
+    files = []
+    for target in targets:
+        found = gather(target)
+        if not found:
+            print(f"  [note] {target} exists but holds no offline logs matching the stem pattern "
+                  f"(YYYYMMDDx_phase{{N}}_{{name}}_r{{RR}}...). Passing: a case with no offline logs yet "
+                  f"is legitimate. If you expected logs here, the STEM is what did not match.")
+        files += [f for f in found if f not in files]
     all_err, all_warn = [], []
     for f in files:
         e, w = check_log(f, repo_root)
@@ -487,7 +676,7 @@ def main(argv):
               f"stays visible; dead artifact pointers are still checked in them.")
     print(f"✔ offline log evidence gate: {len(files)} offline log(s) scanned "
           f"({n_analysis} analysis-phase, full restatement checks; the rest checked for dead "
-          f"artifact pointers + unembedded figures only), {len(all_warn)} warning(s), 0 errors")
+          f"artifact pointers, ignored citations and unembedded figures only), {len(all_warn)} warning(s), 0 errors")
     return 0
 
 

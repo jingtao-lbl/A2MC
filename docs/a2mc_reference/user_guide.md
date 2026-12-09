@@ -79,7 +79,7 @@ The manual steps below are what those skills automate — read them to understan
 ```bash
 # 1. Clone the release you are using
 # A2MC is the non-CIME release: the framework plus the models/ adapter registry
-# (EcoSIM, PFLOTRAN, ATS) and onboard-model. If your model is a CIME-configured
+# (EcoSIM, PFLOTRAN, ATS, DVM-DOS-TEM, ecosys) and onboard-model. If your model is a CIME-configured
 # Earth system model (ELM, ELM-FATES), clone A2MC-elm instead -- it carries the
 # built-in FATES path and the Kougarok reference case. If you were given a fork
 # for your model, clone that. The rest of this guide is the same either way.
@@ -124,7 +124,7 @@ After initial setup, the virtual environment is auto-activated when you `source 
 A2MC uses a two-level configuration hierarchy:
 
 - `a2mc_config.sh`or `a2mc_noncime_config.sh` — machine-level defaults (HPC paths, COMPSET, Python env, simulation protocol, AI provider).
-- `use_cases/{site}/config/{site}_config.sh` — site-specific overrides (PFTs, parameters, validation targets, protocol overrides).
+- `use_cases/<Model>_<Case>/config/<case>_config.sh` — site-specific overrides (PFTs, parameters, validation targets, protocol overrides).
 
 **You customize both files. You source only the second one.**
 
@@ -134,7 +134,7 @@ Editing is a two-file job: machine settings belong in `a2mc_config.sh` or `a2mc_
 source use_cases/{model}_{site}/config/{site}_config.sh          # or the round wrapper, {site}_config_r<N>.sh
 ```
 
-It loads `a2mc_config.sh` for a CIME model (ELM, ELM-FATES) or `a2mc_noncime_config.sh` for a standalone one (EcoSIM, PFLOTRAN, ATS), whichever that site's model needs, and only when one is not already loaded. If you sourced the wrong one by hand it **repairs** the choice rather than accepting it. The load happens at the top of the site config, so the effective order is unchanged — machine defaults first, site overrides on top, and a round wrapper's overrides on top of both.
+It loads `a2mc_config.sh` for a CIME model (ELM, ELM-FATES) or `a2mc_noncime_config.sh` for a standalone one (EcoSIM, PFLOTRAN, ATS, DVM-DOS-TEM, ecosys), whichever that site's model needs, and only when one is not already loaded. If you sourced the wrong one by hand it **repairs** the choice rather than accepting it. The load happens at the top of the site config, so the effective order is unchanged — machine defaults first, site overrides on top, and a round wrapper's overrides on top of both.
 
 Sourcing the machine config yourself first still works and is a no-op:
 
@@ -211,10 +211,16 @@ vim use_cases/YourSite/validation/your_targets.txt
 
 **Which file holds what depends on the model family.** For ELM / ELM-FATES (CIME) the machine
 config `a2mc_config.sh` holds the HPC project, the E3SM checkout and the output root, as below. For
-EcoSIM, PFLOTRAN and ATS the machine config `a2mc_noncime_config.sh` holds only shared settings (Python
+EcoSIM, PFLOTRAN, ATS, DVM-DOS-TEM and ecosys the machine config `a2mc_noncime_config.sh` holds only shared settings (Python
 environment, AI provider, default MPI layout), and the **site** config holds the model checkout
 (`A2MC_MODEL_PATH`), the archived binary (`A2MC_ECOSIM_BINARY` / `A2MC_PFLOTRAN_BINARY` /
-`A2MC_ATS_EXE`), the HPC account (`A2MC_HPC_ACCOUNT`) and the output root. For ELM / ELM-FATES:
+`A2MC_ATS_BINARY`), the HPC account (`A2MC_HPC_ACCOUNT`) and the output root.
+
+**Shared concept names.** A quantity every model has in its own form (its binary, runtime modules, run template, pre- and post-run hooks, binary hash and commit) has one shared name that A2MC code reads, `A2MC_MODEL_<ROLE>`, and the site config sets it from the model's own variable on the next line, for example `export A2MC_MODEL_BINARY="${A2MC_ECOSIM_BINARY}"`. A round config that overrides the model's own variable sets the shared name again on the line after. Each site config clears the shared names right after it sets `A2MC_MODEL`, and the backends refuse a model's own variable without its shared partner, a shared value that differs from it, and values while `A2MC_MODEL` names another model, so a value left in the shell by a case of another model is cleared or refused rather than used. Each model's `models/<model>/spec.py` lists its bindings in `config_bindings`.
+
+**Where archived binaries live.** `A2MC_BINARY_ARCHIVE_ROOT` is the folder that holds each model's archived executables, one `<Model>/build_archive` folder per model (`EcoSIM`, `PFLOTRAN`, `ATS`, the display names in each `spec.py`). The machine config carries a placeholder and each case's site config sets the real value; `tools/binary_archive_manifest.py` reads it and refuses while it is unset, and `tools/model_archive_build.sh` files a new archive under it.
+
+For ELM / ELM-FATES:
 
 ```bash
 export A2MC_PROJECT="your_project"        # HPC allocation
@@ -399,7 +405,7 @@ python orchestrator.py --resume --start-phase 5 --session-id 20260331_030000
 python orchestrator.py --resume --start-phase 2 --session-id 20260405_145259
 ```
 
-`--start-phase` accepts a number, `phaseN`, or the phase name (`exploration`). Use `screen` or `tmux` for long-running HPC sessions. All screen output is saved to `use_cases/{site}/a2mc_run_{timestamp}.log`:
+`--start-phase` accepts a number, `phaseN`, or the phase name (`exploration`). Use `screen` or `tmux` for long-running HPC sessions. All screen output is saved to `use_cases/<Model>_<Case>/a2mc_run_{timestamp}.log`:
 
 ```bash
 tail -f use_cases/ELM-FATES_Kougarok/a2mc_run_*.log
@@ -498,7 +504,7 @@ python orchestrator.py --run \
 
 ### 5.5 Validation targets
 
-Validation targets are site-specific and defined in `use_cases/{site}/README.md`. Typical types: biomass (leaf, fine root, AGB by PFT, g C/m²), ecosystem fluxes (GPP, NPP, NEE, g C/m²/yr), structure (LAI, canopy height), phenology (leaf-on/off dates). See `use_cases/ELM-FATES_Kougarok/README.md` for a complete target specification.
+Validation targets are site-specific and defined in `use_cases/<Model>_<Case>/README.md`. Typical types: biomass (leaf, fine root, AGB by PFT, g C/m²), ecosystem fluxes (GPP, NPP, NEE, g C/m²/yr), structure (LAI, canopy height), phenology (leaf-on/off dates). See `use_cases/ELM-FATES_Kougarok/README.md` for a complete target specification.
 
 ---
 
@@ -881,7 +887,7 @@ What the workflow handles on its own:
 Past those automatic paths, recovery is the offline agent's job (Section 3), and each failure shape has a skill that carries the traps rather than leaving you to rediscover them:
 
 - **`arm-hpc-monitoring` — arm this when you launch, not when you suspect trouble.** It detects the live long-running processes (submitter, extractor, watcher) and arms a watch on each log with an event *and* error filter. The rule it exists to enforce is that **silence is not success**: a log that stops growing is byte-identical whether the job is running quietly or died, so the watch needs a progress signal, an error pattern, and a liveness **heartbeat** (`python3 tools/check_watcher_state.py`) that fails loudly when the watcher itself dies. A finished ensemble once sat unnoticed for about 19 hours because only the first two were in place.
-- **`restart-adapter-ensemble` — recovery for a non-CIME ensemble (EcoSIM, PFLOTRAN, ATS).** Classifies *why* each case died, persists the failed-case list, and relaunches only what is missing. Run it before any sensitivity analysis: a crashed case is a **hole in the sampling design**, which is a different problem from a case that finished with a degenerate answer, and Morris or Sobol indices computed over holes are not trustworthy.
+- **`restart-adapter-ensemble` — recovery for a non-CIME ensemble (EcoSIM, PFLOTRAN, ATS, DVM-DOS-TEM, ecosys).** Classifies *why* each case died, persists the failed-case list, and relaunches only what is missing. Run it before any sensitivity analysis: a crashed case is a **hole in the sampling design**, which is a different problem from a case that finished with a degenerate answer, and Morris or Sobol indices computed over holes are not trustworthy.
 - **`restart-failed-jobs` — the CIME / ELM-family counterpart.** Its central judgment is that **infrastructure failures are restart-eligible and model failures are not**: a node failure or a down partition can simply be resubmitted, while a mass-balance abort or a runaway-recruitment crash will reproduce exactly until a parameter or the model changes. The reasoning transfers to any model; the scripts do not, since they assume CIME's submission path — on a non-CIME model use `restart-adapter-ensemble` above.
 - **`diagnose-forensics` — for a result that looks wrong rather than a job that failed.** Establishes first whether the anomaly is real or an artifact of extraction, units, or the plot, and only then root-causes it. Worth reaching for before you change a parameter in response to something that may not be in the model at all.
 
@@ -963,50 +969,75 @@ For slide decks and narrated video built from session logs, the offline presenta
 
 ```
 A2MC/
-├── README.md              # Front-door overview
-├── a2mc_config.sh         # Machine-level configuration (HPC paths, defaults)
-├── orchestrator.py        # Main workflow controller
-├── reasoning/             # Claude API interface (package)
-│   ├── schemas.py         # Diagnosis, Hypothesis, Experiment dataclasses
-│   ├── prompts.py         # DIAGNOSTIC_TOOLS_INVENTORY, CUSTOM_SCRIPT_TEMPLATE
-│   ├── base.py            # ReasoningModule class core (init, query, RAG)
-│   ├── methods.py         # Phase methods (diagnose, hypothesis, etc.)
-│   └── validation.py      # Hypothesis validation and AI self-review
+├── README.md              # the user-facing overview
+├── AGENTS.md              # the interactive agent's operating contract (harness-neutral)
+├── CLAUDE.md              # the fuller guide for a coding agent working in the repository
+├── LICENSE  VERSION  requirements.txt  pytest.ini
+├── a2mc_config.sh         # machine config for CIME models (ELM, ELM-FATES)
+├── a2mc_noncime_config.sh # machine config for the adapter models (EcoSIM, PFLOTRAN, ATS, DVM-DOS-TEM, ecosys)
+├── orchestrator.py        # the online agent: the Phase 0-7 state machine
+├── reasoning/             # the AI interface: base, methods, schemas, prompts, validation, retrieval_vocab
+├── phases/                # phase0_design ... phase6_refinement, each with its own CLAUDE.md
 │
-├── use_cases/             # Site-specific case studies
-│   ├── TEMPLATE/          # Template for new sites
-│   └── Kougarok/          # Kougarok, Alaska (NGEE-Arctic)
-│       ├── config/        # ALL site-specific settings
-│       ├── parameters/    # Parameter list + SALib problem
-│       ├── validation/    # Validation targets
-│       └── memory/        # SITE-SPECIFIC KNOWLEDGE
-│           ├── logs/            # Phase execution logs (session-scoped)
-│           │   └── {session_id}/phase{2..6}_*/
-│           ├── phase_results/   # Phase outputs (session-scoped)
-│           ├── extracted/       # Extracted lessons (YAML)
-│           └── gained_knowledge/  # discoveries / experiments / failed_approaches (JSON)
+├── models/                # the adapter registry (non-CIME models; FATES is the built-in path)
+│   ├── base.py            # ModelSpec, ModelBackend, ModelDataset; CONCEPT_ROLES, concept_value()
+│   ├── registry.py        # register and look up models; concept_from_env()
+│   ├── _template/         # the scaffold scripts/init_adapter.py copies for a new model
+│   ├── surrogate/         # learned surrogates of a model, tiers S0-S3
+│   └── ecosim/  pflotran/  ats/  dvmdostem/  ecosys/   # one package per onboarded model:
+│       ├── spec.py        # what the model is: names, surfaces, config_bindings
+│       ├── backend.py     # how a case is made, submitted, checked and read
+│       ├── parameter_parser.py  output_parser.py  version.py  datasets.py  prompts.py
+│       ├── curated_seed.yaml   # the curated knowledge its graph is built from
+│       ├── reference_bounds/   # parameter ranges, published or carried from cases (all but PFLOTRAN)
+│       ├── runtemplates/  # the run scripts the backend renders into each case
+│       └── BUILD.md  README.md   # how to build and run the model; the adapter's notes
 │
-├── phases/                # Phase-specific scripts (phase0_design … phase6_refinement)
+├── use_cases/             # one folder per case: use_cases/<Model>_<Case>/
+│   ├── README.md
+│   ├── TEMPLATE/          # the generic case template, with each model's template config
+│   ├── EcoSIM_template/  PFLOTRAN_template/  ATS_template/   # per-model case templates,
+│   ├── DVM-DOS-TEM_template/  Ecosys_template/  ELM-FATES_template/   # one per model
+│   └── <Model>_<Case>/    # your case, made from its model's template, laid out as:
+│       ├── README.md  research_plan.md
+│       ├── config/        # site config, round wrappers, calibration_rounds.yaml, binary manifest
+│       ├── parameters/    # the parameter list and the SALib problem
+│       ├── validation/    # targets.yaml and the observations
+│       ├── case_template/ # run files: job scripts, namelists or decks
+│       ├── scripts/       # script templates a phase copies into its stem folder
+│       ├── reports/       # cycle and round reports
+│       └── memory/
+│           ├── logs/                  # phase and session logs
+│           ├── phase_results/<stem>/  # each log's scripts, figures and run records
+│           ├── model_evolution/       # records of changes to the model's source
+│           ├── gained_knowledge/      # case-level knowledge (JSON)
+│           └── workflow_state_offline_r<NN>.json   # the offline agent's state per round
 │
-├── tools/                 # Shared utilities (config, logging, cost functions,
-│                          #   hpc_utils, modify_fates_parameters, extract_knowledge, …)
+├── memory/                # MemoryManager and the model-level knowledge stores
+│   ├── __init__.py  manager.py  store.py
+│   ├── gained_knowledge/  # FATES (unprefixed: FATES is the built-in path)
+│   └── ecosim/  pflotran/  ats/  dvmdostem/  ecosys/   # <model>/gained_knowledge/ for each adapter model
 │
-├── memory/                # GENERIC KNOWLEDGE (framework-level)
-│   ├── manager.py         # MemoryManager class
-│   ├── store.py           # JSON persistence utilities
-│   └── gained_knowledge/  # Generic FATES knowledge (JSON)
+├── rag/                   # retrieval over each profile: a vector index and a knowledge graph
+│   ├── loader.py  vector_store.py  knowledge_graph.py  graph_builder.py  hybrid_retriever.py
+│   ├── milestones.json    # the profiles, each pinned to a model commit
+│   ├── graphs/<profile>.json  metadata/<profile>.json  chroma_db/<profile>/
+│   └── data/              # FATES curated relationships (adapter models keep theirs in models/<m>/)
 │
-├── rag/                   # RAG/GraphRAG system
-│   ├── loader.py, vector_store.py, knowledge_graph.py, graph_builder.py, hybrid_retriever.py
-│   ├── data/              # curated_relationships*.yaml (knowledge source of truth)
-│   ├── chroma_db/<profile>/, graphs/<profile>.json, metadata/<profile>.json
-│   └── milestones.json    # Version registry
+├── docs/
+│   ├── a2mc_reference/    # reference docs, including user_guide.md
+│   ├── tutorial/          # A2MC_Getting_Started.html
+│   ├── a2mc_graph/        # generated graphs: skills, the harness, the configuration
+│   └── fates-  elm-  ecosim-  pflotran-  ats-  dvmdostem-  ecosys-knowledge-base/   # codebase wiki and official docs
 │
-├── docs/                  # Documentation
-│   ├── a2mc_reference/    # Reference docs (this guide, mode-aware, version-association, validation, …)
-│   └── fates-knowledge-base/  # FATES documentation (official + wiki)
-│
-├── scripts/               # Utility scripts (seed_memory, build_rag_index, rag_list/match/bump, …)
-│
-└── plot/                  # Visualization scripts
+├── tools/                 # checkers, validators, generators and utilities
+├── scripts/               # pipelines: sampling, materializing, knowledge-base builds, sync legs
+├── templates/             # reasoning and logging templates, modeler questionnaire, project harness
+├── tests/                 # the pytest suite
+├── plot/                  # workflow figures and their scripts
+├── .claude/               # the interactive agent's harness
+│   ├── skills/            # one folder per skill (SKILL.md)
+│   ├── hooks/             # the PreToolUse, PostToolUse, SessionStart and Stop hooks
+│   └── settings.json      # the hook registrations
+└── .githooks/             # the pre-commit and commit-msg checks
 ```

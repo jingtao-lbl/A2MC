@@ -1,7 +1,7 @@
 # Adapter Conformance Validator — ecosim
 
 **Adapter path:** `models/ecosim`
-**Timestamp:** 2026-07-12T05:54:48+00:00
+**Timestamp:** 2026-11-03T19:28:01+00:00
 **Overall verdict:** **Green**
 
 ## Dimension summary
@@ -42,7 +42,7 @@ Overall:
 - output_parser.py present (models/ecosim/output_parser.py)
 - curated_seed.yaml present (models/ecosim/curated_seed.yaml)
 - README.md present (models/ecosim/README.md)
-- runtemplates/ has 1 template(s) (models/ecosim/runtemplates)
+- runtemplates/ has 2 template(s) (models/ecosim/runtemplates)
 
 ## Dimension 2: ModelSpec registered — PASS
 
@@ -88,7 +88,7 @@ Overall:
 
 ### Passes (1)
 
-- 1 dataset version(s) registered: ['ecosim-2dea74d9']
+- 2 dataset version(s) registered: ['ecosim-2dea74d9', 'ecosim-cb243228']
 
 ## Triage discipline (per docs/a2mc_reference/rag_validation_workflow.md)
 

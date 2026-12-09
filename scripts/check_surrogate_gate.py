@@ -40,7 +40,7 @@ WHAT IT REPORTS WHEN THE GATE STAYS CLOSED, which is the actionable half:
 
 Usage::
 
-    source use_cases/<Case>/config/<case>_config.sh
+    source use_cases/<Model>_<Case>/config/<case>_config.sh
     python scripts/check_surrogate_gate.py --y-matrix <Y csv> [--json out.json]
 
 Generic: every model-specific fact arrives through ``targets.yaml`` and the Y matrix.
@@ -55,7 +55,7 @@ import json
 import os
 import sys
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 import numpy as np
 
@@ -74,6 +74,10 @@ def load_bands(targets_yaml: Path) -> Dict[str, Dict[str, float]]:
     missing: List[str] = []
     zero_obs: List[str] = []
     for name, t in (d.get("targets") or {}).items():
+        # A target declared `scored: false` (an unscored guard) is not part of the calibration
+        # objective, so it is not part of the question the gate asks either.
+        if t.get("scored", True) is False:
+            continue
         obs, unc = t.get("observed"), t.get("uncertainty")
         if obs is None or unc is None:
             missing.append(name)
@@ -102,13 +106,36 @@ def load_bands(targets_yaml: Path) -> Dict[str, Dict[str, float]]:
     return out
 
 
-def load_y(path: Path):
+def unscored_targets(targets_yaml: Path) -> List[str]:
+    """Targets the yaml declares `scored: false`: reported, never gated on."""
+    import yaml
+    d = yaml.safe_load(Path(targets_yaml).read_text())
+    return [n for n, t in (d.get("targets") or {}).items() if t.get("scored", True) is False]
+
+
+def load_y(path: Path, state_col: Optional[str] = None):
     with Path(path).open() as fh:
         rows = list(csv.DictReader(fh))
     if not rows:
         raise SystemExit(f"{path} has no rows")
-    targets = [c for c in rows[0] if c not in ("case", "status")]
+    targets = [c for c in rows[0] if c not in ("case", "status", state_col)]
     return rows, targets
+
+
+def resolved_rows(rows, ycols, decl, scored: List[str]):
+    """The VALID rows, after refusing while any run is unresolved (`models/surrogate/viability.py`).
+
+    A run that did not finish, crashed, failed to score or produced an output outside its physical
+    limits trains nothing and must be resolved first, so the gate is not evaluated over an ensemble
+    with a hole in it: the refusal names each run's class and the route that resolves it. A run
+    that collapsed by the case's declared rule is a real outcome; it is not in band and is counted."""
+    from models.surrogate.viability import DeclarationError, label_table, refuse_unresolved
+    try:
+        lab = label_table(rows, [t for t in ycols if t in scored], decl)
+        refuse_unresolved(lab, [r.get("case", i) for i, r in enumerate(rows)], "the gate is evaluated")
+    except DeclarationError as exc:
+        raise SystemExit(f"REFUSING: {exc}")
+    return [r for r, l in zip(rows, lab["labels"]) if l == "valid"], lab
 
 
 def main() -> int:
@@ -119,14 +146,28 @@ def main() -> int:
                     help="Y CSV from scripts/extract_flat_ensemble_targets.py")
     ap.add_argument("--targets", default=env("A2MC_VALIDATION_TARGETS"))
     ap.add_argument("--json", default=None, help="also write the verdict as JSON")
+    ap.add_argument("--viability", default=None,
+                    help="the case's viability declaration (default: <case>/config/viability.yaml)")
     a = ap.parse_args()
     if not a.targets:
         raise SystemExit("--targets unset (source the site config)")
 
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from models.surrogate.viability import (DeclarationError, case_dir_of, default_declaration,
+                                            load_declaration, require_declaration, state_column)
     bands = load_bands(Path(a.targets))
-    rows, ycols = load_y(Path(a.y_matrix))
+    try:
+        vpath = default_declaration(a.viability, a.targets)
+        decl = load_declaration(vpath)
+        require_declaration(decl, list(bands), case_dir_of(vpath))
+    except DeclarationError as exc:
+        raise SystemExit(f"REFUSING: {exc}")
+    rows, ycols = load_y(Path(a.y_matrix), state_column(decl))
 
-    extra = set(ycols) - set(bands)
+    unscored = [t for t in unscored_targets(Path(a.targets)) if t in ycols]
+    if unscored:
+        print(f"note: declared `scored: false` in targets.yaml, excluded from the gate: {unscored}")
+    extra = set(ycols) - set(bands) - set(unscored)
     absent = set(bands) - set(ycols)
     if absent:
         raise SystemExit(
@@ -136,10 +177,11 @@ def main() -> int:
         print(f"note: Y columns not in targets.yaml, ignored: {sorted(extra)}")
 
     names = [t for t in ycols if t in bands]
-    completed = [r for r in rows if r.get("status") == "COMPLETED"]
-    print(f"ensemble  : {len(rows)} rows, {len(completed)} COMPLETED, {len(names)} scored targets")
+    completed, lab = resolved_rows(rows, ycols, decl, names)
+    print(f"ensemble  : {len(rows)} rows, {lab['counts']['valid']} valid, {lab['counts']['collapsed']} "
+          f"collapsed by the case's declared rule, {len(names)} scored targets")
     if not completed:
-        raise SystemExit("REFUSING: no COMPLETED cases; the gate is not yet evaluable.")
+        raise SystemExit("REFUSING: no valid cases; the gate is not yet evaluable.")
 
     inband = np.zeros((len(completed), len(names)), dtype=bool)
     for i, r in enumerate(completed):

@@ -34,7 +34,7 @@
 | Input | Source | Description |
 |-------|--------|-------------|
 | Extracted data | Phase 1 | `{EXTRACTED_DATA}/*.csv` or `.nc` |
-| Validation targets | Site config | `use_cases/{site}/validation/targets.txt` |
+| Validation targets | Site config | `use_cases/<Model>_<Case>/validation/targets.txt` |
 | Parameter matrix | Phase 0 | Ensemble parameter values |
 
 ---

@@ -53,7 +53,7 @@
 # reads case directory NAMES from a worklist file, so it carries no case-naming
 # assumption at all and a non-contiguous set of cases costs nothing. It shares
 # the array script's real drawback: one script binds many cases to whatever
-# `$A2MC_PFLOTRAN_BINARY` resolved to at submit time, so RECORD THAT BINARY in
+# `$A2MC_MODEL_BINARY` resolved to at submit time, so RECORD THAT BINARY in
 # the round record ([[feedback_bind_runs_to_archived_binaries]]). It echoes the
 # path at startup for exactly this reason.
 #
@@ -105,19 +105,19 @@ RESERVE_S="${A2MC_PACKED_RESERVE_S:-7500}"
 
 # ---- Toolchain (runtime) -- must match what the binary was BUILT against ----
 # Build PETSc and PFLOTRAN with the same compiler, and run with the modules both
-# were built with; the case's site config carries them in A2MC_PFLOTRAN_MODULES.
+# were built with; the case's site config carries them in A2MC_MODEL_MODULES.
 # The Cray PE release is part of that pairing and NERSC retires releases
 # (cpe/23.12 went in 2026-09); the current recipe is models/pflotran/BUILD.md.
 # NEVER `module load PrgEnv-gnu` after `cpe/<release>` -- it silently reverts the swap.
 # NEVER `module purge` on Perlmutter -- it leaves MODULEPATH broken.
 # PETSc 3.23+ does not build the 157a26f7 pin (tested with 3.24: it FAILS).
-eval "${A2MC_PFLOTRAN_MODULES:?source the site config first}"
+eval "${A2MC_MODEL_MODULES:?source the site config first}"
 
 export OMP_NUM_THREADS=1          # PFLOTRAN parallelism is MPI, not OpenMP
 export SLURM_CPUS_PER_TASK=1      # must agree with SLURM_TRES_PER_TASK=cpu=1
 
 RUNROOT="${A2MC_OUTPUT_DIR:?source the site config first}"
-EXE="${A2MC_PFLOTRAN_BINARY:?source the site config first}"
+EXE="${A2MC_MODEL_BINARY:?source the site config first}"
 DECK_NAME="$(basename "${A2MC_BASE_PARAM_FILE:?source the site config first}")"
 RANKS="${A2MC_HPC_MPI_RANKS:-8}"
 WORKLIST="${A2MC_PACKED_WORKLIST:-$RUNROOT/worklist_todo.txt}"
@@ -191,6 +191,10 @@ worker() {
   local slot="$1"
   while IFS= read -r case_name; do
     [ -z "$case_name" ] && continue
+    # SKIP A CLAIMED LINE WITH A LOOKUP, NOT A FAILED mkdir. `[ -e ]` is a builtin: no fork, and no
+    # lock on the claims directory. A mkdir on an existing entry takes that directory's lock, so
+    # hundreds of workers scanning past claimed lines at once queue on it and claiming stalls.
+    [ -e "$CLAIMS/$case_name" ] && continue
     now=$(date +%s)
     if [ $(( END_EPOCH - now )) -lt "$RESERVE_S" ]; then
       echo "[node $TASK slot $slot] STOP claiming: under ${RESERVE_S}s of wall clock left"

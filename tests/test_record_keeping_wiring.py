@@ -128,6 +128,25 @@ def test_submit_run_dry_run_writes_nothing(case_dir):
     assert not (case_dir / "memory" / "run_records_r02.json").exists()
 
 
+def test_submit_run_records_the_model_the_case_declares(case_dir):
+    """The model comes from the case's own config, not a fixed default (an ATS run was once
+    recorded as EcoSIM, and `settle` then failed a completed run on EcoSIM's tape check)."""
+    (case_dir / "config").mkdir()
+    (case_dir / "config" / "model_case_config.sh").write_text('export A2MC_MODEL="ats"\n')
+    r = _submit(case_dir, "--run-dir", str(case_dir), "--dry-run", "--", "x.sh")
+    assert r.returncode == 0 and "model ats" in r.stderr, r.stderr
+    r = _submit(case_dir, "--run-dir", str(case_dir), "--model", "pflotran", "--dry-run", "--", "x.sh")
+    assert r.returncode == 0 and "model pflotran" in r.stderr, r.stderr
+
+
+def test_submit_run_refuses_when_the_case_declares_two_models(case_dir):
+    (case_dir / "config").mkdir()
+    (case_dir / "config" / "a.sh").write_text('export A2MC_MODEL="ats"\n')
+    (case_dir / "config" / "b.sh").write_text('export A2MC_MODEL="ecosim"\n')
+    r = _submit(case_dir, "--run-dir", str(case_dir), "--dry-run", "--", "x.sh")
+    assert r.returncode == 2 and "pass --model" in r.stderr, r.stderr
+
+
 def test_submit_run_refuses_a_duplicate_record(case_dir):
     data = rrs.load(str(case_dir), 2)
     rrs.upsert(data, 2, "arm_b", cycle=0, status="completed", job_id="9")

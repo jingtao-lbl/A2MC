@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """check_log_conformance.py — assert a dev/ana log matches the `log` skill's contract.
 
+visibility: public
+
 WHY THIS EXISTS, AND WHY IT IS A CHECKER RATHER THAN A CHECKLIST LINE
 --------------------------------------------------------------------
 On 2026-08-01 a single session produced four conformance failures in a row:
@@ -179,11 +181,11 @@ def wrong_stream(path: Path):
     """
     parts = path.parts
     if "model_evolution" in parts:
-        return ("a MODEL-EVOLUTION record (use_cases/<Case>/memory/model_evolution/) — use "
+        return ("a MODEL-EVOLUTION record (use_cases/<Model>_<Case>/memory/model_evolution/) — use "
                 "`tools/check_model_evolution_conformance.py`, whose contract is different (its "
                 "own stem, a Round header, and no Summary/Files Changed/Verification)")
     if "use_cases" in parts and "logs" in parts:
-        return ("a CALIBRATION log (use_cases/<site>/memory/logs/) — use "
+        return ("a CALIBRATION log (use_cases/<Model>_<Case>/memory/logs/) — use "
                 "`tools/check_calibration_log_conformance.py`, whose contract is different "
                 "(per-phase sections for a phase log; a lighter header for a free-form one)")
     if "model_logs" in parts:

@@ -1,5 +1,7 @@
 # =============================================================================
-# Validation Targets — ECOSIM TEMPLATE
+# Calibration Targets — ECOSIM TEMPLATE
+# Calibration targets only: every target here is scored. Validation data, the observations a
+# round checks but never scores, stay out of this file (validation/data/README.md).
 # =============================================================================
 # Copy this file to use_cases/EcoSIM_<YourCase>/validation/targets.yaml and edit.
 #
@@ -53,6 +55,9 @@ targets:
     description: Example annual NPP target, multi-year control mean.
 
   # --- Example B: a multi-variable peak-standing-stock target ------------------
+  # FOR AN OBSERVATION THAT IS ITSELF A MULTI-YEAR MEAN OF ANNUAL PEAKS (biomass sampled
+  # each year at peak standing stock, reported as the mean over those years). A stock
+  # harvested ONCE, on a date, is matched to that date instead: see Example D.
   plant_C:
     variable: [SHOOT_C_pft, Root_C_pft]
     reduce: sum_pft_peak
@@ -85,6 +90,24 @@ targets:
     units: umol CO2/m2/s
     priority: medium
     description: Example soil surface CO2 flux (Fs), growing-season mean.
+
+  # --- Example D: a stock harvested once, on a date -----------------------------
+  # The simulated value is the mean of the daily records in the harvest's month(s) of its
+  # year: a late-July 2016 harvest is window_years [2016, 2016], season_months [7, 7], the
+  # analog of the July 2016 monthly record an ELM case scores. Never a multi-year mean or a
+  # yearly peak for a one-time harvest: neither is what was measured.
+  leaf_C_type1:
+    variable: LEAF_C_pft
+    pfts: [1]                    # the 1-based plant-type slot(s) to sum
+    reduce: sum_pft_season_mean
+    start_year: 2000             # record 0's calendar year (run.nml `start_date`)
+    window_years: [2016, 2016]   # the harvest year
+    season_months: [7, 7]        # the harvest month(s), first and last
+    observed: X.X
+    uncertainty: 0.2
+    units: gC/m2
+    priority: high
+    description: Example leaf carbon of one plant type, harvested in July 2016.
 
 # ==============================================================================
 # prescribed_initialization -- observations the run is BUILT FROM, never scored

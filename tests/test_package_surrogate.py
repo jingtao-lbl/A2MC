@@ -52,9 +52,11 @@ def _artifact(tmp_path, promoted=True, acceptance=True):
     if promoted:
         raw = (d / "acceptance.json").read_bytes()
         import hashlib
+        from tools.promote_surrogate import artifact_digests
         (d / "promotion.json").write_text(json.dumps(
             {"promoted": True, "promoted_at": "2026-09-13T00:00:00", "reviewed_by": "test",
              "basis": "fixture", "acceptance_sha": hashlib.sha256(raw).hexdigest()[:16],
+             "artifact_sha": artifact_digests(d),
              "metrics_passed": True, "forced": False, "use_mode": "offline_search"}))
     return d
 
@@ -395,7 +397,7 @@ def test_the_quoted_lead_is_the_FINDING_not_the_captions_own_image_embed(tmp_pat
 #
 # The gap these guard, measured 2026-09-16 on two shipped bundles. Neither `--figure` (one loose
 # image into figures/, resolved from the CWD) nor `--include` (a file from INSIDE the artifact
-# directory) could carry a report, which lives in use_cases/<Case>/reports/<stem>/. So both bundles
+# directory) could carry a report, which lives in use_cases/<Model>_<Case>/reports/<stem>/. So both bundles
 # had their report copied in BY HAND after packaging, and the manifest is built from what the
 # packager wrote -- leaving the EcoSIM bundle at 19 entries covering 0 of its 6 report files while
 # `sha256sum -c` reported success over 19 of 25. A check that passes over a quarter of what it

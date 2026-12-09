@@ -49,7 +49,7 @@ Morris round. The script copies the top-N source-round NetCDF parameter files
 and applies global overrides in place.
 
 Required environment variables (set in a round-specific config file like
-`use_cases/{site}/config/{site}_r4_subset_replay_config.sh`):
+`use_cases/<Model>_<Case>/config/{site}_r4_subset_replay_config.sh`):
 
 | Var | Description |
 |-----|-------------|
@@ -95,9 +95,9 @@ python phases/phase0_design/create_subset_replay.py
 
 | Input | Location | Description |
 |-------|----------|-------------|
-| Parameter list | `use_cases/{site}/parameters/*.txt` | Parameter names, bounds, PFT indices |
-| Base parameter file | `use_cases/{site}/config/` | Template FATES NetCDF file |
-| Site config | `use_cases/{site}/config/{site}_config.sh` | N_PARAMS, N_TRAJECTORIES, etc. |
+| Parameter list | `use_cases/<Model>_<Case>/parameters/*.txt` | Parameter names, bounds, PFT indices |
+| Base parameter file | `use_cases/<Model>_<Case>/config/` | Template FATES NetCDF file |
+| Site config | `use_cases/<Model>_<Case>/config/<case>_config.sh` | N_PARAMS, N_TRAJECTORIES, etc. |
 
 ---
 
@@ -107,7 +107,7 @@ python phases/phase0_design/create_subset_replay.py
 |--------|----------|-------------|
 | Ensemble matrix | `{ENSEMBLE_OUTPUT}/morris_ensemble_matrix.txt` | N_ensemble × N_params values |
 | Parameter files | `{ENSEMBLE_OUTPUT}/ParameterFiles/` | One NetCDF per ensemble member |
-| SALib problem | `use_cases/{site}/parameters/salib_problem.txt` | SALib problem definition |
+| SALib problem | `use_cases/<Model>_<Case>/parameters/salib_problem.txt` | SALib problem definition |
 
 ---
 

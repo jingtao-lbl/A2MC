@@ -17,6 +17,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parent.parent
 HOOK = REPO / ".claude" / "hooks" / "remind-calibration-discipline.py"
 
@@ -30,6 +32,8 @@ def clone(tmp: Path, *, state_date="2026-08-18", work_stem=None, state=True) -> 
     # on import -- which the hook must (and does) treat as "our tool broke", not "your state
     # is invalid". Copy it so trigger A is exercised for real.
     shutil.copy(REPO / "tools" / "workflow_state_offline.py", tmp / "tools")
+    # trigger C loads the stem rule from this file, so the clone carries it
+    shutil.copy(REPO / "tools" / "check_stem_pairing.py", tmp / "tools")
     logs = tmp / "use_cases" / "C" / "memory" / "logs"
     logs.mkdir(parents=True, exist_ok=True)
     if state:
@@ -150,3 +154,96 @@ def test_a_crashed_validator_is_not_reported_as_an_invalid_state(tmp_path):
     (root / "tools" / "workflow_state_offline.py").unlink()
     (root / "use_cases" / "C" / "memory" / "workflow_state_offline_r01.json").write_text("{ bad")
     assert fire(root, "use_cases/C/memory/workflow_state_offline_r01.json") == ""
+
+
+# ------------------------------------------------- trigger C: a results folder with no log
+# Added with pre-commit check 38 (checker-wiring task T3.4): the reminder arrives when the folder is
+# written, while the log can still be a living record, instead of at commit.
+STEM = "20261027a_phase3_diagnosis_r01_c00_x"
+HELD = "use_cases/C/memory/phase_results/%s/fig.png" % STEM
+
+
+def test_c_fires_on_a_held_folder_with_no_log(tmp_path):
+    out = fire(clone(tmp_path, state=False), HELD)
+    assert "NO LOG" in out, out
+    assert "use_cases/C/memory/logs/%s.md" % STEM in out, "must name the log to open: " + out
+    assert "check 38" in out, out
+
+
+@pytest.mark.parametrize("record_dir", ["logs", "model_evolution"])
+def test_c_is_silent_when_the_record_exists(tmp_path, record_dir):
+    root = clone(tmp_path, state=False)
+    d = root / "use_cases" / "C" / "memory" / record_dir
+    d.mkdir(parents=True, exist_ok=True)
+    (d / (STEM + ".md")).write_text("# record\n")
+    assert fire(root, HELD) == ""
+
+
+def test_c_fires_once_per_stem(tmp_path):
+    root = clone(tmp_path, state=False)
+    assert "NO LOG" in fire(root, HELD)
+    assert fire(root, HELD.replace("fig.png", "fig2.png")) == "", "a second write to one stem repeated"
+    other = "use_cases/C/memory/phase_results/20261027b_phase3_diagnosis_r01_c00_y/a.png"
+    assert "NO LOG" in fire(root, other), "a different stem must still be reminded"
+
+
+@pytest.mark.parametrize("stem,fires", [
+    ("20261027b_topic_not_a_phase", True),      # any dated folder from the rule's date on
+    ("20250101a_phase1_exploration_r01_x", True),  # a phase folder of any age
+    ("20261020a_topic_not_a_phase", False),     # an older non-phase folder only warns at commit
+    ("not_dated", False),
+])
+def test_c_holds_exactly_the_folders_check_38_holds(tmp_path, stem, fires):
+    out = fire(clone(tmp_path, state=False), "use_cases/C/memory/phase_results/%s/a.png" % stem)
+    assert ("NO LOG" in out) is fires, out
+
+
+def test_c_is_silent_when_the_stem_rule_cannot_load(tmp_path):
+    """DEGRADES to silence: without the checker the reminder has no rule to apply."""
+    root = clone(tmp_path, state=False)
+    (root / "tools" / "check_stem_pairing.py").unlink()
+    assert fire(root, HELD) == ""
+
+
+def test_c_and_b_speak_together_on_one_write(tmp_path):
+    """One write can be both a folder with no log and work the state has not recorded."""
+    root = clone(tmp_path, state_date="2026-08-10")
+    (root / "use_cases" / "C" / "memory" / "phase_results" / STEM).mkdir(parents=True)
+    out = fire(root, HELD)
+    assert "NO LOG" in out and "STATE NOT UPDATED" in out, out
+
+
+def test_c_runs_under_the_system_python(tmp_path):
+    """The harness starts the hook with the system python3, 3.6 on an HPC login node."""
+    py = shutil.which("python3", path="/usr/bin:/bin")
+    if not py:
+        pytest.skip("no system python3 in /usr/bin or /bin")
+    root = clone(tmp_path, state=False)
+    payload = {"tool_name": "Write", "tool_input": {"file_path": HELD},
+               "tool_response": {"success": True}}
+    r = subprocess.run([py, str(root / ".claude" / "hooks" / "remind-calibration-discipline.py")],
+                       input=json.dumps(payload), capture_output=True, text=True, timeout=60,
+                       env={"PATH": "/usr/bin:/bin"})
+    assert r.returncode == 0, r.stderr
+    assert "NO LOG" in json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"]
+
+
+def test_a_runs_under_the_system_python(tmp_path):
+    """Trigger A starts the validator with `subprocess.run`. Its `capture_output` and `text` arguments
+    arrived in Python 3.7, so under the system python3 (3.6 on an HPC login node) the call raised a
+    TypeError the hook's own `except` swallowed: trigger A was silent there from 2026-08-19 while
+    every test above, run under the A2MC environment's Python, passed."""
+    py = shutil.which("python3", path="/usr/bin:/bin")
+    if not py:
+        pytest.skip("no system python3 in /usr/bin or /bin")
+    root = clone(tmp_path)
+    (root / "use_cases" / "C" / "memory" / "workflow_state_offline_r01.json").write_text("{ not valid json")
+    payload = {"tool_name": "Write",
+               "tool_input": {"file_path": "use_cases/C/memory/workflow_state_offline_r01.json"},
+               "tool_response": {"success": True}}
+    r = subprocess.run([py, str(root / ".claude" / "hooks" / "remind-calibration-discipline.py")],
+                       input=json.dumps(payload), capture_output=True, text=True, timeout=60,
+                       env={"PATH": "/usr/bin:/bin"})
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.strip(), "silent under the system python3 on an invalid state"
+    assert "OFFLINE STATE INVALID" in json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"]

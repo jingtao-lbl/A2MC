@@ -9,7 +9,7 @@ long after the edit, naming a rule nobody mentioned while the file was being wri
 usually lives in several places, so editing the one instance in front of you is the single most common
 mistake here.
 
-`docs/skill_graph/A2MC_Harness_Network.html` already draws this chain, but an agent cannot look at a
+`docs/a2mc_graph/A2MC_Harness_Network.html` already draws this chain, but an agent cannot look at a
 picture. So this hook asks `tools/harness_query.py` the same question at the moment of the edit.
 Account: `memory/dev_logs_adapterkit/20260925s_Asking_The_Harness_What_Governs_A_Path.md`.
 
@@ -81,17 +81,31 @@ MEMORY_BY_SHAPE = (
     (_KB_FILES,
      "reference_per_model_kb_build_tools",
      "every knowledge-base BUILD step (wiki, registry, seed, index and graph, validation, patch) has a "
-     "DIFFERENT tool per model (FATES/ELM, EcoSIM, PFLOTRAN, ATS) -- find this model's row before the "
+     "DIFFERENT tool per model (FATES/ELM, EcoSIM, PFLOTRAN, ATS, DVM-DOS-TEM, ecosys) -- find this model's row before the "
      "command, never assume the FATES tool covers the others; the profiles listed there are an inventory, "
      "and the profile a command uses is resolved by tools/kb_profile.py. QUERYING the KB is the "
      "query-knowledge-base skill"),
     (r"^TODO\.md$",
      "feedback_todo_scope_by_impact",
-     "route a work item by what it CHANGES: an item that affects ONE case only (its round progress, an "
-     "in-flight job, the next phase's action, a figure or bound for that case) belongs in that case's "
-     "workflow_state open_threads, not here; this file is for work that changes the framework, or a model "
-     "for every case running it (a model-source fix, a knowledge-base rebuild, a backend change), naming "
-     "the case that surfaced it"),
+     "route a work item by what it CHANGES: an item that affects ONE case only goes to that case, on its "
+     "board (tools/case_state.py) if a person owns it or it outlives the round, else in its round state's "
+     "open_threads, never here; this file is for work that changes the framework, or a model for every case "
+     "running it (a model-source fix, a knowledge-base rebuild, a backend change), naming the case that "
+     "surfaced it, and for one pointer bullet per case board that holds model-level items"),
+    (r"^use_cases/[^/]+/(config/calibration_rounds\.yaml|memory/model_evolution/[^/]+\.md"
+     r"|memory/workflow_state_offline_r\d+\.json)$",
+     "feedback_an_owed_pi_decision_is_asked_not_listed",
+     "first decide what the skills, memory and this session's precedent already settle, and record the "
+     "basis -- only a genuinely open decision is the PI's; that one is ASKED once, now, as a direct question "
+     "with his words quoted in the state, never carried as a bullet in an end-of-turn list, and asking never "
+     "means stopping work he is not there to unblock; `pending` in the ledger means the question was put"),
+    # Bound where a defect gets WRITTEN UP instead of fixed: a figure's caption, or a log or report.
+    # Added 2026-10-23 (PI-approved) after a caption deferred a one-minute redraw as a 7.7-hour rerun.
+    (_LOGS_AND_REPORTS + r"|^use_cases/[^/]+/memory/phase_results/.+(\.caption\.md|_caption\.md|/NOTES\.md)$",
+     "feedback_fix_a_known_defect_dont_annotate_it",
+     "a defect found in a figure, number or caption is FIXED, not written up as a limitation; before "
+     "calling a fix expensive, read the producing tool's options for a redraw-from-saved-results path "
+     "(--figures-only and the like) -- recall of the original run time is not the cost of the fix"),
     (r"^\.claude/(settings\.json|hooks/[^/]+\.(py|sh))$",
      "feedback_registered_hook_filename_is_an_interface",
      "a hook .claude/settings.json registers is an INTERFACE -- never mv or rm its file, because a running "
@@ -177,6 +191,23 @@ def template_lines(rel):
     return out
 
 
+# A case's board and the view generated from it are changed through tools/case_state.py, never by
+# hand (case-board plan, dev log 20261120p, step 10). The rule is not a memory, so it is bound here
+# rather than in MEMORY_BY_SHAPE, whose entries must each name a note.
+_BOARD = re.compile(r"^use_cases/([^/]+)/(CASE_STATE\.json|TODO\.md)$")
+
+
+def board_lines(rel):
+    m = _BOARD.match(rel)
+    if not m:
+        return []
+    return ["  CASE BOARD: change use_cases/%s/CASE_STATE.json and its TODO.md only through "
+            "tools/case_state.py (add, set, gate, decide, note, person, plan, stage, rounds, ran): it "
+            "rewrites TODO.md from the board in the same call, and a hand-edited view fails "
+            "`case_state.py check`, which blocks a commit staging it (pre-commit check 9). An item a "
+            "person owns closes only with their words recorded and pointed to (`excerpt`)." % m.group(1)]
+
+
 def already_said(session, rel):
     """True if this path was announced earlier in this session. Fails OPEN: on any trouble we
     speak again, because a duplicate reminder is a smaller harm than a silent first one."""
@@ -195,6 +226,33 @@ def already_said(session, rel):
     except Exception:
         return False
     return False
+
+
+# The first file written into a NEW phase_results stem is the moment a step begins. Added 2026-10-23
+# (PI-approved): until then the step's definition of done reached the agent only as the reminders and
+# refusals of each file, and a case's self-reviews caught the same mistakes again and again.
+_STEM_FILE = re.compile(r"^use_cases/([^/]+)/memory/phase_results/([^/]+)/")
+
+
+def preflight_lines(rel):
+    """For the first file of a new stem: the preflight command and the case's most frequent past mistakes."""
+    m = _STEM_FILE.match(rel)
+    if not m or os.path.isdir(os.path.join(ROOT, "use_cases", m.group(1), "memory", "phase_results", m.group(2))):
+        return []
+    case, stem = m.groups()
+    ext = os.path.splitext(rel)[1]
+    kind = "job" if ext == ".sh" else "figure" if ext in (".py", ".png") else "<figure|job|log|report>"
+    out = ["  NEW STEP %s in %s: read its definition of done first -- python3 tools/step_preflight.py --kind %s "
+           "--case use_cases/%s --stem %s" % (stem, case, kind, case, stem)]
+    try:
+        from step_preflight import past_mistakes
+        past = past_mistakes(os.path.join(ROOT, "use_cases", case))
+    except Exception:
+        past = {}
+    if past:
+        top = sorted(past.items(), key=lambda kv: -kv[1])[:4]
+        out.append("  This case's self-reviews already caught: " + ", ".join("%s (%d)" % kv for kv in top))
+    return out
 
 
 def main():
@@ -219,7 +277,9 @@ def main():
     # Say nothing when there is nothing to say. Most of this tree IS governed, so the dedupe above
     # is what keeps this from becoming wallpaper -- but an ungoverned path must stay silent outright.
     tmpl = template_lines(rel)
-    if not gated and not is_skill and not memory_lines(rel) and not tmpl:
+    pre = preflight_lines(rel)
+    board = board_lines(rel)
+    if not gated and not is_skill and not memory_lines(rel) and not tmpl and not pre and not board:
         return
     if already_said(payload.get("session_id"), rel):
         return
@@ -247,7 +307,9 @@ def main():
                      "CLAUDE.md, AGENTS.md, .claude/skills/README.md and "
                      "docs/a2mc_reference/skills_catalog.md must move in and out of the private "
                      "blocks with it, and `## Changelog` must stay the LAST section.")
+    lines.extend(pre)
     lines.extend(tmpl)
+    lines.extend(board)
     lines.extend(memory_lines(rel))
     lines.append("  Full picture: python3 tools/harness_query.py --touches %s" % rel)
 

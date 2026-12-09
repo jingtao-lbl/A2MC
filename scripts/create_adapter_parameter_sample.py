@@ -22,7 +22,7 @@ from the shared module.
 
 Usage (same knobs/env defaults as the FATES sampler):
     source a2mc_noncime_config.sh
-    source use_cases/<site>/config/<site>_config.sh
+    source use_cases/<Model>_<Case>/config/<case>_config.sh
     python scripts/create_adapter_parameter_sample.py --method morris --trajectories 20 --seed 123
 """
 
@@ -52,6 +52,7 @@ from phases.phase0_design.create_parameter_sample import (  # noqa: E402
     write_matrix,
     write_problem_text,
 )
+from tools.retired_names import refuse_retired  # noqa: E402
 
 
 def canonical_pft_id(name: str, pft) -> str:
@@ -174,7 +175,7 @@ def from_sampling_space(X: np.ndarray, is_log: np.ndarray) -> np.ndarray:
 
 # =============================================================================
 # Multi-surface routing — shared by materialize_adapter_ensemble.py and
-# validate_adapter_ensemble.py (a param list can span more than one physical base file, e.g.
+# validate_ecosim_ensemble.py (a param list can span more than one physical base file, e.g.
 # EcoSIM_BioCON R3: 40 plant traits in the primary PFT NetCDF + 8 soil-BGC rates in the tertiary
 # MicrobePars NetCDF). Kept here, not duplicated in each script, so the two never drift apart.
 # =============================================================================
@@ -215,7 +216,11 @@ def is_netcdf(path) -> bool:
     since it resolves against the file's actual grammar rather than a flat name set. PFLOTRAN's
     raises KeyError for an unresolvable id, ValueError for an ambiguous or colliding one, and
     refuses a non-writable DBASE_VALUE reference.
+
+    A base that is a FOLDER of parameter files (DVM-DOS-TEM's `parameters/`) is not a NetCDF.
     """
+    if Path(path).is_dir():
+        return False
     with open(path, "rb") as fh:
         magic = fh.read(4)
     return magic[:3] == b"CDF" or magic == b"\x89HDF"
@@ -255,7 +260,13 @@ def declared_surfaces(path) -> dict:
 
 
 def parse_param_modes(path) -> dict:
-    """canonical id -> "absolute" | "multiplier", from the list's optional ``mode`` column.
+    """canonical id -> "absolute" | "multiplier" | "switch", from the list's optional ``mode`` column.
+
+    A ``switch`` row is a two-level setting, an integer flag such as EcoSIM's root nodule type
+    `INTYP`: the sampler places each of its values on the row's lower or upper bound
+    (`apply_switches`), and every other reader treats it as an absolute value. Without it, a
+    sampled 0.57 written into an integer variable is truncated by the NetCDF write, so a 0/1
+    switch would be on at only one of the Morris levels.
 
     DEFAULT IS ABSOLUTE, and a missing column means every row is absolute -- so every existing
     param list keeps its exact meaning.
@@ -290,12 +301,30 @@ def parse_param_modes(path) -> dict:
             if "mode" not in r:
                 return {}
             val = (r.get("mode") or "absolute").strip().lower() or "absolute"
-            if val not in ("absolute", "multiplier"):
+            if val not in ("absolute", "multiplier", "switch"):
                 raise ValueError(
                     f"{path}: unknown mode '{val}' for {r['name']} "
-                    f"(expected 'absolute' or 'multiplier')")
+                    f"(expected 'absolute', 'multiplier' or 'switch')")
             out[canonical_pft_id(r["name"], r["pft"])] = val
     return out
+
+
+def apply_switches(X: np.ndarray, names: List[str], lower, upper, modes: dict) -> np.ndarray:
+    """Place each ``switch`` column's values on its lower or upper bound, split at the midpoint.
+
+    With Morris at an even number of levels p, the step is p/(2(p-1)) of the range, more than
+    half of it, and the two levels of every step lie on opposite sides of the midpoint, so each
+    step still changes the switch, and each value is taken at half the levels. Columns not marked
+    ``switch`` are returned unchanged.
+    """
+    cols = [j for j, n in enumerate(names) if modes.get(n) == "switch"]
+    if not cols:
+        return X
+    X = np.array(X, dtype=float, copy=True)
+    for j in cols:
+        mid = 0.5 * (lower[j] + upper[j])
+        X[:, j] = np.where(X[:, j] < mid, lower[j], upper[j])
+    return X
 
 
 
@@ -442,16 +471,18 @@ def sample_sobol_sequence(problem: dict, n_samples: int, seed: int) -> np.ndarra
     function. "Sobol sampling" names two different designs:
 
       * the Sobol' SEQUENCE  — a low-discrepancy quasi-random sequence, which is what this is;
-      * the SALTELLI DESIGN  — built FROM that sequence, then cross-sampled into A, B and 2P
-        AB_i matrices where each AB_i differs from A in EXACTLY ONE column. That is what
-        SALib's `sobol.sample` emits and what `--method sobol` gives you.
+      * the SALTELLI DESIGN  — built FROM that sequence, then cross-sampled: base matrices A and
+        B, plus P matrices AB_i that each differ from A in EXACTLY ONE column (and P more, BA_i,
+        when second-order indices are requested). That is what SALib's `sobol.sample` emits and
+        what `--method sobol` gives you.
 
     The Saltelli construction exists so S_i and S_Ti are estimable. It is a poor TRAINING set
-    for a surrogate, and misleadingly so: of N*(2P+2) points only 2N are independent (A and B),
-    the other 2NP being one-coordinate perturbations of those. Every held-out AB_i point
-    therefore has a training neighbour one coordinate away, so cross-validation scores
-    OPTIMISTICALLY while interior coverage stays thin. An error estimate that is wrong in the
-    reassuring direction is worse than none.
+    for a surrogate, and misleadingly so: of its N*(P+2) rows (N*(2P+2) with second-order
+    indices, this script's default unless --no-second-order) only 2N are base rows (A and B), and every other row copies a base row with one
+    coordinate substituted. Under a random split, a held-out cross-sampled row has its own base
+    row, one coordinate away, in the training part with probability equal to the training
+    fraction, so cross-validation scores OPTIMISTICALLY while interior coverage stays thin. An
+    error estimate that is wrong in the reassuring direction is worse than none.
 
     Measured (scipy `qmc.discrepancy`, lower is better) — and note it is DIMENSION-DEPENDENT, so
     quote the row that matches your round rather than the headline:
@@ -490,6 +521,7 @@ def sample_sobol_sequence(problem: dict, n_samples: int, seed: int) -> np.ndarra
 
 
 def main() -> int:
+    refuse_retired()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--method", default=os.environ.get("A2MC_SAMPLING_SCHEME", "morris"),
                     choices=["morris", "sobol", "sobol_seq", "lhs"],
@@ -502,17 +534,11 @@ def main() -> int:
     ap.add_argument("--trajectories", type=int, default=int(os.environ.get("A2MC_N_TRAJECTORIES", 30)))
     ap.add_argument("--num-levels", type=int, default=8)
     # ENV-DEFAULTED so the config, not a remembered command line, defines the design.
-    # A2MC_N_SAMPLES is the CANONICAL name -- both machine configs set it and
-    # a2mc_noncime_config.sh says so in as many words. A2MC_SOBOL_N_SAMPLES is a legacy
-    # spelling `check_adapter_calibration_rounds.py` still accepts, read second so an old
-    # config keeps working. Do NOT add a third: on 2026-08-27 a fourth spelling
-    # (A2MC_N_SOBOL_SAMPLES) was introduced here and the round-record checker went on
-    # reading N=1000 from the canonical one while the config said 256, so the two disagreed
-    # about the size of the round ([[feedback_bind_derived_facts_to_their_source]]). The
-    # pre-commit "two names for one quantity" hook flagged it at birth and was waved off.
+    # A2MC_N_SAMPLES is the only name for the sample count (retired spellings are refused by
+    # tools/retired_names.py). Do not add another: two names for one quantity let the config and the round
+    # checker disagree about the size of a round ([[feedback_bind_derived_facts_to_their_source]]).
     ap.add_argument("--n-samples", type=int,
-                    default=int(os.environ.get("A2MC_N_SAMPLES")
-                                or os.environ.get("A2MC_SOBOL_N_SAMPLES") or 1024))
+                    default=int(os.environ.get("A2MC_N_SAMPLES") or 1024))
     ap.add_argument("--seed", type=int, default=123)
     # THE VALIDATION DESIGN IS A PHASE-0 DECISION, WHICH IS WHY IT IS HERE AND NOT IN THE FITTER.
     # An independent held-out lattice cannot be recovered later by re-splitting: every split of one
@@ -588,6 +614,16 @@ def main() -> int:
     X = from_sampling_space(X, is_log)
     if np.any(is_log):
         method_args["log10_scale_columns"] = [n for n, g in zip(names, is_log) if g]
+    modes = parse_param_modes(args.param_list_file)
+    switches = [n for n in names if modes.get(n) == "switch"]
+    if switches:
+        if args.method == "morris" and args.num_levels % 2:
+            print(f"ERROR: switch column(s) {switches} need an even --num-levels, so that every "
+                  f"Morris step crosses the midpoint; got {args.num_levels}.", file=sys.stderr)
+            return 1
+        X = apply_switches(X, names, lower, upper, modes)
+        method_args["switch_columns"] = switches
+        print(f"  switch columns (each value on its lower or upper bound): {switches}")
 
     # THE VALIDATION ARGUMENTS ARE CHECKED BEFORE ANYTHING IS WRITTEN. They used to be checked
     # after, so a refusal (no --validation-matrix, a seed equal to the training seed) left the
@@ -697,6 +733,7 @@ def write_validation_design(problem, args, names, is_log=None) -> int:
     # the two designs differ only by the scramble seed.
     is_log = np.zeros(problem["num_vars"], dtype=bool) if is_log is None else np.asarray(is_log, dtype=bool)
     V = from_sampling_space(sample_sobol_sequence(to_sampling_space(problem, is_log), n, args.validation_seed), is_log)
+    V = apply_switches(V, names, lower_of(problem), upper_of(problem), parse_param_modes(args.param_list_file))
     Xtrain = np.loadtxt(args.output_matrix)
     # Coincidence is the failure a different seed is supposed to prevent, so assert it rather than
     # assume it. Row-wise exact match over float64 is the right test: these come from the same

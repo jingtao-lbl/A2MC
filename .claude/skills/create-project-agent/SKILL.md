@@ -70,10 +70,10 @@ modes:
 
   G1 topology ──▶ 1 name ──▶ [1b ADOPT] ──▶ G2 MANIFEST SIGNED ──▶ 2 bootstrap + seed
      ──▶ 3 repoint leg ──▶ 4 register in tests ──▶ 5 core nine + packs ──▶ 6 board
-     ──▶ 7 contested surfaces ──▶ 8 gitignore ──▶ 9 front door ──▶ 10 log layers
-     ──▶ 11 PROVE (M1..M12) ──▶ G5 FIRST REAL SYNC ──▶ 12 hand off + file the gaps
+     ──▶ 7 contested surfaces ──▶ 8 gitignore ──▶ 9 front door ──▶ 9b own harness ──▶ 10 log layers
+     ──▶ 11 PROVE (M1..M13) ──▶ G5 FIRST REAL SYNC ──▶ 12 hand off + file the gaps
 
-  G1 G2 G3 G4 G5 are HUMAN gates. M1..M12 are commands that must pass.
+  G1 G2 G3 G4 G5 are HUMAN gates. M1..M13 are commands that must pass.
   Nothing is created before G1. No file is written before G2.
 ```
 
@@ -163,7 +163,7 @@ So, at seeding time: **have the leg write a marker into the destination** identi
 
 **Soften only what the tree cannot carry.** Everything about what it *does* carry must still block — registry parity, frontmatter validity, unbalanced private markers — or the check becomes an off switch and A13's detection-beats-instruction is lost. Verify by injecting a real violation into the filtered tree and confirming it still fails.
 
-**And a new framework test or tool should declare whether it ships at all**, since `tools/` and `tests/` are whole INCLUDE paths and a file ships the moment it is committed. One header line (`visibility: public|private`) that the leg derives an exclusion from, mirroring whatever the framework already does for skills. A tool the shipped `pre-commit` invokes can be private too: the hook calls every tool through `run_tool`, which skips a missing tool in a tree marked `.a2mc-downstream` and fails on one in the development repo.
+**And a new framework test or tool should declare whether it ships at all**, since `tools/` and `tests/` are whole INCLUDE paths and a file ships the moment it is committed. One header line (`visibility: public|private`) that the leg derives an exclusion from, mirroring whatever the framework already does for skills. A tool the shipped `pre-commit` invokes can be private too: the hook calls every tool through `run_tool`, which skips a missing tool in a tree marked `.a2mc-downstream` and fails on one in the development repo. **And where it lives:** a framework test of code that runs only inside a project agent goes in `tests/project_agent_tests/`, which `pytest.ini` leaves out of every bare run, in A2MC and in a project agent alike, and M13 runs it in the new repository. A test of the builder, whose code runs in A2MC, stays in `tests/`.
 
 ---
 
@@ -212,6 +212,7 @@ So, at seeding time: **have the leg write a marker into the destination** identi
 | **M10** | `python3 <ProjectName>/scripts/state.py check` exits 0 — partitions, owners, dependencies, cycles, referenced paths, and every generated view re-rendering identically. |
 | **M11** | `python3 tools/check_skill_registry.py` exits 0 after this skill is registered. |
 | **M12** | **Cold clone.** Clone fresh, the project setup check exits 0, a session prints the board, a non-conforming commit is refused by the right layer, and `git status` is clean. |
+| **M13** | **The project-agent tests run here.** `~/a2mc_env/bin/python -m pytest tests/project_agent_tests` in the new repository reports a nonzero ran-count with none skipped and none failed. They test the framework's code that runs inside a project agent: the clone check and `setup_clone.sh` accepting the project's own hooks (A3, A4), and the harness adoption of Step 9b. `pytest.ini` leaves this folder out of every bare run, so naming it is the only way they run. A skip means the scaffold or the templates did not land, which is a failure here. Run one pytest session at a time, because one test sets and unsets `core.hooksPath` in a scratch clone; afterwards `git config core.hooksPath` must still name `<ProjectName>/.githooks`. |
 
 ---
 
@@ -325,7 +326,7 @@ so a hand correction is undone on the next run.
 
 ## Step 3b — regenerate the graphs IN the project repo, after `--init` and after every `--refresh`
 
-`docs/skill_graph/` arrives with the framework half: the generators' inputs (the curated YAML and the HTML templates) and the release's pages. Those pages describe the RELEASE's skills and hooks, and the model subset has just dropped some, so the chained hook reports all three graphs out of date on every framework commit until they are rebuilt here. The script copies and does not regenerate; this step is the agent's, run from the project repo's root:
+`docs/a2mc_graph/` arrives with the framework half: the generators' inputs (the curated YAML and the HTML templates) and the release's pages. Those pages describe the RELEASE's skills and hooks, and the model subset has just dropped some, so the chained hook reports all three graphs out of date on every framework commit until they are rebuilt here. The script copies and does not regenerate; this step is the agent's, run from the project repo's root:
 
 ```bash
 cd ~/A2MC-<Name>
@@ -336,10 +337,10 @@ python3 tools/harness_query.py --audit --baseline update
 for c in generate_skill_graph.py generate_harness_graph.py "generate_harness_graph.py --overview"; do
     python3 tools/$c --check || echo "STILL OUT OF DATE: $c"
 done
-git add docs/skill_graph/ && git commit -m "Regenerate the skill and harness graphs for this project"
+git add docs/a2mc_graph/ && git commit -m "Regenerate the skill and harness graphs for this project"
 ```
 
-**Expected warnings, not failures:** an edge dropped because a skill is "not on the graph", and a gloss or exclusion that "names no skill on disk; remove it", each name a skill this project does not carry: one dropped by `--models`, or a `visibility: private` framework skill that never ships. Measured on an EcoSIM-only project: 11 glosses, 1 exclusion and 20 dropped edges. **Do not act on "remove it"**: `docs/skill_graph/graph_data.yaml` is framework half, so an edit there is overwritten by the next `--refresh`, and the release needs those entries for the skills it does carry. The audit baseline is rewritten for the same reason: the release's baseline lists skills that describe checks, and some of those skills are not here. Repeat this step after every `--refresh`, since the refresh copies the release's pages over the project's again.
+**Expected warnings, not failures:** an edge dropped because a skill is "not on the graph", and a gloss or exclusion that "names no skill on disk; remove it", each name a skill this project does not carry: one dropped by `--models`, or a `visibility: private` framework skill that never ships. Measured on an EcoSIM-only project: 11 glosses, 1 exclusion and 20 dropped edges. **Do not act on "remove it"**: `docs/a2mc_graph/graph_data.yaml` is framework half, so an edit there is overwritten by the next `--refresh`, and the release needs those entries for the skills it does carry. The audit baseline is rewritten for the same reason: the release's baseline lists skills that describe checks, and some of those skills are not here. Repeat this step after every `--refresh`, since the refresh copies the release's pages over the project's again.
 
 ## Step 4 — the project's own setup check decides  **[M5]**
 
@@ -370,14 +371,15 @@ What lands, and what you must now do to it:
 | `<Project>/CLAUDE.md` | the session contract | add what an agent must know here that is not generic |
 | root `README.md`, `CLAUDE.md`, `AGENTS.md` | `--calibration yes`: a banner placeholder above A2MC's own document; `no`: the project's own placeholder | **Step 5b** — they are the repository's face and nothing can detect that they are still generic |
 | `TODO.md` | generated from the board | **never hand-edit**; regenerate with the project's own `todo.py` |
-| `scripts/` | `state.py` `todo.py` `check_log.py` `check_setup.py` | extend, do not rewrite — the pre-commit hook calls them by name. The generated `check_log.py` is filename-and-header only; a project that wants the framework's fuller contract ADOPTS it, Step 10 |
+| `scripts/` | `state.py` `todo.py` `check_log.py` `check_setup.py` | extend, do not rewrite — the pre-commit hook calls them by name. The rest of the project's core harness is adopted from templates in **Step 9b**. The generated `check_log.py` is filename-and-header only; a project that wants the framework's fuller contract ADOPTS it, Step 10 |
 | `logs/README.md` | the log contract | adjust the header fields if the project needs more |
 | `.claude/hooks/session-start.py` | prints the board | add what a session here must see first |
 | `.githooks/pre-commit` | project checks, then **chains** the framework's | add project rules above the chain, never below it |
 
-**Do not add a stream, a roster or a commit-debt rule because the reference project has them.**
+**Do not add a stream or a roster because the reference project has them.**
 Those answer *several people writing one board*. A solo project that inherits them gets ceremony
-with no conflict to prevent, which is how a scaffold stops being used.
+with no conflict to prevent, which is how a scaffold stops being used. The commit-debt counter is
+different: it is Step 10's fourth layer, part of the core, and it arrives with Step 9b.
 
 ## Step 5b — write the three ROOT documents, from the plan  **[G4]**
 
@@ -409,7 +411,7 @@ for f in README.md CLAUDE.md AGENTS.md; do printf '  %-12s %s\n' "$f" "$(grep -c
 
 **Task record:** `id`, `status`, `subject`, `detail`, `blockedBy[]`, `notes[]`, plus **optionally** a partition key and `owner`. The status enum is exactly `{pending, in_progress, completed, blocked, abandoned}` — **put a comment in the template saying `done` is the word people reach for and is NOT a status**, because the realised instance's own guidance said `done` until 2026-09-11 and would have failed anyone who copied it. **Namespace ids by collection** (T/D/M/C prefixes): the live board has `C1` as both a closed decision and a chore, harmless only because the two are read separately.
 
-**This enum is a CONTRACT, and `tests/test_wrap_scaffold_board_contract.py` now binds the scaffold to it** by parsing the sentence above rather than restating the five names, so neither side can drift alone. It had drifted: the generated `state.py` accepted four values using `open` where this says `pending`, with no `blocked` at all — so a board could not express a blocked task, and `next` answered *what is open* rather than *what is ready*, which pushes the real dependency into prose inside a note where nothing can read it. `blockedBy[]` exists precisely so that question is machine-answerable.
+**This enum is a CONTRACT, and `tests/test_wrap_scaffold_board_contract.py` now binds the scaffold to it** by parsing the sentence above rather than restating the five names, so neither side can drift alone. It had drifted: the generated `state.py` accepted four values using `open` where this says `pending`, with no `blocked` at all — so a board could not express a blocked task, and `next` answered *what is open* rather than *what is ready*, which pushes the real dependency into prose inside a note where nothing can read it. `blockedBy[]` exists precisely so that question is machine-answerable. **A calibration case's board adopts the same contract:** `tools/case_state.py` keeps `use_cases/<Model>_<Case>/CASE_STATE.json` and its generated `TODO.md` with these five statuses, and the same test binds its set to the sentence above.
 
 **A scaffold fix does not reach an EXISTING project.** `--refresh` replaces the framework half and never the project's own `scripts/`, which is correct because the project owns them — so migrating a live board is a deliberate step: check the scripts are still byte-identical to as-generated before regenerating them, and merge rather than copy if they are not.
 
@@ -417,7 +419,9 @@ for f in README.md CLAUDE.md AGENTS.md; do printf '  %-12s %s\n' "$f" "$(grep -c
 
 **Every rule is conditional on the key it reads.** Partition-exists-as-a-folder runs only when the partition names folders; it returns NA for a label-only partition (P0..P7, PM is a real board in production). Owner-resolves runs only when tasks carry `owner`. A `check` that fails 49 of 49 tasks on the only non-calibration board in existence is a scaffold generalised one instance too far.
 
-**Model recurring work as CHORES, not tasks** — `cadence_days` + `last_run` + a skill path. A task closes; a chore returns, so `completed` says nothing about it and only when it was last done carries information. Surface only the **due** ones at the top of the generated TODO. Seed every project with the housekeeping chore, since the record drift this whole structure creates is exactly what a periodic sweep exists to repair.
+**Model recurring work as CHORES, not tasks** — `id`, `subject`, `cadence_days`, `last_run`, and a `skill` path or a `how` line. A task closes; a chore returns, so `completed` says nothing about it and only when it was last done carries information. `--init` seeds two: **C1**, reconcile the board with the work, every 3 days, and **C2**, the housekeeping sweep, every 7, since the record drift this whole structure creates is what a periodic sweep exists to repair. `state.py chores` lists them with what is due, `state.py ran <id>` records a run, and `check` validates them. **Name the due ones where a session will see them**: the session-start hook does. The generated `TODO.md` lists the chores with their cadence and last run but **not** whether they are due, because a generated view must not change with today's date, or its own freshness check would call it stale every morning.
+
+**Nothing updates a board on its own, and a stale board is trusted anyway**, which makes it worse than none. A reminder alone does not keep it current, so `state.py check` also **warns**, without failing, on the signs that the board has fallen behind the work: a log that says complete for a task that is not; a task in progress with no log naming it, or none for 14 days; a board committed later than its own `updated` stamp (edited by hand, or saved and left uncommitted); a chore overdue or never run. The session-start hook counts them, and a commit that stages a log prints them, since that is the commit where a log runs ahead of its board. Edit the board **through `state.py`**, which stamps `updated`, rather than by hand.
 
 **Plain stdlib, Python 3.6 compatible** — a bare `python3` on Perlmutter is 3.6 and a utility people run casually must not need a module load.
 
@@ -429,9 +433,9 @@ for f in README.md CLAUDE.md AGENTS.md; do printf '  %-12s %s\n' "$f" "$(grep -c
 
 **(b) `core.hooksPath` — set it to the project's directory and CHAIN the framework's (A3).** Make the project's hooks directory **tracked**, end its `pre-commit` by calling `"$ROOT/.githooks/pre-commit"`, and chain `commit-msg` the same way or accept that its duplicated rules will drift with nothing detecting it. **Two proofs, both cheap:** stage a project-only change and run the project hook directly — it must exit 0 with no output; then empty one of the project's own rule lists and confirm a violation is still refused, which is what shows the chain is live rather than the local copy doing all the work. Do not write the `--unset` escape into any document (A3).
 
-**(c) The harness memory bucket.** One per clone root. **Assert the framework's root `.claude_memory/` is absent from or excluded by the leg before wiring**, then wire with an idempotent `setup_memory.sh --wire/--unwire` that moves an existing bucket to `<bucket>.pre-symlink-bak` rather than deleting it. Say the cost out loud: everything the agent saves while working in this repo now lands in a committed, visible folder. Give the bucket its **own** 7-field frontmatter schema (`name` equal to the filename stem, `description`, `author`, `scope`, `type`, `source` — a memory with no source is an assertion — plus `shared: true` when several people write) and its **own** checker, because the framework's scans the repository root and speaks A2MC's vocabulary. Enforce name/stem equality, index parity in both directions, snake_case filenames, and a ban on personal host paths. Note that a wired bucket is **branch-scoped content**: `git checkout` silently changes what a running session can recall, so re-read the index after switching branches mid-session.
+**(c) The harness memory bucket.** One per clone root. **Assert the framework's root `.claude_memory/` is absent from or excluded by the leg before wiring**, then wire with an idempotent `setup_memory.sh --wire/--unwire` that moves an existing bucket to `<bucket>.pre-symlink-bak` rather than deleting it. Say the cost out loud: everything the agent saves while working in this repo now lands in a committed, visible folder. Give the bucket its **own** 7-field frontmatter schema (`name` equal to the filename stem, `description`, `author`, `scope`, `type`, `source` — a memory with no source is an assertion — plus `shared: true` when several people write) and its **own** checker, because the framework's scans the repository root and speaks A2MC's vocabulary. Enforce name/stem equality, index parity in both directions, snake_case filenames, and a ban on personal host paths. Note that a wired bucket is **branch-scoped content**: `git checkout` silently changes what a running session can recall, so re-read the index after switching branches mid-session. The bucket's rules and index, its checker and the wiring script arrive with Step 9b's templates.
 
-**(d) Identity.** **Two files with the same basename and different meanings** — the framework's root one (a display name) and `<ProjectName>/.me` (a roster id, gitignored). **Set BOTH**; they are not alternatives. Resolve, never default: env var, then the project file, then git config matched against the roster, then **EXIT 1 with instructions**. A default here is a wrong attribution that nobody notices, and a wrong author looks exactly like a right one. Keep this even for a solo project — the artifact outlives the single author. Ask the person rather than inferring from git history, the hostname, or the previous log's author.
+**(d) Identity.** **Two files with the same basename and different meanings** — the framework's root one (a display name) and `<ProjectName>/.me` (a roster id, gitignored). **Set BOTH**; they are not alternatives. Resolve, never default: env var, then the project file, then git config matched against the roster, then **EXIT 1 with instructions**. A default here is a wrong attribution that nobody notices, and a wrong author looks exactly like a right one. Keep this even for a solo project — the artifact outlives the single author. Ask the person rather than inferring from git history, the hostname, or the previous log's author. The resolver is `<ProjectName>/scripts/whoami.py`, adopted in Step 9b.
 
 **Pair every wiring script with `--unwire`, and say what you wired.**
 
@@ -458,7 +462,7 @@ Put the reason in the nested file's own header: *this file, not the repository r
 
 **Project skills** live at `<ProjectName>/.claude/skills/<name>/SKILL.md`, need only `name` + `description`, are discovered as `<ProjectName>:<name>`, and must **never** enter the four framework registries (A7). Give the folder its own skills README stating the scoping rule and its own "what does not belong here".
 
-**Its own light log checker.** Convention `YYYYMMDDx_Topic_In_Title_Case.md`, a short fixed header (Date, Author, Stream-or-Area, Status, Task), free prose below, author **not** in the filename, the letter scoped **per folder** so a collision is a real error, and the past-`z` rule `za, zb, ... zz, zza` (the naive `aa, ab` sorts before `b` and is wrong). The checker validates the filename and the header **only** and reads nothing below the rule. **Record the refusal to add a section contract as a DECISION with its reason** — these logs are for people, and a barrier to writing costs more than a format gains — so the next agent does not helpfully add one. The project ships its own checker because the framework's fails rather than skips an unrecognised stream; state that as a negative rule in three places.
+**Its own light log checker.** Convention `YYYYMMDDx_Topic_In_Title_Case.md`, a short fixed header (Date, Author, Status, Task, the four the generated `check_log.py` requires; a project divided into areas may add an Area line), free prose below, author **not** in the filename, the letter scoped **per folder** so a collision is a real error, and the past-`z` rule `za, zb, ... zz, zza` (the naive `aa, ab` sorts before `b` and is wrong). The checker validates the filename and the header **only** and reads nothing below the rule. **Record the refusal to add a section contract as a DECISION with its reason** — these logs are for people, and a barrier to writing costs more than a format gains — so the next agent does not helpfully add one. The project ships its own checker because the framework's fails rather than skips an unrecognised stream; state that as a negative rule in three places.
 
 **Both hook kinds.** A **SessionStart** hook that prints the board, what is ready, what you own and what to do first; and **PreToolUse** blockers for the disciplines that have actually been violated. A project with only blockers tells a fresh session nothing until it does something wrong; one with only reminders enforces nothing. **Every hook fails silent and exits 0 on every path**, and says so in its own docstring — a hook that errors at session start is worse than a hook that is absent, because the person it fails on is the person who has not yet learned what it does. **Never re-resolve a fact a script already owns**: call the identity resolver, import the shared counter. Two resolvers for one fact is one resolver too many.
 
@@ -466,9 +470,42 @@ Put the reason in the nested file's own header: *this file, not the repository r
 
 **The setup checker derives, never hardcodes (M9).** It enumerates `<ProjectName>/.claude/hooks/` and asserts each script is registered; the realised instance hardcoded one hook name and therefore said nothing at all when **both** registrations were deleted. Wire that same parity check into the project's pre-commit and its SessionStart hook so it runs continuously rather than once, and make `<ProjectName>/REGISTRATIONS.md` the file it reads — a committed inventory that nothing checks is a document, not a detector. **Onboarded is defined as that checker exiting 0**, every row required, each printing the exact fixing command, and **finishing it is the agent's job** — a half-set-up clone is work the agent can complete, and unfinished here is silent.
 
+## Step 9b — adopt the project's own harness, from templates  **[M7, M8, M9]**
+
+A project gets its **own harness**, with the same parts the framework's has, all inside `<ProjectName>/` and never in the framework's half (A7, "What not to do here"): **procedure** (its skills), **provenance** (its logs and their checker), **validators** (its checkers in `scripts/`), **refusal** (its chained pre-commit and its agent hooks), **progress** (its board) and **memory** (its own bucket). `--init` generates part of it. The rest is a set of templates in `templates/project_harness/`, derived from the harness the realised instance grew and stripped of its vocabulary, and one command adopts them:
+
+```bash
+cd ~/A2MC-<Name>
+python3 tools/adopt_project_harness.py --dry-run
+python3 tools/adopt_project_harness.py
+```
+
+It copies each template not already present and **never overwrites** one that is, inserts its pre-commit blocks **above** the line that chains the framework's hook, registers the reminder hook in the root settings file through `${CLAUDE_PROJECT_DIR}/<ProjectName>/` (A2's discriminator), and adds the ignore rules. A second run changes nothing. Then commit what it wrote, by explicit path: the commit-debt rule starts at that commit.
+
+**The core, for every project, a solo one included:**
+
+| part | component | from |
+|---|---|---|
+| progress | the board; `state.py check`, with its warnings that the board has fallen behind (Step 6); `set <id> completed`, refused unless a log's `**Task:**` names the task; the chores, `state.py chores` and `ran` | `--init` |
+| provenance | `logs/` and `check_log.py` | `--init` |
+| validators | `check_setup.py`, which grows one row per adopted component | `--init` |
+| refusal | `session-start.py`; the chained `pre-commit` and `commit-msg` | `--init` |
+| provenance | `log_debt.py`, warning at 3 commits since your last log and refusing at 5, with its pre-commit block; the "work without a log" block | templates |
+| refusal | `remind-session-log.py`, a PostToolUse hook that imports the same counter | templates |
+| identity | `whoami.py`, and a gitignored `.me` (Step 7d) | templates |
+| memory | `.claude_memory/` with its own rules and index, `check_memory.py` and its pre-commit block, `setup_memory.sh --wire/--unwire` (Step 7c) | templates |
+| procedure | the `<ProjectName>:onboard`, `:log` and `:housekeeping` skills, and the skills folder's README | templates |
+| inventory | `REGISTRATIONS.md` (A9), against which `check_setup.py` holds every hook | templates |
+
+**Adapt, then prove.** A template is a starting point the project owns: change it in place, and a later adoption keeps the project's version. Each component has one deliberate violation it must refuse, named in the template set's `README.md`; run each once (M7). **Done when** `python3 <ProjectName>/scripts/check_setup.py` exits 0 with the harness rows present (Identity, Memory bucket, Memories, Registrations), which is M8 and M9 applied to the adopted parts.
+
+**The coordination pack is not templated, deliberately.** A roster view, onboarding status per person, a milestone breakdown and a per-person next-action ranking answer *several people writing one board*. Build them when the project has that, under the same rules.
+
+**Every project checker follows four rules.** Standard library only and Python 3.6 compatible, because a git hook runs it under whatever `python3` the machine has. A hook exits 0 on every path it does not mean to block, and never raises. It derives rather than hardcodes: the folder's name from its own location, the commit-debt rule's start from the commit that added it, the allowed memory scopes from the board. And one implementation serves both triggers, as the reminder hook imports the git hook's counter.
+
 ## Step 10 — "no work without a log", in layers  **[M12]**
 
-Four independent layers, because the failure mode is drift rather than miscommunication, and one layer is one place to forget: `state.py set <id> completed` **refuses** unless some log header names the task, with a `--force` that writes CLOSED WITHOUT A LOG into the notes (possible, never silent); `state.py check` **errors** on a completed task no log names, so hand-editing the JSON does not get round it; the pre-commit **refuses** a commit staging work artifacts with no log beside them; and a commit-debt counter **warns** at 3 and **refuses** at 5, with the agent-side reminder importing the **same** counter as the git hook so the two cannot disagree. **Keep all four for a solo project.**
+Four independent layers, because the failure mode is drift rather than miscommunication, and one layer is one place to forget: `state.py set <id> completed` **refuses** unless some log header names the task, with a `--force` that writes CLOSED WITHOUT A LOG into the notes (possible, never silent); `state.py check` **errors** on a completed task no log names, so hand-editing the JSON does not get round it; the pre-commit **refuses** a commit staging work artifacts with no log beside them; and a commit-debt counter **warns** at 3 and **refuses** at 5, with the agent-side reminder importing the **same** counter as the git hook so the two cannot disagree. **Keep all four for a solo project.** The first two are in the `state.py` that `--init` generates; the other two arrive with Step 9b's templates.
 
 Alongside it, name the three things that are **not the agent's to close**: a decision with a named owner (*do not resolve it because the analysis pointed one way — that is the one place an agent working ahead does real damage*), a verification gate that an exit code does not pass, and a task whose work is done but whose checkable evidence does not exist.
 
@@ -478,11 +515,11 @@ Alongside it, name the three things that are **not the agent's to close**: a dec
 - **The skill claim**, checked against the session transcript exactly as `check_skill_claims.py` does here: a skill named but never invoked is an error, and so is one invoked only before the session's newest compaction, since a compaction discards the skill's text while leaving its invocation in the transcript.
 - **An EFFECTIVE DATE**, named once, so the project's whole existing log record is exempt and nothing already written has to change to pass. Without it, adopting the contract mid-project fails every log written before the decision.
 
-**This is adoptable, not generated — the scaffold's default stays four layers.** A solo project inherits no benefit from the fifth and pays its cost in full: the earlier anti-pattern this skill already states (*"Do not add a stream, a roster or a commit-debt rule because the reference project has them… ceremony with no conflict to prevent"*) applies here exactly as it does there. Realized and tested end to end — a conforming log, a missing-section log, an edit to a pre-existing log, a never-invoked skill claim, a nonexistent skill claim, all run through the actual hook on a scratch index before anything was committed: `memory/dev_logs_adapterkit/20261008a_A_Project_May_Adopt_The_Dev_Log_Contract_As_Its_Own_Copy.md`.
+**This is adoptable, not generated — the scaffold's default stays four layers.** A solo project inherits no benefit from the fifth and pays its cost in full: the earlier anti-pattern this skill already states (*"Do not add a stream or a roster because the reference project has them… ceremony with no conflict to prevent"*) applies here exactly as it does there. Realized and tested end to end — a conforming log, a missing-section log, an edit to a pre-existing log, a never-invoked skill claim, a nonexistent skill claim, all run through the actual hook on a scratch index before anything was committed: `memory/dev_logs_adapterkit/20261008a_A_Project_May_Adopt_The_Dev_Log_Contract_As_Its_Own_Copy.md`.
 
-## Step 11 — prove the assembly  **[M1-M12, then G5]**
+## Step 11 — prove the assembly  **[M1-M13, then G5]**
 
-Run M1 through M12 **in order**, all before anything irreversible. Then, and only then, the first real sync.
+Run M1 through M13 **in order**, all before anything irreversible. Then, and only then, the first real sync.
 
 **Standing precondition on every sync, the first one included:** the destination's default branch already carries the project's current hook registrations, because the merge reads that branch as the authority and will otherwise faithfully preserve their absence. The measured margin on the near-miss was 43 minutes. Step 2b is what makes this true at creation; the Step 3 detector is what keeps it true afterwards.
 
@@ -557,5 +594,6 @@ Add the project's own negatives beside them — no data in a text folder, no per
 - `tools/check_log_conformance.py`, `tools/check_skill_claims.py` — Step 10's optional fifth layer ports these, not chains them, for the same reason: the header and the skill universe are the project's own.
 - `scripts/wrap_for_project_agent.sh` — the mechanism: `--init` builds a destination, `--refresh` keeps it current, and it refuses a development clone as its source.
 - `scripts/_wrap_scaffold.sh` — the project half, generated rather than copied from a donor.
-- `tools/check_clone_setup.py`, `scripts/setup_clone.sh`, `tests/test_clone_setup_project_hooks.py` — the worked example of a framework check taught to ACCEPT a project's arrangement while still failing five negative cases.
+- `templates/project_harness/` and `tools/adopt_project_harness.py` — Step 9b's templates for the rest of the project's core harness, and the command that adopts them.
+- `tools/check_clone_setup.py`, `scripts/setup_clone.sh`, `tests/project_agent_tests/test_clone_setup_project_hooks.py` — the worked example of a framework check taught to ACCEPT a project's arrangement while still failing five negative cases.
 

@@ -8,6 +8,10 @@ modes:
   nutrient_pathway: any
   scope: [setup]
   summary: "Per-stage definition-of-done checklists for the setup arc (a2mc-init / onboard-model / onboard-case), with the executable gate for each item. The setup-side counterpart of calibration-discipline."
+gates:                     # the checkers that judge this skill's steps; the field runs nothing
+  - tool: tools/check_stage_ready.py   # remind-setup-stage.py runs it at edit time
+    when: edit
+    blocks: false
 ---
 
 <!-- ─────────────────────────── At a glance ─────────────────────────── -->
@@ -59,7 +63,7 @@ registered, or an onboard-model build step for a named model). Any other harness
 | what you find | stage | skill |
 |---|---|---|
 | any per-clone row ✗ | — | `a2mc-init` Step 1 first, whatever the stage |
-| the user's model has no adapter, or `check_stage_ready.py --model <m>` shows a stage-2 ✗ (ATS today) | **2** | `a2mc-init` Steps 0, 1 and 3, then `onboard-model` (or resume it at its first ✗) |
+| the user's model has no adapter, or `check_stage_ready.py --model <m>` shows a stage-2 ✗ | **2** | `a2mc-init` Steps 0, 1 and 3, then `onboard-model` (or resume it at its first ✗) |
 | model onboarded, `use_cases/` holds only templates | **1** | `a2mc-init` from Step 2, then `onboard-case` |
 | a real case with no workflow state | **3** | `onboard-case`, resuming at `--case <Case>`'s first ✗ |
 | a real case **with** workflow state | — | not setup: `onboard-session` |
@@ -77,6 +81,9 @@ the routing — **not** the case.
 
 - [ ] **Name recorded** — `python3 tools/whoami.py --verbose` resolves from `.me` (Step 0). A user who
       declines has `A2MC user` recorded, never nothing.
+- [ ] **Machine username confirmed and recorded** — `python3 tools/whoami.py --mach-user --verbose`
+      resolves from `.mach_user` (Step 0): the account (on an HPC machine, the HPC username), not
+      the person.
 - [ ] **Clone wired** — `python3 tools/check_clone_setup.py` exits 0 (Step 1). Its rows: git hooks,
       chroma skip-worktree, memory symlink, author name, and on NERSC a temp directory inside `$HOME`.
 - [ ] **GitHub question asked** and the answer taken (Step 1). [human]
@@ -92,7 +99,9 @@ the routing — **not** the case.
 - [ ] **Fork-safe remotes offered** (Step 2b) — required only before editing model source; a user
       with no fork gets the push sentinel at most, and a decline is fine. The checker reports it as ℹ.
 - [ ] **The RIGHT machine config** (Step 3) — `a2mc_config.sh` for CIME, with every shipped value
-      checked; `a2mc_noncime_config.sh` otherwise, which holds no model path, binary or account.
+      checked; `a2mc_noncime_config.sh` otherwise, which holds the run mode `A2MC_EXEC_MODE` (the agent
+      asks whether this is an HPC machine or a workstation such as a Mac, and writes `hpc` or `local`
+      over the shipped value) and no model path, binary or account.
 - [ ] **Routed onward explicitly** (Step 4) — the router's `NEXT:` line named to the user, with the
       model's runbook skill. A2MC's front door ends by handing off, never by trailing off.
 
@@ -137,7 +146,7 @@ run recipe are what Step 0d **produces** with a user who does not have them yet;
       checker, `tools/check_<name>_seed_citations.py` (precedents: EcoSIM, PFLOTRAN; model-specific on
       purpose), and it passes.
 - [ ] **Golden queries** — the live profile has a block in `rag/golden_queries.yaml` with its
-      `collection` and at least one query, and `tools/check_ecosim_rag_queries.py --model <name>`
+      `collection` and at least one query, and `tools/check_model_rag_queries.py --model <name>`
       (model-generic despite its name) passes.
 - [ ] **The profile resolves** — `tools/kb_profile.py` maps the milestone's base commit, and each
       patch, to the profile: `python3 tools/check_stage_ready.py --model <name> --checkout "$CHECKOUT"`.
@@ -146,13 +155,46 @@ run recipe are what Step 0d **produces** with a user who does not have them yet;
 - [ ] **Adaptive memory seeded** — `memory/<name>/gained_knowledge/discoveries.json` carries entries
       (`check_stage_ready.py --model <name>` row).
 - [ ] Run template rendered + **V5** validated.
+- [ ] **Configuration names** (`onboard-model` footgun 9) — the backend reads only shared names, the model's `spec.py` binds each `A2MC_MODEL_<ROLE>` or declares it not applicable with a reason, any new variable is in `docs/a2mc_graph/config_data.yaml`, and `python tools/generate_config_graph.py --check` exits 0 with the card's concept table showing no **missing** cell for the model.
 - [ ] **Smoke test** as the recipe states it (the offline chain on the model's sample outputs).
-- [ ] **Case template authored** (step 14) — `use_cases/<Model>_template/` exists and
-      `python tools/create_use_case.py --model <name> --case Demo --dry-run` resolves it.
+- [ ] **The model's config is in `use_cases/TEMPLATE/config/`** (step 14) —
+      `<name>_template_config.sh` and its round record, and
+      `python tools/create_use_case.py --model <name> --case Demo --dry-run` resolves the first case
+      from `TEMPLATE/`.
 - [ ] **Per-model scripts stay per-model** (PI rule).
-- [ ] Handed off to **`onboard-case`** — an onboarded model with no case is not yet useful.
+- [ ] **The model's script set is whole** — every `script:` row of `python3 tools/check_model_onboarding.py --model <name>` passes: each capability of `tools/model_script_set.py` has the model's own file, past its scaffold and named by a skill, or is declared not needed in `models/<name>/script_set.json` with a reason. The trajectory extractor's row waits on the first test run's output, like the run skill.
+- [ ] **Compared with its sibling models** — `python3 tools/check_model_file_parity.py --model <name>` lists each file or folder that at least two sibling models have and this one lacks, across the model's own folders. The lists above hold what someone thought to require; this is the comparison they cannot make. Every line is either added, or answered in the stage's log with why the model does not need it (another name, a format it has no use for). Run it again when Stage 2 closes, after the run skill and the template exist.
+- [ ] Handed off to **`onboard-case`** — the first case is the model's **reference case**.
 
 > Run `validate-rag-chain` (V1→V2→V3 in order) rather than the three validators by hand.
+
+**Stage 2 finishes after Stage 3 starts.** These close once the reference case's first test run has
+succeeded (`onboard-model` steps 15-17, `docs/47`); `python3 tools/check_model_onboarding.py --model
+<name>` checks every one, and the router prints its rows.
+
+- [ ] **The proving run** — the reference case's test run settles `completed` in its
+      `use_cases/<Model>_<Case>/memory/run_records_r01.json` (the model's verdict, not the scheduler's), recorded in `BUILD.md`
+      as a `**Proven by a test run:**` line: date, the run, model commit, archived binary SHA256.
+- [ ] **`<name>-run-workflow`** written with `add-skill` from that run, in all four registries
+      (`check_skill_registry.py` exits 0), and reviewed by the user; then `python3 tools/check_skill_model_lists.py` exits 0, or each skill it lists (one that names the sibling models' run skills and not this one's) is given the new model, with `refine-skill`. [human]
+- [ ] **`use_cases/<Model>_template/`** built by `tools/backfill_model_template.py` from the case and
+      `TEMPLATE/`, with 0 site findings, its review list read, `create_use_case.py --model <name>
+      --case Demo --dry-run` resolving it, and reviewed by the user. [human]
+- [ ] **`BUILD.md` closes with "After the build: running `<name>`"**, pointing at the run skill, the
+      template, its run files, `runtemplates/` and `tools/submit_run.py`.
+
+**The model's skill suite.** The run skill is required of every model; the rest are what a model grows
+as it is used. Ask the disk rather than this table, which is a snapshot (2026-11-25):
+`ls .claude/skills | grep '^<name>-'`.
+
+| model | run skill (required) | other model skills |
+|---|---|---|
+| EcoSIM | `ecosim-run-workflow` | `ecosim-version-drift`, `ecosim-trait-check-refine` |
+| PFLOTRAN | `pflotran-run-workflow` | none |
+| ATS | `ats-run-workflow`, revised from the first ATS case's test run | none |
+| DVM-DOS-TEM | `dvmdostem-run-workflow`, written from the first DVM-DOS-TEM case's baseline and corner runs | none |
+| ecosys | `ecosys-run-workflow`, written from the first ecosys case's transect test runs | none |
+| ELM-FATES | `offline-testing-workflow`, the built-in path's exception to the naming | `add-fates-parameter`, `port-param-file` |
 
 ---
 
@@ -168,23 +210,40 @@ The per-CASE half, repeatable for every new site/project on an already-onboarded
 - [ ] **Calibration vs validation data separated** — only calibration data enters `targets.yaml`.
 - [ ] **This case bound to a verified model install** (Step 2) — `rag_match.py` / `model_preflight.py`
       run against **this case's** checkout, drift stated in the plan, an **archived** binary for a
-      standalone model, and the output location and HPC account from interview round 1A recorded
-      (`A2MC_OUTPUT_ROOT` or ATS's `A2MC_CASE_ROOT`, and `A2MC_HPC_ACCOUNT`). [human]
+      standalone model under `A2MC_BINARY_ARCHIVE_ROOT`, and the output location and HPC account from interview round 1A recorded
+      (`A2MC_OUTPUT_ROOT` and `A2MC_HPC_ACCOUNT`). [human]
+- [ ] **The output location asked before any case is made, the first test run included** — the agent
+      asks the user where this case's model output goes and writes the path into the site config as
+      `A2MC_OUTPUT_ROOT`, from which `A2MC_OUTPUT_DIR` is derived. A test run's scripts and its watcher
+      and monitoring records go in the `phase_results/{stem}/` folder of the phase log that records it;
+      its model output never goes there. The adapter backends refuse to make a case with
+      `A2MC_OUTPUT_DIR` unset (`models/base.py`, `case_output_dir`). [human]
 - [ ] **Scaffolded** as `use_cases/{Model}_{Case}/` via `tools/create_use_case.py` (Step 3; `--dry-run`
       first; never `cp -r`). The template copy is not a decision.
 - [ ] **`research_plan.md` drafted and APPROVED** — ★ GATE 1 (Step 4). No **value** goes into the site
-      config, `targets.yaml` or the parameter list before this.
+      config, `targets.yaml` or the parameter list before this. Recorded on the case board (`gate G1`, with the user's words), which `check_stage_ready.py --case` reads.
 - [ ] **Setup session log** written with `calibration-log` when the plan was confirmed (Step 4(a)).
 - [ ] **Every template placeholder replaced** — the `check_stage_ready.py --case` row passes.
 - [ ] **Parameter list built or vetted from the mechanisms** (Step 4b), priors from **this model's**
-      knowledge store, `bound_source` per parameter. ★ GATE 2. The SALib file is Phase 0's to write.
+      knowledge store, `bound_source` per parameter. ★ GATE 2, recorded on the case board (`gate G2`) once the list and the ensemble design are agreed. The SALib file is Phase 0's to write.
 - [ ] **`calibration_rounds.yaml`** generated with **this model's** generator and checked (item 3b).
 - [ ] **`tools/check_setup_ready.py` exits 0** (Step 5) — N/A is a pass and `!` (drift) does not block;
       a ✗ is not.
+- [ ] **Model setup report written** (Step 6), from `templates/reports/model_setup_report_template.md`
+      under `write-report`, its literature review under `literature-review`, in
+      `reports/<YYYYMMDDx>_Model_Setup_<Topic>/`: what the model is given and how it is run, every value
+      read back from the case's own input files and first runs. Written after the smoke run (Step 5b),
+      or a new model's first test run. Its "Setup by round" section has the R1 row, and its setup
+      fingerprint is recorded beside it (`source <the case's config> && python tools/setup_fingerprint.py
+      --case use_cases/<Model>_<Case> --write`). After that the setup changes only at a round boundary,
+      where `round-housekeeping` updates the report in place, adds the round's row and records the
+      fingerprint again.
+      `python3 tools/check_setup_report.py --case use_cases/<Model>_<Case>` exits 0; until it does, a
+      hook refuses Phase 0 sampling, materializing and the case board's move to calibration.
 - [ ] **Handed off to `phase0-design`** with the ensemble scheme + size agreed, and the model's runbook
       and monitoring skill named (Step 6).
 - [ ] **No auto-memory written about this case.** Case state belongs in the case's `gained_knowledge/`,
-      `workflow_state_offline_r{NN}.json`, or `TODO.md`.
+      `workflow_state_offline_r{NN}.json`, or its case board (`CASE_STATE.json`, through `tools/case_state.py`, which generates the case's `TODO.md`); never in the repository's root `TODO.md`, which holds A2MC- and model-level work.
 
 ---
 
@@ -204,7 +263,12 @@ rest.
 - **`tools/check_stage_ready.py`** — the executable half of THIS skill (routing + the mechanical subset)
 - `tools/check_clone_setup.py` · `tools/model_preflight.py` · `scripts/rag_match.py` ·
   `tools/check_setup_ready.py` — the gates the items name
-- `models/<name>/BUILD.md` — each model's build recipe
+- `tools/check_model_onboarding.py` · `tools/backfill_model_template.py` ·
+  `tools/check_template_site_free.py` — Stage 2's closing items, made from the first case's test run
+- `tools/check_model_file_parity.py` — what the model's siblings have and it does not; a list to read, not a verdict
+- `tools/check_skill_model_lists.py` — the skills that name some adapter models' run skills and not all; `--lists` adds the lines that name every adapter model but one, to read
+- `tools/check_setup_report.py`, `tools/setup_fingerprint.py` and `templates/reports/model_setup_report_template.md` — Stage 3's setup report, its check, its fingerprint and its template; `.claude/hooks/require-setup-report-before-ensemble-design.py` holds ensemble design until the check passes
+- `models/<name>/BUILD.md` — each model's build recipe, and how to run it once built
 - Memory: `feedback_two_machine_configs_cime_vs_noncime`, `feedback_model_source_push_fork_only`,
   `feedback_no_case_state_in_memory`, `feedback_per_model_scripts_not_generic`
 

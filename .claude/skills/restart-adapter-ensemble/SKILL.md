@@ -2,7 +2,7 @@
 name: restart-adapter-ensemble
 visibility: public
 category: calibration
-description: Recover failed cases in a NON-CIME adapter-model ensemble (EcoSIM, PFLOTRAN, ATS) — classify why they died, persist the case list, and relaunch only what is missing. Use on "which cases failed", "rerun the failed cases", "restart the crashed runs", "the ensemble has holes", or before any sensitivity analysis, since a crashed case is a HOLE in a Saltelli design while a finished-but-degenerate case is a valid data point. The non-CIME counterpart to restart-failed-jobs, whose scripts hardcode ELM's restart glob and CIME's submission path.
+description: Recover failed cases in a NON-CIME adapter-model ensemble (EcoSIM, PFLOTRAN, ATS, DVM-DOS-TEM, ecosys) — classify why they died, persist the case list, and relaunch only what is missing. Use on "which cases failed", "rerun the failed cases", "restart the crashed runs", "the ensemble has holes", or before any sensitivity analysis, since a crashed case is a HOLE in a Saltelli design while a finished-but-degenerate case is a valid data point. The non-CIME counterpart to restart-failed-jobs, whose scripts hardcode ELM's restart glob and CIME's submission path.
 modes:
   requires_fates: false
   nutrient_pathway: any
@@ -33,6 +33,8 @@ Measured on EcoSIM_BioCON R3, 2026-08-20, across 11,425 attempted cases:
 | EcoSIM | the restart stamped `<final year + 1>-01-01` (`*.ecosim.r.<Y>-*.nc`), where the year is derived from the case's own `runfile.nml` |
 | PFLOTRAN | `"Wall Clock Time:"` in the `.out` — a line printed only at normal termination |
 | ATS | the launcher's `A2MC_COMPLETED` sentinel, written under `if [ $rc -eq 0 ]` |
+| DVM-DOS-TEM | the model's own `output/run_status.nc` reading 100 for the pixel (the executable exits 0 even when the pixel failed) |
+| ecosys | the run template's `A2MC_COMPLETED` marker, AND the last scene's first-cell soil file holding a full year of rows with no NaN (a NaN state runs to the end and exits 0); on a multi-cell deck the other cells' files are checked by hand |
 
 Use `backend.check_case_status()`, which encodes this per model, or `tools/model_ensemble_status.py --model <m> --run-root <dir> [--case-range LO-HI]`, which reconciles it against the scheduler.
 
@@ -90,6 +92,10 @@ A2MC_UNTRACKED_JOB="relaunch of a full Phase-0 ensemble's failed cases" \
     sbatch --array=<lo>-<hi>%<throttle> <the ensemble submit script>
 ```
 
+**DVM-DOS-TEM's node-packed launcher is the exception:** it never reclaims a claimed case, and a rerun deletes the case's `output/` at its start. Build a new worklist of what is left with `scripts/dvmdostem_worklist.py`, move the old claims folder aside, and submit the launcher on that worklist, its array size being the number of nodes (`dvmdostem-run-workflow` Step 6).
+
+**ecosys has no array or packed launcher:** each member is a job of its own (`ecosys-run-workflow` Step 5), so there is no range to re-point. List the cases still to run with `scripts/ecosys_worklist.py --run-root <dir> --out <file> --reasons` and resubmit each one's own `submit.sh` through `tools/submit_run.py --resubmit`.
+
 The declaration is what the agent's sbatch hook asks of a job the run ledger does not record: a full
 Phase-0 ensemble's record is the `run_tracking/` subfolder of its Phase-0 stem (`phase0-design`
 Step 3), so add the relaunch there as a row of `SUBMISSION_r{RR}.md`. A relaunch of a
@@ -113,14 +119,14 @@ Prefer a **runtime switch** (a namelist variable) over a second build: one binar
 
 ## Guardrails
 
-- **Never rebuild a shared build tree while cases are queued.** EcoSIM, PFLOTRAN and ATS build ONE executable that every build overwrites in place, and a queued job resolves its executable at **run** time — so a rebuild silently runs the ensemble's tail on a different program. Archive the binary first, with its `sha256` and a `PROVENANCE.txt`.
+- **Never rebuild a shared build tree while cases are queued.** EcoSIM, PFLOTRAN, ATS, DVM-DOS-TEM and ecosys each build ONE executable that every build overwrites in place, and a queued job resolves its executable at **run** time — so a rebuild silently runs the ensemble's tail on a different program. Archive the binary first, with its `sha256` and a `PROVENANCE.txt`.
 - **Recovering crashes is not a scientific improvement.** A degenerate case that now finishes is still degenerate; it is simply recorded rather than missing. Say so, or the count will read as progress.
 - **Only ever restart your own launches** ([[feedback_monitor_only_own_session_launches]]).
 
 ## Related skills
 
 - `restart-failed-jobs` — the ELM-family (CIME) counterpart. Same reasoning, different mechanics.
-- `ecosim-run-workflow` — launching and scoring an EcoSIM ensemble; this skill is what you reach for when part of it did not finish.
+- The model's run skill (`ecosim-run-workflow`, `pflotran-run-workflow`, `ats-run-workflow`, `dvmdostem-run-workflow`, `ecosys-run-workflow`; `python tools/describe_mode.py` names the active model's) — launching and scoring that model's ensemble, and its own worklist tool for what is left to run; this skill is what you reach for when part of it did not finish.
 - `arm-hpc-monitoring` — arm monitoring on the relaunch, immediately.
 - `model-evolution` — the workflow for the source change Step 4 assumes.
 - `phase0-design`, `phase1-exploration` — the phases either side of a recovery.

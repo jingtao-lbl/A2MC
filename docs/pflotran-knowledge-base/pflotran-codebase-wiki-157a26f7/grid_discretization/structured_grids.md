@@ -114,7 +114,7 @@ On 2 to 16 ranks the routine also prints a per-rank decomposition summary (`nlma
 
 ## 4. Parallel decomposition and index spaces
 
-Unlike unstructured grids, structured grids are **not** partitioned by PFLOTRAN. `DiscretizationDecomposeDomain()` has an empty `STRUCTURED_GRID` case (`src/pflotran/discretization.F90:633-634`); PETSc's `DMDA` owns the decomposition.
+Unlike unstructured grids, structured grids are **not** partitioned by PFLOTRAN. `DiscretizationDecomposeDomain()` has an empty `STRUCTURED_GRID` case (`src/pflotran/discretization.F90:633-634`); PETSc's DMDA owns the decomposition.
 
 `StructGridCreateDM()` (`src/pflotran/grid_structured.F90:201-244`) calls **PETSc's** `DMDACreate3D` with `DM_BOUNDARY_NONE` in all three directions, the deck's `stencil_type` and `stencil_width`, and `PETSC_DECIDE` for the process counts (`npx` initialized to `PETSC_DECIDE` at `src/pflotran/grid_structured.F90:121`; the call at `:227-233`). `DMSetFromOptions` follows, so the decomposition can be steered with PETSc command-line options (`-da_processors_x` etc.). The actual counts are read back into `npx_final/npy_final/npz_final` via `DMDAGetInfo` (`:234-241`).
 

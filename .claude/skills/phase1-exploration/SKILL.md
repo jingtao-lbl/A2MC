@@ -63,7 +63,15 @@ interrupted run.
 > that Y matrix + `$A2MC_SALIB_PROBLEM_FILE` to the SAME `morris_sensitivity_analysis.py` in Step 2 —
 > the sensitivity machinery is genuinely generic; only the extraction is not.
 >
-> **And Step 3's interpretation is not FATES-shaped for this model.** "Attribute each parameter to a
+> **Any model whose targets are not per-PFT carbon pools extracts with the generic tool.**
+> `scripts/extract_flat_ensemble_targets.py --model <m> --run-root <dir> --case-pattern '<prefix>{N}'
+> --targets $A2MC_VALIDATION_TARGETS --first <a> --last <b> --out <Y matrix csv>` writes one row per
+> case and one column per target, each reduced by the target's own definition through the model's
+> backend, with the model's own completion verdict per case. DVM-DOS-TEM uses it (its targets are
+> fluxes and pools by plant type and compartment, each on a named `tape`); one case is scored
+> target by target with `tools/dvmdostem_evaluate_case.py`, as PFLOTRAN's is with its own evaluator.
+>
+> **And Step 3's interpretation is not FATES-shaped for PFLOTRAN.** "Attribute each parameter to a
 > FATES mechanism" and "cross-PFT patterns" have no analog. The equivalents are: attribute each
 > parameter to a REACTION or a FLOW mechanism (verify in the commit-pinned PFLOTRAN wiki or the
 > source, never from the card name), and look for cross-TARGET rather than cross-PFT patterns — a

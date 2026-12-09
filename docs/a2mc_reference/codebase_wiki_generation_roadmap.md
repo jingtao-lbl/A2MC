@@ -660,7 +660,7 @@ subagent's task is ever "trace every named output back to its equation," since t
 every process topic by construction. Do an explicit cross-cutting pass regardless of format:
 **when a structured output registry exists, enumerate targets from it; when it doesn't (no CDL, no
 `hist_addfld`-style call to grep), enumerate targets from the use case's actual validation-target
-definitions instead** (e.g. `use_cases/<site>/validation/targets.yaml`) — either way, trace each
+definitions instead** (e.g. `use_cases/<Model>_<Case>/validation/targets.yaml`) — either way, trace each
 named calibration-relevant variable to its producing equation, which may span multiple process
 topics, and cross-link that trace from both the owning process topic(s) and the output-registry
 doc (if one exists). (`memory/dev_logs_adapterkit/20260812a_*`, `20260812b_*`.)

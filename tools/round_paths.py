@@ -2,7 +2,7 @@
 """
 Round-aware path resolution for A2MC calibration artifacts.
 
-Reads `use_cases/{site}/config/calibration_rounds.yaml` and returns resolved
+Reads `use_cases/<Model>_<Case>/config/calibration_rounds.yaml` and returns resolved
 paths for a given calibration round, so phase scripts can avoid the fragile
 filesystem-glob pattern that previously caused cross-round Y-matrix leakage
 (Bug 5 in the 20260413_173425 session report: Phase 4 loaded R3's Morris Y

@@ -12,7 +12,7 @@ modes:
 
 # arm-local-monitoring — watching a run that has no queue
 
-**Use this when `A2MC_EXEC_MODE=local`.** On HPC, `arm-hpc-monitoring` is the skill and its three-layer watcher contract is load-bearing. Here there is no queue, and **most of that contract does not transfer** — following it anyway means building a watcher around a scheduler that is not there.
+**Use this when `A2MC_EXEC_MODE=local`**, which the machine config sets on a workstation with no scheduler, such as a Mac; A2MC refuses local mode on a machine with a scheduler, where it would run on a login node. On HPC, `arm-hpc-monitoring` is the skill and its three-layer watcher contract is load-bearing. Here there is no queue, and **most of that contract does not transfer** — following it anyway means building a watcher around a scheduler that is not there.
 
 ## What changes, and what does not
 
@@ -93,12 +93,12 @@ A filter matching nothing is indistinguishable from a quiet run, which is the fa
 
 ## Cross-references
 
-- `arm-hpc-monitoring` — the scheduler counterpart; read it for the reasoning this skill diverges from, and use it whenever `A2MC_EXEC_MODE` is `hpc` (the default)
+- `arm-hpc-monitoring` — the scheduler counterpart; read it for the reasoning this skill diverges from, and use it whenever `A2MC_EXEC_MODE` is `hpc`
 - `models/ecosim/README.md` §"Where the cases run" — what local mode writes and where
 - `restart-adapter-ensemble` — relaunching the cases this skill finds unfinished
 - `memory/dev_logs_adapterkit/20260915g_A_Local_Execution_Mode_For_EcoSIM_And_The_Silent_Dry_Run.md` — why local mode is small, and the silent dry run that preceded it
 
 ## Notes
 
-- **Branch fit:** the `models/` adapter registry is an `adapter-kit` construct, and `A2MC_EXEC_MODE` is implemented on the EcoSIM backend today. PFLOTRAN and ATS are queued to converge on the same switch; until they do, this skill's Step 1 applies wherever a dispatcher log exists and the rest is model-agnostic.
+- **Branch fit:** the `models/` adapter registry is an `adapter-kit` construct. The EcoSIM and ATS backends read `A2MC_EXEC_MODE`; PFLOTRAN is queued to converge on the same switch. This skill's Step 1 applies wherever a dispatcher log exists (EcoSIM's local mode writes one; ATS's starts each case directly) and the rest is model-agnostic.
 

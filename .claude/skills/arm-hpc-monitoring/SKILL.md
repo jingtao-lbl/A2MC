@@ -8,6 +8,13 @@ modes:
   nutrient_pathway: any
   scope: [hpc]
   summary: "Monitors any in-flight A2MC ensemble/experiment; model-agnostic."
+gates:                     # the checkers that judge this skill's steps; the field runs nothing
+  - tool: tools/check_watcher_state.py   # check 45: a staged watcher state file, the full test (advisory)
+    when: commit
+    blocks: false
+  - tool: tools/check_watcher_state.py   # the Stop hook: a watcher this session launched that reads STALE or DIED
+    when: turn-end
+    blocks: true
 ---
 
 # Arm HPC Monitoring — Session-Start Runbook
@@ -58,9 +65,17 @@ The active handoff log (typically the most recent `dev_logs/2026MMDDx_*.md`) nam
 > nohup tools/watch_slurm_array.sh -j <jobid> -n <ntasks> -s <stem>/watch_state.json \
 >       [-x "<extract-and-plot refresh command>"] [-X "<settle command>"] > <stem>/watch.log 2>&1 &
 > ```
-> It publishes a state file whose mtime is a heartbeat, so its own death is detectable —
-> `python tools/check_watcher_state.py <stem>/watch_state.json` reports ALIVE / FINISHED / STALE /
-> DIED and exits non-zero for the last two. Read **anti-pattern #5** before arming a `Monitor` on
+> It rewrites a state file on every poll, with that poll's time in its `epoch` field, and `epoch` is
+> the heartbeat (the file's mtime is never read: a copy or a checkout resets it), so its own death is
+> detectable — `python tools/check_watcher_state.py <stem>/watch_state.json` reports ALIVE / FINISHED /
+> STALE / DIED and exits non-zero for the last two.
+>
+> **Take the state path from the watcher's own launch line, not from memory.** Its log carries the
+> line `watching job <id> (<n> tasks), state -> <path>, every <s>s`; check THAT path. A path
+> reconstructed by hand that is off by a folder makes the checker report UNREADABLE, which reads like
+> a dead watcher and is not one. Two gates now check the file for you: pre-commit check 45 runs the
+> full test on a staged state file (advisory), and the Stop hook blocks once at the end of a turn
+> when a watcher this session launched reads STALE or DIED (heartbeat and arithmetic only). Read **anti-pattern #5** before arming a `Monitor` on
 > its log: the log alone cannot report the watcher's death, and a milestone filter matching exact
 > counts will miss most of them.
 >
@@ -225,7 +240,7 @@ Safety: these are your own guaranteed-non-runnable jobs, and cancellation is rev
 
    **And do NOT treat a quiet log as a running job.** A watcher that reports only by appending to a log has a signal that cannot report its own death: the log stops growing, and "the watcher crashed" is byte-identical to "still running, nothing changed." A 258-task array once finished and sat unnoticed for ~19 h for three compounding reasons — the armed tail belonged to a session that had ENDED (decisive on its own: a matching line WAS emitted and went nowhere), the watcher died without writing its terminal line, and the milestone filter matched EXACT counts (`complete=(32|64|96|…)`) while array tasks finish in bursts, so 7 of 8 observed values missed. Full account: `memory/dev_logs_adapterkit/20260815f_Watcher_Publishes_State_To_Disk_*`.
 
-   So: launch with `tools/watch_slurm_array.sh`, which publishes a STATE FILE whose mtime is a heartbeat, and check it with `tools/check_watcher_state.py` (STALE and DIED both exit non-zero). **Liveness is the heartbeat, not a shell trap** — SIGKILL cannot be trapped, so `RUNNING` plus an mtime older than two poll intervals is the only test that survives every death mode. Filter on CROSSINGS (`MILESTONE <pct>%`), never exact counts.
+   So: launch with `tools/watch_slurm_array.sh`, which publishes a STATE FILE whose `epoch` field is a heartbeat, and check it with `tools/check_watcher_state.py` (STALE and DIED both exit non-zero). **Liveness is the heartbeat, not a shell trap** — SIGKILL cannot be trapped, so `RUNNING` plus an `epoch` older than two poll intervals is the only test that survives every death mode. Filter on CROSSINGS (`MILESTONE <pct>%`), never exact counts.
 
    **A dedicated watcher process is a WEAKER signal than a periodically refreshed extract-and-plot pass over the finished cases**, unless it publishes state to disk: that pass reads the filesystem, is the science artifact you look at anyway, and degrades visibly when it stalls — whereas a log-only watcher's failure looks like silence. Prefer running both; `watch_slurm_array.sh -x <cmd>` drives the refresh from the same heartbeat, so there is one process to keep alive rather than two.
 6. **Do NOT** count `PD|Dependency` jobs as "still runnable" in a completion/resolution watcher without first purging zombies (Step 7) — a crashed chain leaves un-propagated dependents in `PD|Dependency` that never run, so the watcher hangs forever on a finished batch.

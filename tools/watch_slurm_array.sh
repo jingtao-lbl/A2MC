@@ -25,7 +25,9 @@
 #
 # So this version publishes THREE things a reader can check without the watcher's cooperation:
 #
-#   1. A HEARTBEAT -- the state file is rewritten every poll, so its MTIME is a liveness clock.
+#   1. A HEARTBEAT -- every poll rewrites the state file with that poll's time in `epoch`, and that
+#      field is the liveness clock (the file's mtime tracks it only while the file stays where this
+#      script writes it; a copy or a checkout resets the mtime and keeps `epoch`).
 #      THIS IS THE PRIMARY MECHANISM, and the only one that survives every death mode. A reader
 #      decides "dead" arithmetically: status is RUNNING but (now - epoch) > 2 * interval. The file
 #      carries `interval_s` precisely so a reader can compute that without knowing how it was

@@ -35,6 +35,8 @@ Every case carries the same ten folders, and **each one has its own `README.md` 
 
 ```
 <Model>_<Case>/
+├── CASE_STATE.json      the case board: gates, reviews, decisions, open items only a person can close
+├── TODO.md              generated from CASE_STATE.json by tools/case_state.py; never edited by hand
 ├── config/              what a session SOURCES — site + round configs, the round ledger
 ├── parameters/          per-round parameter lists and sampled design matrices
 ├── validation/          targets.yaml (the SPEC) + data/ (every raw observation)

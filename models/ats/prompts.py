@@ -24,7 +24,8 @@ DOMAIN_SUMMARY = (
     "Manning's roughness, and Priestley-Taylor ET parameters — are named <Parameter> entries "
     "scattered across the deck and keyed per mesh region, with physical units embedded in the "
     "parameter name (e.g. 'van Genuchten alpha [Pa^-1]'). Calibration targets are exposed through "
-    "the deck's 'observations' block as comma-delimited time series (water content, runoff, "
+    "the deck's 'observations' block as delimited-text time series files whose names and "
+    "delimiters the deck chooses (water content, runoff, "
     "evaporation/transpiration partition, water-table depth). ATS can also be driven as a library "
     "by ELM through the elm_ats_api C interface for coupled ELM-ATS land-hydrology simulations."
 )

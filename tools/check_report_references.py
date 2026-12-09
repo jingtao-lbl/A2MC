@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Check a report's References section: every published work carries a resolvable identifier.
 
-Fourth checker in the report family, beside `check_report_conformance.py` (structure),
-`check_report_figures.py` (alt text) and `check_report_figure_freshness.py` (figure drift). It is a
+Fourth checker in the report family, beside `check_report_conformance.py` (structure, alt text
+included), `check_report_figures.py` (which script produced each figure) and
+`check_report_figure_freshness.py` (figure drift). It is a
 separate tool for the same reason those are separate from each other: it asks a different question
 of a different section, and folding it into the conformance checker would make one tool's exit code
 mean two unrelated things.
@@ -140,7 +141,7 @@ def check(path: pathlib.Path, repo: pathlib.Path):
     rel = path.relative_to(repo).as_posix() if path.is_relative_to(repo) else str(path)
     m = REPORT_RE.search(rel)
     if not m:
-        return [f"{rel}: not a report path (expected use_cases/<site>/reports/YYYYMMDDx_<topic>/<f>.md)"], []
+        return [f"{rel}: not a report path (expected use_cases/<Model>_<Case>/reports/YYYYMMDDx_<topic>/<f>.md)"], []
     if m.group(1) < RULES_FROM:
         return [], []                                   # grandfathered, see RULES_FROM
 

@@ -3,7 +3,7 @@
 
 visibility: public
 
-WHY. `docs/skill_graph/A2MC_Harness_Network.html` draws skill -> checker -> hook for a human. An
+WHY. `docs/a2mc_graph/A2MC_Harness_Network.html` draws skill -> checker -> hook for a human. An
 agent cannot look at a picture. This is the same derivation as a QUERY, so the answer to "where else
 does this contract live?" comes from the repository instead of from recall. A contract here usually
 lives in several places, and editing only the instance in front of you is the failure this exists to
@@ -38,7 +38,7 @@ def _graph():
         import yaml
     except ImportError:
         return None, None, H
-    data_path = os.path.join(ROOT, "docs", "skill_graph", "harness_data.yaml")
+    data_path = os.path.join(ROOT, "docs", "a2mc_graph", "harness_data.yaml")
     with open(data_path) as fh:
         data = yaml.safe_load(fh)
     nodes, edges, _warn = H.build(data)
@@ -103,7 +103,7 @@ def _reciprocal(shorts):
         import yaml
     except ImportError:
         return []
-    with open(os.path.join(ROOT, "docs", "skill_graph", "harness_data.yaml")) as fh:
+    with open(os.path.join(ROOT, "docs", "a2mc_graph", "harness_data.yaml")) as fh:
         pairs = (yaml.safe_load(fh) or {}).get("reciprocal") or []
     out = []
     for a, b, _typ, lab in pairs:
@@ -217,7 +217,7 @@ def cmd_contract(token):
     return 0
 
 
-BASELINE = os.path.join(ROOT, "docs", "skill_graph", "audit_baseline.json")
+BASELINE = os.path.join(ROOT, "docs", "a2mc_graph", "audit_baseline.json")
 
 
 def audit_data():
@@ -233,12 +233,21 @@ def audit_data():
     governed = set(t for s, t, _ty, _l in edges if s in checkers and t in arts)
     d = os.path.join(ROOT, ".claude", "skills")
     all_skills = set(x for x in os.listdir(d) if os.path.isfile(os.path.join(d, x, "SKILL.md")))
-    return {
+    out = {
         "orphan_checks": sorted(checkers - named),
         "ungoverned_artifacts": sorted(arts - governed),
         "skills_without_checker": sorted(all_skills - skills_on_graph),
         "skills_total": len(all_skills),
     }
+    # The reverse rule of the skills' `gates:` field: every `tool@moment` the harness runs that no
+    # skill declares. Kept in this baseline so it has one file and one update command;
+    # tools/check_skill_registry.py, which owns the field, reports what moved against it.
+    try:
+        import check_skill_registry as R
+        out["undeclared_gates"] = R.undeclared_gates(R.parsed_frontmatter(R.skills_on_disk()))
+    except Exception:
+        pass
+    return out
 
 
 def cmd_audit(baseline=None):
@@ -297,6 +306,10 @@ def cmd_audit(baseline=None):
     print("  skills with no hook-wired checker       %d of %d"
           % (len(a["skills_without_checker"]), a["skills_total"]))
     print("      not all need one; a procedure with no assertion is a habit")
+    if "undeclared_gates" in a:
+        print("  tool@moment run with no skill's `gates:` declaring it   %d"
+              % len(a["undeclared_gates"]))
+        print("      tools/check_skill_registry.py reports a NEW one against the baseline")
     return 1 if a["ungoverned_artifacts"] else 0
 
 
@@ -310,13 +323,21 @@ def main():
     ap.add_argument("--baseline", choices=["check", "update"],
                     help="with --audit: compare against (or rewrite) the committed baseline")
     a = ap.parse_args()
-    if a.touches:
-        return cmd_touches(a.touches)
-    if a.impact:
-        return cmd_impact(a.impact)
-    if a.contract:
-        return cmd_contract(a.contract)
-    return cmd_audit(a.baseline)
+    import generate_harness_graph as H
+    try:
+        if a.touches:
+            return cmd_touches(a.touches)
+        if a.impact:
+            return cmd_impact(a.impact)
+        if a.contract:
+            return cmd_contract(a.contract)
+        return cmd_audit(a.baseline)
+    except H.NameCollision as exc:
+        # Answering from a graph that merged two nodes would report a wired skill as unwired. The
+        # pre-commit audit block filters this output on the words NAME COLLISION, so they are here.
+        print("harness_query: NAME COLLISION -- no answer is given from a graph that would merge two nodes:")
+        print("\n".join(H.collision_report(exc)[1:]))
+        return 2
 
 
 if __name__ == "__main__":

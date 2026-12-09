@@ -39,6 +39,7 @@ Author: Jing Tao with Claude
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -129,6 +130,37 @@ def extract(output_nc: Path) -> Dict:
     return {"dims": dims, "variables": variables, "skipped": skipped_nonnumeric}
 
 
+def _hist_calls(text: str):
+    """Yield (ndim, body) for every ``hist_addfld1d/2d(...)`` call, the body up to its BALANCED paren.
+
+    A non-greedy regex up to the first ``)`` cut the call short wherever an argument itself
+    contained one, and a long_name very often does ("... (>0 light-limitation)"): everything after
+    it, ``default='inactive'`` included, was never seen. MEASURED at cb243228: 66 of 649 fields got
+    the wrong ``:status`` and 114 lost their long_name, among them the Rubisco- and light-limited
+    GPP diagnostics, so a CDL that calls itself version-true said they were on the tape when the
+    source registers them inactive. Parens inside a quoted string or a ``!`` comment do not count.
+    """
+    for m in re.finditer(r"hist_addfld([12])d\(", text):
+        i, depth, quote = m.end(), 1, None
+        while i < len(text) and depth:
+            c = text[i]
+            if quote:
+                if c == quote:
+                    quote = None
+            elif c in "'\"":
+                quote = c
+            elif c == "!":                       # a Fortran comment runs to the end of the line
+                nl = text.find("\n", i)
+                i = len(text) if nl < 0 else nl
+                continue
+            elif c == "(":
+                depth += 1
+            elif c == ")":
+                depth -= 1
+            i += 1
+        yield m.group(1), text[m.end():i - 1]
+
+
 def extract_from_source(checkout: Path) -> Dict:
     """Build the output registry from the model SOURCE — authoritative for a
     version-pinned commit.
@@ -157,7 +189,7 @@ def extract_from_source(checkout: Path) -> Dict:
     variables: List[Dict] = []
     dims_used = {"time"}
     seen = set()
-    for ndim, body in re.findall(r"hist_addfld([12])d\((.*?)\)", text, re.S):
+    for ndim, body in _hist_calls(text):
         m = re.search(r"fname\s*=\s*'([^']+)'", body)
         if not m or m.group(1) in seen:
             continue
@@ -172,7 +204,7 @@ def extract_from_source(checkout: Path) -> Dict:
         #: semantics from the name, which is how a mean got applied to a resetting cumulative
         #: (dev log 20260908h).
         af = re.search(r"avgflag\s*=\s*'([^']*)'", body)
-        status = "inactive" if "inactive" in body else "active"
+        status = "inactive" if re.search(r"default\s*=\s*'inactive'", body) else "active"
         axis = next((a for p, a in ptr_axis.items() if p in body), None)
         if axis is None:  # 2d calls carry no ptr_*; fall back to the fname suffix
             axis = ("pft" if name.endswith("_pft")

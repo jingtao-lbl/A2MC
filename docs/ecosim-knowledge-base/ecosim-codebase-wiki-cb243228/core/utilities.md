@@ -1,5 +1,5 @@
 ---
-**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `0340d71b` (see the wiki `index.md`, Patches applied)
+**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `32f5f8c9` (see the wiki `index.md`, Patches applied)
 **Scope:** `f90src/Utils/`, `f90src/Minimath/`, `f90src/DebugTools/` (summary level)
 **Last verified:** 2026-10-15
 ---
@@ -26,7 +26,7 @@ These modules hold no science. They matter to a calibrator for four reasons: how
 
 ## 4. Clock: `ecosim_time_mod`
 
-`ecosim_time_type` holds the simulation clock (`etimer`, declared in `f90src/Modelconfig/EcoSIMCtrlMod.F90:111`). `Init` (`f90src/Utils/ecosim_time_mod.F90:139`) sets defaults (`delta_time = 1800` s, `stop_n = 2`, `stop_option = 'nyears'`, `:250-252`) and reads `/ecosim_time/` only if that string occurs in the buffer (`:240-262`). The driver advances it with `update_time_stamp` (`:420-493`) once per model hour and queries `its_time_to_exit` (`:403-417`), `its_a_new_year` (`:748-755`) and `get_days_cur_year` (`:652`). The calendar is a real Gregorian calendar: the day loop runs to `get_days_cur_year()` (365 or 366) and `DAY` uses `isLeap` for the equation of time (`f90src/Modelforc/DayMod.F90:66-72`).
+`ecosim_time_type` holds the simulation clock (`etimer`, declared in `f90src/Modelconfig/EcoSIMCtrlMod.F90:126`). `Init` (`f90src/Utils/ecosim_time_mod.F90:139`) sets defaults (`delta_time = 1800` s, `stop_n = 2`, `stop_option = 'nyears'`, `:250-252`) and reads `/ecosim_time/` only if that string occurs in the buffer (`:240-262`). The driver advances it with `update_time_stamp` (`:420-493`) once per model hour and queries `its_time_to_exit` (`:403-417`), `its_a_new_year` (`:748-755`) and `get_days_cur_year` (`:652`). The calendar is a real Gregorian calendar: the day loop runs to `get_days_cur_year()` (365 or 366) and `DAY` uses `isLeap` for the equation of time (`f90src/Modelforc/DayMod.F90:66-72`).
 
 ## 5. Timing: `timings` (rewritten since `2dea74d9`)
 
@@ -61,12 +61,12 @@ These modules hold no science. They matter to a calibrator for four reasons: how
 ## 9. Strings, tests, status
 
 - `StringToolsMod` (439 lines): `parse_var_val_string` (the `key[value];...` parser used by `warming_exp`, `f90src/Disturbances/EcosysWarmingMod.F90:216`), `are_strings_equal_icase`, `extract_number_and_unit`, `is_substring_present`, `to_lower_string`, `count_delimited_items`, `string_compaction` (`f90src/Utils/StringToolsMod.F90:9-15`).
-- `TestMod` (340 lines): the regression-test object `regression` (`Init` `:60`, `ReadNamelist` `:81`, `CheckInput` `:146`, `OpenOutput` `:166`) used by `regressiontest` (`drivers/ecosim/EcoSIMAPI.F90:574-644`), which writes NH4 uptake, aqueous O2, liquid water and soil temperature for the first 12 layers.
+- `TestMod` (340 lines): the regression-test object `regression` (`Init` `:60`, `ReadNamelist` `:81`, `CheckInput` `:146`, `OpenOutput` `:166`) used by `regressiontest` (`drivers/ecosim/EcoSIMAPI.F90:576-646`), which writes NH4 uptake, aqueous O2, liquid water and soil temperature for the first 12 layers.
 - `ModelStatusType` (86 lines): a small status/message object (`create_model_status_type` `:24`, `set_msg` `:44`, `check_status` `:59`).
 
 ## 10. Debug helpers: `DebugToolMod`
 
-`f90src/DebugTools/DebugToolMod.F90` (103 lines) exports `PrintInfo(message)`, which writes only when `lverb` is true (`:32-37`); the generic `DebugPrint` over real arrays, real scalars and integers, each returning immediately when `lverb` is false (`:16-21`, `:41-89`); `do_debug()` returning `lverb` (`:25-30`); and `GetSoilWaterMass(NY,NX)`, the soil water plus ice mass from `NU` to `NL` (`:92-102`). `lverb` is set from the namelist member `lverbose` and can be switched on for one day with `idebug_day`/`idebug_year` (`drivers/ecosim/EcoSIMAPI.F90:300`, `:469-473`). Almost every routine opens with `call PrintInfo('beg '//subname)`, so a verbose run produces a nested call trace.
+`f90src/DebugTools/DebugToolMod.F90` (103 lines) exports `PrintInfo(message)`, which writes only when `lverb` is true (`:32-37`); the generic `DebugPrint` over real arrays, real scalars and integers, each returning immediately when `lverb` is false (`:16-21`, `:41-89`); `do_debug()` returning `lverb` (`:25-30`); and `GetSoilWaterMass(NY,NX)`, the soil water plus ice mass from `NU` to `NL` (`:92-102`). `lverb` is set from the namelist member `lverbose` and can be switched on for one day with `idebug_day`/`idebug_year` (`drivers/ecosim/EcoSIMAPI.F90:302`, `:471-475`). Almost every routine opens with `call PrintInfo('beg '//subname)`, so a verbose run produces a nested call trace.
 
 ## Calibration parameters
 

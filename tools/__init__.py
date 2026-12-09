@@ -8,7 +8,7 @@ Shared utilities for the A2MC framework (used by multiple phases):
 - fates_utils: FATES data utilities (PFT/SZPF mapping, aggregation)
 - modify_fates_parameters: NetCDF parameter file modification
 - verify_parameter_file: Parameter verification utility
-- phase_logger: Site-specific Markdown logging to use_cases/{site}/memory/logs/
+- phase_logger: Site-specific Markdown logging to use_cases/<Model>_<Case>/memory/logs/
 - workflow_status: Master workflow status tracker to memory/workflow_log.json
 - extract_monthly_variables_FATES: Simulation output extraction
 - diagnose_ensemble_status: Monitor ensemble completion

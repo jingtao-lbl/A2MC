@@ -46,8 +46,8 @@ def _run(tmp_path, pattern, task_id, case_dirs):
     exe.chmod(0o755)
     env = dict(os.environ)
     env.update(A2MC_OUTPUT_DIR=str(root),
-               A2MC_ECOSIM_BINARY=str(exe),
-               A2MC_ECOSIM_BINARY_SHA256=hashlib.sha256(exe.read_bytes()).hexdigest(),
+               A2MC_MODEL_BINARY=str(exe),
+               A2MC_MODEL_BINARY_SHA256=hashlib.sha256(exe.read_bytes()).hexdigest(),
                SLURM_ARRAY_TASK_ID=str(task_id))
     if pattern is None:
         env.pop("A2MC_CASE_NAME_PATTERN", None)

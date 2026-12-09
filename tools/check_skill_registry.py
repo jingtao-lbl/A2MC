@@ -26,6 +26,10 @@ Checks:
                 Measured gap: two skills went `requires_fates: true` -> `false` so adapter
                 models could use them, all four surfaces went on saying FATES for twelve
                 days, and this script reported clean every run in between.
+  6. GATES      a skill's `gates:` frontmatter (the checkers that judge its steps) is
+                well formed, names tools that exist, and declares only moments at which
+                something really runs them; and, as an advisory against a committed
+                baseline, every tool the harness runs is declared by some skill.
 
 This is the STATIC (Tier-1) gate. Its runtime sibling is tools/smoke_test_skills.py
 (Tier-2), which actually runs the read-only backing commands the skills document and
@@ -205,7 +209,8 @@ def user_skills():
 # What stays blocking EVERYWHERE is everything about what IS here: DRIFT (4-way registry parity),
 # FRONTMATTER, FRONTMATTER-YAML, MARKER, GLOBAL-SKILL-REF and PHASE-SECTIONS. So the check keeps
 # teeth in a filtered tree instead of being switched off in one.
-FILTERED_SOFT = ("CHANGELOG", "DEAD-REF", "DEAD-SKILL-REF", "RECIPROCITY", "MODES DRIFT")
+#   GATES-TOOL      a gate may name a `visibility: private` tool, which the sync leaves behind
+FILTERED_SOFT = ("CHANGELOG", "DEAD-REF", "DEAD-SKILL-REF", "RECIPROCITY", "MODES DRIFT", "GATES-TOOL")
 
 
 # The file a sync leg writes into a destination to identify it as a downstream copy. It exists
@@ -235,17 +240,60 @@ def partition(problems, filtered):
     return hard, soft
 
 
-def contract_check(disk):
-    """Blocking problems. Every backticked repo PATH a skill cites must exist; every
-    `<name>` skill it references must be a PROJECT skill (policy: all skills live in the
-    repo's .claude/skills/). A ref that resolves only at user level → GLOBAL-SKILL-REF
-    (move it into the repo); an unknown one → DEAD-SKILL-REF."""
+def indexed_paths(root=ROOT):
+    """Every path git's index holds (committed or staged), with every directory above one; None
+    when git cannot be asked, so the caller falls back to the disk test alone.
+
+    The index rather than the disk, because a cited file that exists only on disk is a file the
+    commit does not carry (memory `feedback_a_gate_must_measure_the_branch_not_the_disk`)."""
+    import subprocess
+    try:
+        r = subprocess.run(["git", "-C", str(root), "ls-files", "--cached", "-z"],
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    except OSError:
+        return None
+    if r.returncode != 0:
+        return None
+    files = {f for f in r.stdout.decode("utf-8", "replace").split("\0") if f}
+    out = set(files)
+    for f in files:
+        parts = f.split("/")
+        for i in range(1, len(parts)):
+            out.add("/".join(parts[:i]))
+    return out
+
+
+def git_ignores(rel, root=ROOT):
+    """True when git ignores `rel`: a path untracked by design, such as `tmp/`."""
+    import subprocess
+    try:
+        r = subprocess.run(["git", "-C", str(root), "check-ignore", "-q", rel],
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    except OSError:
+        return False
+    return r.returncode == 0
+
+
+def contract_check(disk, root=ROOT):
+    """Blocking problems. Every backticked repo PATH a skill cites must exist, and exist in
+    git's index unless git ignores it; every `<name>` skill it references must be a PROJECT
+    skill (policy: all skills live in the repo's .claude/skills/). A ref that resolves only at
+    user level → GLOBAL-SKILL-REF (move it into the repo); an unknown one → DEAD-SKILL-REF.
+
+    The index test catches a citation of a file written but not yet staged: the disk test alone
+    passes it, and the commit then cites a file the branch lacks."""
     problems = []
     proj, usr = set(disk), user_skills()
+    known = indexed_paths(root)
     for name, text in disk.items():
         for p in sorted(cited_paths(text)):
-            if not (ROOT / p.rstrip("/")).exists():
+            q = p.rstrip("/")
+            if not (root / q).exists():
                 problems.append(f"DEAD-REF: '{name}' cites `{p}` which does not exist in the repo")
+            elif known is not None and q not in known and not git_ignores(q, root):
+                problems.append(f"DEAD-REF: '{name}' cites `{p}`, which exists on disk but is neither "
+                                f"committed nor staged: a commit of this skill without it leaves the "
+                                f"branch citing a file it does not have. Stage it in the same commit.")
         for s in sorted(cited_skills(text)):
             if s == name or s in proj:
                 continue
@@ -586,6 +634,243 @@ def profile_literal_check(disk, milestones_path=None):
     return problems
 
 
+# ---------------------------------------------------------------- gates (2026-10-27)
+#
+# A skill's `gates:` frontmatter says which checker judges its steps, at which moment that checker
+# runs, and whether it blocks:
+#
+#     gates:
+#       - tool: tools/check_cycle_reports.py
+#         when: commit          # commit | build | submit | source-read | turn-end | edit
+#         blocks: false
+#         args: ""              # optional: the arguments the wiring passes
+#
+# THE FIELD RUNS NOTHING. The pre-commit blocks, the build scripts and the agent hooks stay the only
+# things that run checkers; the field is a structured statement, in the file a reader is already
+# following, of the check that will judge the step, so the agent can run it on its own work first.
+# Design: memory/dev_logs_adapterkit/20261023o_*, section 7. What this validates:
+#
+#   schema   (FRONTMATTER, blocking)  each entry has exactly these keys and types
+#   forward  (GATES, blocking)        the tool exists and something runs it at the declared moment
+#   reverse  (advisory)               every tool the harness runs at a moment is declared by some
+#                                     skill, compared with the committed baseline so only a NEW
+#                                     undeclared one is reported
+#
+# "Runs it" is read from CODE, with comments and docstrings removed, because a checker merely
+# discussed in a comment is the false positive `generate_harness_graph.hook_checks` already learned
+# to refuse. It is still an approximation: a hook that names a tool's file in a printed message
+# counts as running it. The rule proves the moment is wired to the tool, not that the wiring passes
+# the right arguments; each wiring's own test does that.
+
+GATE_WHEN = ("commit", "build", "submit", "source-read", "turn-end", "edit")
+GATE_KEYS = {"tool", "args", "when", "blocks"}
+_GATE_TOOL = re.compile(r"^tools/[A-Za-z0-9_]+\.(py|sh)$")
+_TOOL_FILE = re.compile(r"\b([A-Za-z0-9_]+\.(?:py|sh))\b")
+_HOOK_CALL = re.compile(r"\$ROOT/(tools/[A-Za-z0-9_]+\.(?:py|sh))")
+AUDIT_BASELINE = ROOT / "docs" / "a2mc_graph" / "audit_baseline.json"
+
+
+def parsed_frontmatter(disk):
+    """{skill: its frontmatter as parsed YAML}; a skill whose frontmatter does not parse is left out
+    (FRONTMATTER-YAML already reports it)."""
+    out = {}
+    for name, text in disk.items():
+        block = _frontmatter_block(text)
+        if block is None:
+            continue
+        try:
+            fm = yaml.safe_load(block)
+        except yaml.YAMLError:
+            continue
+        if isinstance(fm, dict):
+            out[name] = fm
+    return out
+
+
+def gates_schema_problems(name, fm):
+    """FRONTMATTER problems in one skill's `gates:` list. Absent is fine; present must be right."""
+    if not isinstance(fm, dict) or "gates" not in fm:
+        return []
+    gates = fm["gates"]
+    where = f"FRONTMATTER: '{name}' gates"
+    if not isinstance(gates, list) or not gates:
+        return [f"{where} must be a non-empty list of entries with `tool`, `when`, `blocks` "
+                f"and an optional `args`"]
+    out, seen = [], set()
+    for i, g in enumerate(gates):
+        at = f"{where}[{i}]"
+        if not isinstance(g, dict):
+            out.append(f"{at} is not a mapping")
+            continue
+        extra = sorted(set(g) - GATE_KEYS)
+        if extra:
+            out.append(f"{at} has unknown key(s) {extra}; allowed: {sorted(GATE_KEYS)}")
+        tool, when = g.get("tool"), g.get("when")
+        if not isinstance(tool, str) or not _GATE_TOOL.match(tool):
+            out.append(f"{at} `tool` must be a path like tools/check_x.py, got {tool!r}")
+        if when not in GATE_WHEN:
+            out.append(f"{at} `when` must be one of {list(GATE_WHEN)}, got {when!r}")
+        if not isinstance(g.get("blocks"), bool):
+            out.append(f"{at} `blocks` must be true or false, got {g.get('blocks')!r}")
+        if "args" in g and not isinstance(g["args"], str):
+            out.append(f"{at} `args` must be a string, got {g['args']!r}")
+        if (tool, when) in seen:
+            out.append(f"{at} declares {tool} at `{when}` a second time")
+        seen.add((tool, when))
+    return out
+
+
+def declared_gates(fms):
+    """{(tool, when): [skills]} from every schema-valid gate entry."""
+    out = {}
+    for name, fm in sorted(fms.items()):
+        if gates_schema_problems(name, fm):
+            continue
+        for g in fm.get("gates") or []:
+            out.setdefault((g["tool"], g["when"]), []).append(name)
+    return out
+
+
+def _code_lines(path):
+    """A script's lines with comments and docstrings blanked: what it RUNS, not what it discusses.
+
+    Python goes through `tokenize` (a bare string statement is a docstring wherever it sits);
+    anything else is shell, where a line starting with `#` is a comment. 3.6-compatible on purpose:
+    this checker also runs under the system python3.
+    """
+    try:
+        src = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    lines = src.splitlines()
+    if path.suffix != ".py":
+        return ["" if l.lstrip().startswith("#") else l for l in lines]
+    import io
+    import tokenize
+    try:
+        toks = list(tokenize.generate_tokens(io.StringIO(src).readline))
+    except (tokenize.TokenError, IndentationError, SyntaxError):
+        return ["" if l.lstrip().startswith("#") else l for l in lines]
+    out = list(lines)
+    quiet = (tokenize.NL, tokenize.COMMENT)
+    sig = [t for t in toks if t.type not in quiet]
+    for t in toks:
+        if t.type == tokenize.COMMENT:
+            r, c = t.start
+            out[r - 1] = out[r - 1][:c]
+    for i, t in enumerate(sig):
+        if t.type != tokenize.STRING:
+            continue
+        before = sig[i - 1].type if i else None
+        after = sig[i + 1].type if i + 1 < len(sig) else tokenize.ENDMARKER
+        if before in (None, tokenize.NEWLINE, tokenize.INDENT, tokenize.DEDENT, tokenize.ENCODING) \
+                and after in (tokenize.NEWLINE, tokenize.ENDMARKER):
+            for r in range(t.start[0], t.end[0] + 1):
+                out[r - 1] = ""
+    return out
+
+
+def _hook_moments(root):
+    """{agent-hook file name: {moments}} from the events `.claude/settings.json` registers it on."""
+    import json
+    try:
+        d = json.loads((root / ".claude" / "settings.json").read_text())
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for event, groups in ((d.get("hooks") or {}) if isinstance(d, dict) else {}).items():
+        for g in groups or []:
+            names = set((g.get("matcher") or "").split("|"))
+            moments = set()
+            if event == "Stop":
+                moments.add("turn-end")
+            if event in ("PreToolUse", "PostToolUse"):
+                if names & {"Write", "Edit", "NotebookEdit"}:
+                    moments.add("edit")
+                if "Read" in names:
+                    moments.add("source-read")
+                if event == "PreToolUse" and "Bash" in names:
+                    moments.add("submit")
+            for h in g.get("hooks") or []:
+                m = re.search(r"\.claude/hooks/([^\"'\s/]+)", h.get("command") or "")
+                if m and moments:
+                    out.setdefault(m.group(1), set()).update(moments)
+    return out
+
+
+def _tools_named(lines, root):
+    """`tools/<file>` for every existing tool whose file name the given code lines carry."""
+    found = {m for l in lines for m in _TOOL_FILE.findall(l)}
+    return {"tools/" + n for n in found if (root / "tools" / n).is_file()}
+
+
+def wired_gates(root=ROOT):
+    """{(tool, moment)} for every tool the harness runs, read from code:
+
+      commit       a `$ROOT/tools/<x>` invocation in `.githooks/pre-commit`
+      build        a `scripts/build_*` script that names the tool's file
+      submit, ...  a `.claude/hooks/` file that names it, registered in `.claude/settings.json`
+                   on that moment's event (submit = PreToolUse on Bash; turn-end = Stop;
+                   source-read = Read; edit = Write, Edit or NotebookEdit)
+    """
+    out = set()
+    for l in _code_lines(root / ".githooks" / "pre-commit"):
+        out |= {(m, "commit") for m in _HOOK_CALL.findall(l)}
+    scripts = root / "scripts"
+    for p in sorted(scripts.glob("build_*")) if scripts.is_dir() else []:
+        if p.is_file():
+            out |= {(t, "build") for t in _tools_named(_code_lines(p), root)}
+    for hook, moments in sorted(_hook_moments(root).items()):
+        p = root / ".claude" / "hooks" / hook
+        if p.is_file():
+            out |= {(t, w) for t in _tools_named(_code_lines(p), root) for w in moments}
+    return out
+
+
+def gates_check(fms, root=ROOT):
+    """Blocking problems: a malformed `gates:` list, a gate whose tool is missing (GATES-TOOL,
+    advisory in a downstream copy, where a private tool is expected to be absent), or a gate
+    declared at a moment where nothing runs its tool (GATES)."""
+    problems = []
+    for name, fm in sorted(fms.items()):
+        problems += gates_schema_problems(name, fm)
+    declared = declared_gates(fms)
+    wired = wired_gates(root) if declared else set()
+    for (tool, when), skills in sorted(declared.items()):
+        who = ", ".join(f"'{s}'" for s in skills)
+        if not (root / tool).is_file():
+            problems.append(f"GATES-TOOL: {who} declare(s) the gate {tool}, which does not exist")
+        elif (tool, when) not in wired:
+            ran = sorted(w for t, w in wired if t == tool)
+            problems.append(
+                f"GATES: {who} declare(s) {tool} at `{when}`, but nothing runs it then "
+                f"({'it runs at: ' + ', '.join(ran) if ran else 'nothing runs it at any moment'}). "
+                f"Wire it there, or declare the moment it really runs at.")
+    return problems
+
+
+def undeclared_gates(fms, root=ROOT):
+    """Sorted `tool@moment` for every tool the harness runs that no skill declares. Stored in the
+    audit baseline by `tools/harness_query.py --audit --baseline update`."""
+    declared = set(declared_gates(fms))
+    return sorted(f"{t}@{w}" for t, w in wired_gates(root) - declared)
+
+
+def undeclared_gates_report(fms, root=ROOT, baseline=None):
+    """(new, resolved, note) for the advisory reverse rule, against the committed baseline."""
+    import json
+    path = baseline or AUDIT_BASELINE
+    try:
+        base = json.loads(path.read_text())
+    except (OSError, ValueError):
+        base = None
+    if not isinstance(base, dict) or "undeclared_gates" not in base:
+        return [], [], ("no `undeclared_gates` in the audit baseline yet; record today's set with "
+                        "python3 tools/harness_query.py --audit --baseline update")
+    now, was = set(undeclared_gates(fms, root)), set(base.get("undeclared_gates") or [])
+    return sorted(now - was), sorted(was - now), None
+
+
 def main():
     disk = skills_on_disk()
     if not disk:
@@ -678,6 +963,8 @@ def main():
     problems += phase_section_check()
     problems += modes_check(disk)
     problems += profile_literal_check(disk)
+    fms = parsed_frontmatter(disk)
+    problems += gates_check(fms)
 
     print(f"Skills on disk : {len(disk_names)}")
     print(f"README table   : {len(readme)}")
@@ -695,6 +982,22 @@ def main():
 
     print(f"Tree           : {'DOWNSTREAM COPY (.a2mc-downstream) — classes about content this tree does not carry report as advisory' if filtered else 'DEVELOPMENT (strict — every class blocks)'}")
     print()
+
+    # The reverse gate rule is ADVISORY and development-only: a downstream copy lacks the private
+    # tools by design, so its wired set is smaller and every difference would read as "resolved".
+    if not filtered:
+        g_new, g_gone, g_note = undeclared_gates_report(fms)
+        n_decl = len(declared_gates(fms))
+        print(f"Gates declared : {n_decl} (tool, moment) pair(s) across the skills' `gates:` fields")
+        if g_note:
+            print(f"  ~ {g_note}")
+        for g in g_new:
+            print(f"  ~ GATES advisory: {g} is run by the harness and declared by no skill's "
+                  f"`gates:` -- declare it in the skill whose step it judges")
+        for g in g_gone:
+            print(f"  ~ GATES advisory: {g} is now declared, or no longer wired -- refresh the "
+                  f"baseline: python3 tools/harness_query.py --audit --baseline update")
+        print()
 
     if problems:
         print(f"✘ {len(problems)} problem(s):")

@@ -73,7 +73,8 @@ rounds:
 
     # -- [AUTHORED] model provenance -----------------------------------------
     # Block name is MODEL-NAMESPACED: pflotran_source | ecosim_source | ats_source.
-    # version/checkout are DERIVED (from $A2MC_MODEL_PATH / $A2MC_PFLOTRAN_VERSION);
+    # version and checkout are DERIVED: version from $A2MC_MODEL_COMMIT, which the site config
+    # binds from $A2MC_PFLOTRAN_COMMIT, and checkout from $A2MC_MODEL_PATH;
     # the rest is authored and never overwritten by --write.
     pflotran_source:
       version: <commit_short>              # [DERIVED] the pinned PFLOTRAN commit, e.g. 157a26f7

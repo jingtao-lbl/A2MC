@@ -50,7 +50,7 @@ If you pick a `[planned]` or `[unsupported]` option for any required field, `ini
 ## What the questionnaire does NOT cover
 
 - The actual contents of the curated YAML — that comes later via `scripts/curated_seed_builder.py` (Recipe G1).
-- Validation target values or observed datasets — those are loaded into `use_cases/<site>/` after the adapter is scaffolded.
+- Validation target values or observed datasets — those are loaded into `use_cases/<Model>_<Case>/` after the adapter is scaffolded.
 - HPC machine-specific config (modules, queues, account codes) — those go into your machine config in the same shape as `a2mc_config.sh`.
 
 ---

@@ -4,7 +4,7 @@ Generic validation-target loader (framework-level, site-agnostic).
 
 Loads calibration targets + cost configuration + snapshot time anchor from a case's
 ``targets.yaml``. This is the single source of parsing logic; the per-site loaders
-(e.g. ``use_cases/<site>/validation/load_targets.py``) delegate here.
+(e.g. ``use_cases/<Model>_<Case>/validation/load_targets.py``) delegate here.
 
 Observation forms per target (see docs/24_Generic_Obs_Comparison_Plan.md):
 
@@ -116,6 +116,7 @@ def parse_targets_yaml(yaml_file) -> Dict[str, Target]:
             time_index=spec.get('time'),
             denominator=spec.get('denominator'),
             observed_series_file=spec.get('observed_series_file'),
+            extra=dict(spec),
         )
 
     return targets

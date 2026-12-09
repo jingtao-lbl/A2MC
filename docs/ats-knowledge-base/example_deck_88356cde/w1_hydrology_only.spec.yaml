@@ -1,0 +1,41 @@
+# Hydrology-only derivation of the Hubbard Brook W1 base-case deck (Shaheen et al. preprint,
+# Zenodo doi 10.5281/zenodo.18793099, RTM/base_case/w1_master_v1.6.xml).
+# Applied with scripts/derive_ats_deck.py; checked with tools/check_ats_deck.py --hydrology-only.
+#
+# Kept: the water_balance branch of the PK tree (canopy water, snow, and the coupled surface and
+# subsurface water: Richards flow + overland flow), every hydrology evaluator, the forcing, the
+# restart from the paper's hydrology-only spin-up, and the hydrology observation lists.
+# Dropped: the coupled flow-and-transport root and the reactive-transport branch (Alquimia
+# chemistry, surface and subsurface transport), the dispersion evaluator, the four aliases the
+# coupled root keyed to the reactive-transport tag, the mineral and ion-exchange initial
+# conditions, and the chemistry observation lists.
+# Chemistry does not feed back on flow in this deck: base_porosity is an independent field,
+# porosity is compressible porosity of it, permeability is an independent tensor, and the liquid
+# densities are constants; nothing in the hydrology reads a chemistry field.
+
+pk_tree_root: water_balance
+
+drop_evaluators:
+  - dispersion_coefficient
+
+drop_evaluator_tags:
+  - reactive_transport_next
+
+drop_initial_conditions:
+  - mineral_volume_fractions
+  - mineral_specific_surface_area
+  - mineral_rate_constant
+  - surface-mineral_volume_fractions
+  - surface-mineral_specific_surface_area
+  - surface-mineral_rate_constant
+  - ion_exchange_sites
+  - surface-ion_exchange_sites
+
+keep_observations:
+  - fluxes                      # water_balance.csv: "net runoff" is the scored discharge series
+  - surface flux                # surface_outlet_flux.csv
+  - surface ponded depth max
+  - surface ponded depth min
+  - temperatures                # prescribed soil temperatures, kept for the record
+
+absolute_paths: false   # this copy is read, not run: the input paths stay as the source deck wrote them

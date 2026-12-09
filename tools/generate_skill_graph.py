@@ -10,7 +10,7 @@ now puts it on the graph; removing one takes it off.
 WHAT IS DERIVED AND WHAT IS CURATED, because the split is the whole design:
 
   derived from .claude/skills/*/SKILL.md      the NODE SET, and each node's group (`category`)
-  curated in docs/skill_graph/graph_data.yaml a one-line gloss per skill, the edges and their
+  curated in docs/a2mc_graph/graph_data.yaml a one-line gloss per skill, the edges and their
                                               labels, and the deliberate exclusions
 
 Edges cannot be derived. They carry meaning a parser cannot recover -- `a2mc-init -> onboard-model`
@@ -37,7 +37,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SKILLS = ROOT / ".claude" / "skills"
-HERE = ROOT / "docs" / "skill_graph"
+HERE = ROOT / "docs" / "a2mc_graph"
 DATA = HERE / "graph_data.yaml"
 TEMPLATE = HERE / "template.html"
 OUT = HERE / "A2MC_Skill_Network_Interactive.html"

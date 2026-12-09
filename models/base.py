@@ -22,10 +22,39 @@ that each adapter implements.
 
 from __future__ import annotations
 
+import shutil
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+
+
+# =============================================================================
+# Configuration concepts -- one shared name per quantity every model has in its own form
+# =============================================================================
+
+#: The roles a model binds under a shared concept name (plan 20261112e, Part 4.1). Each model
+#: keeps its own variable, `A2MC_<MODEL>_<ROLE>`, which only its site configs set, and the site
+#: config sets the shared `A2MC_MODEL_<ROLE>` from it on the next line. A2MC code reads the
+#: shared name, through `concept_value()`.
+CONCEPT_ROLES: Tuple[str, ...] = (
+    "BINARY",          # the model executable a case runs
+    "MODULES",         # the runtime environment a run script sets up (module loads, a sourced file)
+    "RUNTEMPLATE",     # the template the backend renders into each case's run script
+    "PRE_RUN_HOOK",    # shell lines a run script runs before the model
+    "POST_RUN_HOOK",   # shell lines a run script runs after the model
+    "BINARY_SHA256",   # the executable's hash, checked by a job script when it runs
+    "COMMIT",          # the model commit a case's runs are built at
+)
+
+
+def concept_name(role: str) -> str:
+    """The shared name of a concept: ``A2MC_MODEL_<ROLE>``."""
+    return f"A2MC_MODEL_{role}"
+
+
+class ConceptBindingError(ValueError):
+    """A concept's shared value does not come from this model's own variable."""
 
 
 # =============================================================================
@@ -354,6 +383,25 @@ class ModelSpec:
     external_symbol_names: Tuple[str, ...] = ()
     external_module_patterns: Tuple[str, ...] = ()
 
+    # --- Configuration concepts (plan 20261112e, Part 4.1) ---
+    # ROLE (one of CONCEPT_ROLES) -> this model's own variable for it, e.g. "BINARY" ->
+    # "A2MC_ECOSIM_BINARY". A site config sets the shared A2MC_MODEL_<ROLE> from that variable on
+    # the next line; A2MC code reads the shared name through `concept_value()`.
+    config_bindings: Dict[str, str] = field(default_factory=dict)
+    # ROLE -> why this model binds no value for that concept. Its site configs leave the shared
+    # name unset, and `concept_value()` refuses a value for it.
+    config_not_applicable: Dict[str, str] = field(default_factory=dict)
+
+    # --- The case's setup inputs (the model setup report's fingerprint) ---
+    # The site-config variables whose values ARE a case's setup: each names a file or folder the
+    # model reads as its base inputs (a deck, a base namelist, a workspace, the parameter files the
+    # calibration starts from) or a setting given as a plain value (a community type, run-stage
+    # arguments). `tools/setup_fingerprint.py` sources the case's config, hashes each named file
+    # and records each plain value; a change after the case's model setup report was written makes
+    # the report stale, and the ensemble-design hook holds the next Phase 0 until it is updated.
+    # The shared concepts BINARY, RUNTEMPLATE and COMMIT are always added and need not be listed.
+    setup_inputs: Tuple[str, ...] = ()
+
     # --- Declared non-applicability (tools/validate_adapter_parity.py) ---
     # Maps a ModelSpec field name -> the REASON this model legitimately leaves it
     # empty. Every A2MC feature that dispatches through a spec field degrades to a
@@ -385,6 +433,132 @@ class ModelSpec:
 # ModelBackend — executable interface (one implementation per model)
 # =============================================================================
 
+def concept_value(config: Dict[str, Any], spec: "ModelSpec", role: str,
+                  default: Optional[str] = None) -> Optional[str]:
+    """The value of a configuration concept for `spec`'s model: ``A2MC_MODEL_<ROLE>``, or `default`.
+
+    A2MC code reads the shared name; the model's own name (``spec.config_bindings[role]``) is
+    what its site config sets, and the site config binds the shared name from it. This refuses,
+    rather than guessing, whenever the two cannot be the same value from the same case:
+
+      * `A2MC_MODEL` names another model: the shared values came from that model's case;
+      * the model's own variable is set and the shared one is not, or holds something else: a
+        config set the own name and did not bind it on the next line (a round wrapper that sets
+        a newer binary is the usual place), so a run would use a stale or missing value;
+      * a value is set for a concept this model declares not applicable.
+
+    A config built in code (a test, a smoke script) may set only the shared name.
+    """
+    if role not in CONCEPT_ROLES:
+        raise KeyError(f"{role!r} is not a configuration concept; the concepts are {CONCEPT_ROLES}")
+    shared = concept_name(role)
+    model = str(config.get("A2MC_MODEL") or "").strip()
+    if model and model != spec.name:
+        raise ConceptBindingError(
+            f"A2MC_MODEL is {model!r}, so {shared} belongs to a {model} case, not {spec.name}. "
+            f"Source the site config of the {spec.display_name} case you mean to run.")
+    value = str(config.get(shared) or "").strip()
+    if role in spec.config_not_applicable:
+        if value:
+            raise ConceptBindingError(
+                f"{shared} is set, but {spec.display_name} binds no {role.lower()}: "
+                f"{spec.config_not_applicable[role]} Its site config unsets {shared}.")
+        return default
+    own = spec.config_bindings.get(role)
+    own_value = str(config.get(own) or "").strip() if own else ""
+    if own_value and own_value != value:
+        found = f"holds {value!r}" if value else "is not set"
+        raise ConceptBindingError(
+            f"{own} is {own_value!r} but {shared} {found}. A2MC reads {shared}; the file that "
+            f"sets {own} must set it on the next line: export {shared}=\"${{{own}}}\" "
+            f"(a round wrapper that overrides {own} needs the line too).")
+    return value or default
+
+
+def case_output_dir(config: Dict[str, Any], case_name: str) -> Path:
+    """The directory an adapter backend's ``create_case`` makes: ``A2MC_OUTPUT_DIR/<case_name>``.
+
+    Every adapter backend calls this, so the rule is stated once. There is no fallback:
+    without ``A2MC_OUTPUT_DIR`` this raises before anything is created, because a folder
+    A2MC chose by itself is untracked and arbitrary. The message says what to do instead.
+    """
+    from tools.retired_names import check_retired
+    check_retired(config)
+    out_root = config.get("A2MC_OUTPUT_DIR")
+    if not out_root:
+        raise KeyError(
+            f"A2MC_OUTPUT_DIR is not set, so there is no place to make case '{case_name}'. Ask "
+            "the user where this model's output should go and set A2MC_OUTPUT_ROOT in the case's "
+            "site config (A2MC_OUTPUT_DIR is derived from it), a test run's included. A run's "
+            "scripts and monitoring records go in its phase log's phase_results/<stem>/ folder; "
+            "its model output does not.")
+    return Path(out_root) / case_name
+
+
+# The commands that submit a job to a batch scheduler. A machine with one on PATH is an HPC
+# machine, where a run started without the scheduler would run on a shared login node.
+SCHEDULER_COMMANDS = ("sbatch", "qsub", "bsub")
+
+
+def scheduler_on_this_machine() -> Optional[str]:
+    """The first batch-scheduler submit command on PATH, or None on a machine with no scheduler."""
+    for cmd in SCHEDULER_COMMANDS:
+        if shutil.which(cmd):
+            return cmd
+    return None
+
+
+def exec_mode(config: Dict[str, Any]) -> str:
+    """Where an adapter model's cases run, from `A2MC_EXEC_MODE`: 'hpc' (each case's run script is
+    submitted with sbatch) or 'local' (run on this machine, no scheduler).
+
+    The one switch for every adapter backend that reads it (EcoSIM and ATS), so the name and its
+    two values cannot drift apart between models. It is a fact about the machine, so the user says
+    it at setup and the agent writes it into `a2mc_noncime_config.sh`; a case's site config may
+    override it. Unset, or anything else, is refused rather than guessed.
+
+    'local' is for a workstation with no scheduler, such as a Mac. On a machine that has one it is
+    refused: there it would run simulations on a login node, and simulations never run on a login
+    node.
+    """
+    from tools.retired_names import check_retired
+    check_retired(config)
+    m = str(config.get("A2MC_EXEC_MODE", "") or "").strip().lower()
+    if not m:
+        raise KeyError(
+            "A2MC_EXEC_MODE is not set. It says where this machine runs simulations: 'hpc' on a "
+            "machine with a scheduler, which each case is submitted to, or 'local' on a "
+            "workstation with no scheduler, such as a Mac. Ask the user which this machine is and "
+            "set it in a2mc_noncime_config.sh (a2mc-init asks at setup); a case's site config may "
+            "override it.")
+    if m not in ("hpc", "local"):
+        raise ValueError(
+            "A2MC_EXEC_MODE=%r is not recognised; use 'hpc' (submit each case to the scheduler) or "
+            "'local' (background processes on a workstation with no scheduler)." % m)
+    if m == "local":
+        sched = scheduler_on_this_machine()
+        if sched:
+            raise RuntimeError(
+                f"A2MC_EXEC_MODE is 'local', which runs each case on this machine without a "
+                f"scheduler. This machine has one (`{sched}` is on PATH), so it is an HPC machine "
+                "and the cases would run on a login node; simulations never run on a login node. "
+                "Set A2MC_EXEC_MODE=hpc in a2mc_noncime_config.sh. 'local' is for a workstation "
+                "with no scheduler, such as a Mac.")
+    return m
+
+
+def _record_fields(record: Any) -> Tuple[Any, str, str]:
+    """(values, units, description) of a parser record, a dict or an object with attributes."""
+    if isinstance(record, dict):
+        values = record.get("default", record.get("default_values"))
+        return values, str(record.get("units", "") or ""), str(record.get("long_name", "") or "")
+    values = getattr(record, "default_values", None)
+    if values is None:
+        values = getattr(record, "default", None)
+    return (values, str(getattr(record, "units", "") or ""),
+            str(getattr(record, "long_name", "") or ""))
+
+
 class ModelBackend(ABC):
     """Executable methods for driving a model. One implementation per model.
 
@@ -398,6 +572,10 @@ class ModelBackend(ABC):
     """
 
     spec: ModelSpec  # Each subclass declares its spec as a class-level attribute.
+
+    def concept(self, config: Dict[str, Any], role: str, default: Optional[str] = None) -> Optional[str]:
+        """This model's value for a configuration concept; see `concept_value()`."""
+        return concept_value(config, self.spec, role, default)
 
     # ---- Parameter and output parsing ----
 
@@ -440,6 +618,108 @@ class ModelBackend(ABC):
         drift apart. Default empty keeps every single-surface model's behaviour unchanged.
         """
         return set()
+
+    # ---- Parameter-list rows: a seed parameter's entries, and a row's value in the file ----
+
+    def list_rows_for_seed_parameter(
+        self,
+        seed_name: str,
+        seed_meta: Optional[Dict[str, Any]],
+        files: Dict[str, Path],
+        groups: Optional[List[str]] = None,
+    ) -> List[Dict[str, Any]]:
+        """The parameter-list rows this model's sampler and writer accept for ONE seed parameter.
+
+        A curated seed names a parameter once (``VCMX``, ``RATE_CONSTANT``, ``base_porosity``);
+        the parameter file holds it once per plant type, mineral or soil layer, under whatever
+        key the model's parser uses. Only the model knows that mapping, so it is here and not in
+        a generic script. ``files`` maps a surface name (``primary``, ``secondary``, ``tertiary``,
+        ``quaternary``) to that surface's base file; ``groups``, when given, restricts the rows to
+        those values of the grouping axis.
+
+        Each row is a dict with ``name`` and ``pft`` (the two columns whose join is the canonical
+        id ``write_parameter_file`` takes), ``surface``, ``value`` (the number the supplied file
+        holds, in the units the list is sampled in: the case's baseline when the file is the
+        case's base file, the model's default when it is the model's default file), and optionally ``units``, ``description``, ``mode`` and ``value_space``
+        (``"log10"`` when the stored number is a logarithm).
+
+        Raises ``LookupError`` with a reason when the parameter has no row to offer: it is in
+        none of the supplied files, the seed marks it as not calibratable, or the writer has no
+        rule for it. The caller reports the reason; it never invents a row.
+
+        This default serves a model whose parser is keyed by the bare parameter name and whose
+        writer takes that name (the shape of ``models/_template``). A model whose parser is keyed
+        by an address, or which has more than one surface, overrides it.
+        """
+        primary = files.get("primary")
+        if primary is None:
+            raise LookupError("no primary parameter file was supplied")
+        record = self.parse_parameters(Path(primary)).get(seed_name)
+        if record is None:
+            raise LookupError(f"not in {Path(primary).name}")
+        values, units, description = _record_fields(record)
+        if isinstance(values, (list, tuple)):
+            wanted = [int(g) for g in groups] if groups else range(1, len(values) + 1)
+            rows = []
+            for slot in wanted:
+                if not 1 <= slot <= len(values):
+                    raise LookupError(f"group {slot} is outside 1..{len(values)}")
+                rows.append({"name": seed_name, "pft": str(slot), "surface": "primary",
+                             "value": values[slot - 1], "units": units,
+                             "description": description})
+            return rows
+        return [{"name": seed_name, "pft": "", "surface": "primary", "value": values,
+                 "units": units, "description": description}]
+
+    def knowledge_base_name(self, list_name: str) -> str:
+        """The name the knowledge base keys a parameter-list row's ``name`` by.
+
+        The curated seed and the knowledge graph hold one entry per parameter. A list row names
+        what the writer addresses, which for most models is that same name and for a deck-driven
+        model can be one address among several instances of the parameter. Default: the same name.
+        """
+        return list_name
+
+    def read_list_value(self, param_file: Path, canonical_id: str, surface: str = "primary") -> float:
+        """The value one parameter-list row addresses in a parameter file.
+
+        The counterpart of ``write_parameter_file``: it takes the same canonical id
+        (``{name}_{pft}``, or the bare ``name`` when the row has no group) and the same surface,
+        and returns the number in the units the list is sampled in. A check of a list against its
+        base file, and a check that a write changed what it should, both read through it.
+
+        Raises ``KeyError`` when the id resolves to nothing in the file and ``ValueError`` when
+        it resolves to more than one distinct value or to something that is not one number.
+
+        This default serves a parser keyed by the bare parameter name; see
+        ``list_rows_for_seed_parameter``.
+        """
+        if surface != "primary":
+            raise ValueError(f"{type(self).__name__} reads only the primary surface; got '{surface}'")
+        parsed = self.parse_parameters(Path(param_file))
+        name, slot = canonical_id, None
+        if canonical_id not in parsed and "_" in canonical_id:
+            head, _, tail = canonical_id.rpartition("_")
+            if tail.isdigit() and head in parsed:
+                name, slot = head, int(tail)
+        if name not in parsed:
+            raise KeyError(f"'{canonical_id}' is not in {Path(param_file).name}")
+        values, _, _ = _record_fields(parsed[name])
+        if isinstance(values, (list, tuple)):
+            if slot is None:
+                distinct = {float(v) for v in values}
+                if len(distinct) != 1:
+                    raise ValueError(f"'{canonical_id}' names {len(values)} values that differ; "
+                                     f"give the group, as {name}_<n>")
+                return distinct.pop()
+            if not 1 <= slot <= len(values):
+                raise KeyError(f"'{canonical_id}': group {slot} is outside 1..{len(values)}")
+            return float(values[slot - 1])
+        if slot is not None:
+            raise KeyError(f"'{canonical_id}': {name} has no group axis")
+        if values is None:
+            raise ValueError(f"'{canonical_id}' has no value in {Path(param_file).name}")
+        return float(values)
 
     @abstractmethod
     def write_parameter_file(
@@ -484,7 +764,7 @@ class ModelBackend(ABC):
         """Create a model run case directory. Returns the case path.
 
         `config` is the merged machine + site config (parsed from
-        `a2mc_config.sh` + `use_cases/<site>/config/<site>_config.sh`).
+        `a2mc_config.sh` + `use_cases/<Model>_<Case>/config/<case>_config.sh`).
 
         `param_file` is the PRIMARY parameter file (repointed in the model's
         native input). `secondary_param_file`, if given, is a SECONDARY surface

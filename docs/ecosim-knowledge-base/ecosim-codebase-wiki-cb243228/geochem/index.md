@@ -1,5 +1,5 @@
 ---
-**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `0340d71b` (see the wiki `index.md`, Patches applied)
+**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `32f5f8c9` (see the wiki `index.md`, Patches applied)
 **Scope:** `f90src/Geochem/` (`Box_chem/`, `Layers_chem/`), `f90src/APIs/GeochemAPI.F90`, `f90src/Modelpars/SoluteParMod.F90`, and the soil-chemistry initialisation in `f90src/Ecosim_mods/StarteMod.F90`
 **Last verified:** 2026-10-15
 ---
@@ -16,7 +16,7 @@ Three facts matter most for calibration:
 
 ## 1. When the geochemistry runs
 
-`soluteModel` is called from the hourly orchestrator only when `soichem_model` is true (`drivers/ecosim/EcoSIMAPI.F90:80-84`). `soichem_model` defaults to `.true.` (`:212`). It is forced off in prescribed-phenology mode (`:310`) and under ATS (`f90src/ATSUtils/ATSEcoSIMInitMod.F90:59`). `salt_model` selects the full solver; it is forced off when `soichem_model` is off (`drivers/ecosim/EcoSIMAPI.F90:302-304`).
+`soluteModel` is called from the hourly orchestrator only when `soichem_model` is true (`drivers/ecosim/EcoSIMAPI.F90:80-84`). `soichem_model` defaults to `.true.` (`:214`). It is forced off in prescribed-phenology mode (`:312`) and under ATS (`f90src/ATSUtils/ATSEcoSIMInitMod.F90:59`). `salt_model` selects the full solver; it is forced off when `soichem_model` is off (`drivers/ecosim/EcoSIMAPI.F90:304-306`).
 
 ## 2. Source files
 
@@ -70,7 +70,7 @@ The salt path does carry an H+ tracer (`trcSalt_solml_vr(idsalt_Hp)`) and return
 
 ## 5. Initial state: why sorption and the grid-file P pools are inert on a fresh run
 
-`STARTE` runs in the first year when `soichem_model` is true (`drivers/ecosim/EcoSIMAPI.F90:441-450`). It loops `I = 1..366`, layers `L = NU..NL`, and litter complexes `K = k_fine_comp..k_POM`, which is 2..4 (`f90src/Ecosim_mods/StarteMod.F90:71-73`; `k_fine_comp = 2`, `k_manure = 3`, `k_POM = 4`, `f90src/Modelpars/MicBGCPars.F90:143-156`). The branches (routine `starte`):
+`STARTE` runs in the first year when `soichem_model` is true (`drivers/ecosim/EcoSIMAPI.F90:443-452`). It loops `I = 1..366`, layers `L = NU..NL`, and litter complexes `K = k_fine_comp..k_POM`, which is 2..4 (`f90src/Ecosim_mods/StarteMod.F90:71-73`; `k_fine_comp = 2`, `k_manure = 3`, `k_POM = 4`, `f90src/Modelpars/MicBGCPars.F90:143-156`). The branches (routine `starte`):
 
 | `(K, L, I)` | Branch taken | Citation |
 |---|---|---|
@@ -101,7 +101,7 @@ Practical consequences at cb243228, non-restart runs:
 - Grid inputs `AEC`, `CPO4`, `CALPO`, `CFEPO`, `CCAPD`, `CCAPH`, `CALOH`, `CFEOH`, `CCACO`, `CCASO`, and `CEC` below layer 1, do not affect the simulation. The Gapon coefficients act only in layer 1.
 - Phosphate sorption constants (`SXH2P`, `SXH1P`, `SXOH2`, `SXOH1`, `TADA`) cannot change any output. They are compile-time constants anyway.
 - Rainfall NH4, HPO4 and H2PO4 concentrations are initialised from soil layer 1 solution values, because the soil block overwrites `solutevar` before `InitSoluteConcs` writes the rain concentrations (`f90src/Ecosim_mods/StarteMod.F90:143-155`, then `:213`, `:257-258`). This is from code reading and has not been checked against a run.
-- A restart from a file written by an earlier binary that did initialise these pools carries them forward, because `restFile('read')` replaces the state (`drivers/ecosim/EcoSIMAPI.F90:491-507`).
+- A restart from a file written by an earlier binary that did initialise these pools carries them forward, because `restFile('read')` replaces the state (`drivers/ecosim/EcoSIMAPI.F90:493-509`).
 
 ## 6. Coupling to the rest of the model
 

@@ -144,9 +144,9 @@ def test_create_case_stages_the_grid_file_and_repoints_the_namelist(be, tmp_path
     nml.write_text("&run\n  pft_file_in = '/x/p.nc'\n  grid_file_in = '/x/grid-input.nc'\n/\n")
     case = be.create_case(
         "c0", GRID.parent / "grass_clova_pftpar.nc",
-        {"A2MC_OUTPUT_DIR": str(tmp_path / "runs"),
+        {"A2MC_EXEC_MODE": "hpc", "A2MC_OUTPUT_DIR": str(tmp_path / "runs"),
          "A2MC_ECOSIM_BASE_NAMELIST": str(nml),
-         "A2MC_ECOSIM_BINARY": "/bin/true"},
+         "A2MC_MODEL_BINARY": "/bin/true"},
         quaternary_param_file=GRID,
     )
     staged = Path(case) / GRID.name
@@ -161,9 +161,9 @@ def test_a_namelist_with_no_grid_line_RAISES_rather_than_staging_a_file_nothing_
     with pytest.raises(KeyError, match="grid_file_in"):
         be.create_case(
             "c1", GRID.parent / "grass_clova_pftpar.nc",
-            {"A2MC_OUTPUT_DIR": str(tmp_path / "runs"),
+            {"A2MC_EXEC_MODE": "hpc", "A2MC_OUTPUT_DIR": str(tmp_path / "runs"),
              "A2MC_ECOSIM_BASE_NAMELIST": str(nml),
-             "A2MC_ECOSIM_BINARY": "/bin/true"},
+             "A2MC_MODEL_BINARY": "/bin/true"},
             quaternary_param_file=GRID,
         )
 
@@ -193,7 +193,7 @@ def _load(script):
 
 
 SECONDARY_SCRIPTS = ["scripts/materialize_adapter_ensemble.py",
-                     "scripts/validate_adapter_ensemble.py",
+                     "scripts/validate_ecosim_ensemble.py",
                      "scripts/materialize_adapter_crossed.py"]
 
 

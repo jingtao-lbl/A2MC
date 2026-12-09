@@ -1,5 +1,5 @@
 ---
-**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `0340d71b` (see the wiki `index.md`, Patches applied)
+**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `32f5f8c9` (see the wiki `index.md`, Patches applied)
 **Scope:** `drivers/` (`ecosim/`, `ATSEcoSIM/`, `aquachem/`, `boxsbgc/`, `boxshared/`, `mockbatch/`, `plantbgc/`, `tools/`) and `f90src/ATSUtils/`
 **Last verified:** 2026-10-15
 ---
@@ -48,14 +48,14 @@ Every `endrun` call, whichever overload, prints `ENDRUN:` and then executes a ba
 ```
 PROGRAM main                                        drivers/ecosim/ecosim.F90:1-175
   namelist_to_buffer                                f90src/Utils/fileUtil.F90:125-176   (4096 bytes)
-  readnamelist                                      drivers/ecosim/EcoSIMAPI.F90:130-340
+  readnamelist                                      drivers/ecosim/EcoSIMAPI.F90:130-342
     etimer%Init -> ReadNamelist (/ecosim_time/)     f90src/Utils/ecosim_time_mod.F90:139-304
     config_soil_warming, config_fire, ReadMicrobeNamelist (/Microbes/)
   SetMesh, InitModules (ReadPlantTraitTable if plant_model and not ATS), readi
   write_modelconfig, set_sim_type, get_sim_len, etimer%update_sim_len
   hist_htapes_build, get_clm_years
   DO period / repeat / forcing year                 drivers/ecosim/ecosim.F90:140-167
-    AdvanceModelOneYear                             drivers/ecosim/EcoSIMAPI.F90:343-571
+    AdvanceModelOneYear                             drivers/ecosim/EcoSIMAPI.F90:345-573
       InitControlParms, STARTS*, ReadPlantInfo, ReadClimSoilForcing, STARTQ*, STARTE*  (* first year)
       DO day:  DAY, SetAnnualAccumlators
         DO hour: [restart read at ymdhs0] [fast-forward while lskip_loop]
@@ -103,7 +103,7 @@ PROGRAM main                                        drivers/ecosim/ecosim.F90:1-
 
 | File | Change |
 |---|---|
-| `drivers/ecosim/EcoSIMAPI.F90` | New `/ecosim/` members `LMacPoreOff`, `llignification`, `hist_fincl3`, `lmicrobeMLdiag`, `do_timing_detail`, `lcoarseroot`, `guard_floor_dying_stand`, `conserve_root_clamp` (`:160-182`); `InitControlParms` every year (`:407`); `ReadClimSoilForcing` moved after `ReadPlantInfo` (`:420-430`); warming reference loaded whenever any day of the year is warmed (`:453-457`); `MLDataDiag` hook (`:66`); per-step timers |
+| `drivers/ecosim/EcoSIMAPI.F90` | New `/ecosim/` members `LMacPoreOff`, `llignification`, `hist_fincl3`, `lmicrobeMLdiag`, `do_timing_detail`, `lcoarseroot`, `guard_floor_dying_stand`, `conserve_root_clamp`, `root_accounting_to_nk`, `bound_canopy_psi` (`:160-184`); `InitControlParms` every year (`:409`); `ReadClimSoilForcing` moved after `ReadPlantInfo` (`:422-432`); warming reference loaded whenever any day of the year is warmed (`:455-459`); `MLDataDiag` hook (`:66`); per-step timers |
 | `drivers/ecosim/ecosim.F90` | `nmlfile` length 36 -> 256 (`:43`); timer initialisation and finalisation (`:89-92`, `:131-134`, `:173`) |
 | `drivers/boxsbgc/{batchmod,ForcTypeMod}.F90` | microbial group count split into heterotroph and autotroph counts; forcing file needs two new dimensions |
 | `drivers/plantbgc/` | `PlantMod.F90` renamed `PlantTestMod.F90` |

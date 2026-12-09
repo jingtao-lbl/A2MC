@@ -232,7 +232,7 @@ footer{border-top:1px solid var(--rule); margin-top:52px; padding-top:22px; font
   <p><strong>Which A2MC is yours?</strong> There are two public lines, split by how your model is built and run:</p>
   <table>
     <tr><th>Your model</th><th>Repository</th><th>Why</th></tr>
-    <tr><td>EcoSIM, PFLOTRAN, ATS, or a new standalone model you want to add</td><td><code>jingtao-lbl/A2MC</code> (this page)</td><td>the non-CIME line: each model runs through its own adapter under <code>models/</code></td></tr>
+    <tr><td>EcoSIM, PFLOTRAN, ATS, DVM-DOS-TEM, ecosys, or a new standalone model you want to add</td><td><code>jingtao-lbl/A2MC</code> (this page)</td><td>the non-CIME line: each model runs through its own adapter under <code>models/</code></td></tr>
     <tr><td>A CIME-configured Earth system model: ELM, ELM-FATES</td><td><a href="https://github.com/jingtao-lbl/A2MC-elm"><code>jingtao-lbl/A2MC-elm</code></a></td><td>the CIME line, which ships the worked ELM-FATES case study. This repo carries the ELM-FATES code path too, but its development and its worked case live there</td></tr>
   </table>
   <p><strong>The clone ships no case study</strong>, by design. It is the machinery: the framework, one adapter per model, and a site-agnostic template case per model under <code>use_cases/</code>. Your own case is something you create with the agent in step 8.</p>
@@ -334,9 +334,9 @@ footer{border-top:1px solid var(--rule); margin-top:52px; padding-top:22px; font
   <p>Your answer about <strong>which model</strong> decides your path through the rest of this page:</p>
   <table>
     <tr><th>Your model</th><th>What happens next</th></tr>
-    <tr><td>EcoSIM, PFLOTRAN or ATS</td><td>step 7, then step 8</td></tr>
+    <tr><td>EcoSIM, PFLOTRAN, ATS, DVM-DOS-TEM or ecosys</td><td>step 7, then step 8</td></tr>
     <tr><td>ELM or ELM-FATES</td><td>the same path, but you are also told that <a href="https://github.com/jingtao-lbl/A2MC-elm">A2MC-elm</a> is the line developed for CIME models</td></tr>
-    <tr><td>a model A2MC has never seen</td><td>the agent writes the machine config (step 7's last part), then runs <code>onboard-model</code> with you. It first asks where things (such as model clone, simulation output, run files, etc.) go on your machine (step 7's table, plus a folder for a test run), then builds your model and runs its own sample case with you, and builds an adapter for it; then step 8</td></tr>
+    <tr><td>a model A2MC has never seen</td><td>the agent writes the machine config (step 7's last part), then runs <code>onboard-model</code> with you. It first asks where things (such as model clone, simulation output, run files, etc.) go on your machine (step 7's table, plus a folder for a test run), then builds your model and runs its own sample case with you, and builds an adapter for it; then step 8. When your case's first test run succeeds, the agent writes the model's run skill and its template case from that run, shows them to you, and only then submits the full ensemble</td></tr>
   </table>
 </section>
 
@@ -350,12 +350,12 @@ footer{border-top:1px solid var(--rule); margin-top:52px; padding-top:22px; font
   <table>
     <tr><th>The agent asks</th><th>When</th><th>Recorded in</th></tr>
     <tr><td>where your model's source checkout is, or, if you have none, where to clone and build it</td><td>this step (<code>a2mc-init</code> Step 2)</td><td><code>A2MC_MODEL_PATH</code></td></tr>
-    <tr><td>where archived copies of the built binary should live</td><td>this step</td><td>the archive root; your case's binary variable points into it: <code>A2MC_ECOSIM_BINARY</code>, <code>A2MC_PFLOTRAN_BINARY</code> or <code>A2MC_ATS_EXE</code></td></tr>
-    <tr><td>where this case's simulation output goes</td><td>step 8, in its interview (<code>onboard-case</code> Step 1, round 1A)</td><td><code>A2MC_OUTPUT_ROOT</code> (ATS: <code>A2MC_CASE_ROOT</code>)</td></tr>
+    <tr><td>where archived copies of the built binary should live</td><td>this step</td><td>the archive root, <code>A2MC_BINARY_ARCHIVE_ROOT</code>, with one <code>&lt;Model&gt;/build_archive</code> folder per model under it; your case's binary variable points into it: <code>A2MC_ECOSIM_BINARY</code>, <code>A2MC_PFLOTRAN_BINARY</code> or <code>A2MC_ATS_BINARY</code>, and the site config sets the shared <code>A2MC_MODEL_BINARY</code>, which A2MC reads, from it on the next line</td></tr>
+    <tr><td>where this case's simulation output goes</td><td>step 8, in its interview (<code>onboard-case</code> Step 1, round 1A)</td><td><code>A2MC_OUTPUT_ROOT</code>; each case is then made at <code>A2MC_OUTPUT_DIR/&lt;case&gt;</code>, the same for every model</td></tr>
     <tr><td>which HPC account pays for the jobs</td><td>step 8, in the same round</td><td><code>A2MC_HPC_ACCOUNT</code></td></tr>
     <tr><td>ELM / ELM-FATES only: HPC project, E3SM checkout, output root, CIME case-scripts folder, email</td><td>this step (<code>a2mc-init</code> Step 3)</td><td><code>A2MC_PROJECT</code>, <code>A2MC_E3SM_ROOT</code>, <code>A2MC_OUTPUT_ROOT</code>, <code>A2MC_SCRIPTS_DIR</code>, <code>A2MC_EMAIL</code> in <code>a2mc_config.sh</code></td></tr>
   </table>
-  <p>For EcoSIM, PFLOTRAN and ATS every one of these belongs to the <strong>case</strong>, so it is written into the case's site config, and only after you approve the research plan (step 8, Gate 1). Two cases can use different checkouts or output places. For ELM and ELM-FATES they are machine-wide, in <code>a2mc_config.sh</code>.</p>
+  <p>For EcoSIM, PFLOTRAN, ATS, DVM-DOS-TEM and ecosys every one of these belongs to the <strong>case</strong>, so it is written into the case's site config, and only after you approve the research plan (step 8, Gate 1). Two cases can use different checkouts or output places. For ELM and ELM-FATES they are machine-wide, in <code>a2mc_config.sh</code>.</p>
   <p><strong>If your model is new to A2MC</strong>, you skip this step's build and check, because <code>onboard-model</code> does that work with you instead. It asks the same first two questions before it builds anything (the source checkout, or where to clone it, and where archived binaries go). It also asks for a folder to run your model's own sample case in and, on a cluster, the account that run is charged to (its Step 0a). Once the model is registered, it checks your checkout against that registration, the same check this step runs for a known model. Step 8's questions are then the same for everyone.</p>
 
   <p><strong>Build it, if you have not.</strong> Each model has one build guide, and the agent follows it with you:</p>
@@ -363,7 +363,7 @@ footer{border-top:1px solid var(--rule); margin-top:52px; padding-top:22px; font
     <tr><th>Model</th><th>Build guide</th><th>Status</th></tr>
     <tr><td>EcoSIM</td><td><code>models/ecosim/BUILD.md</code></td><td>verified on Perlmutter; needs GCC 13 or older; about 30 minutes</td></tr>
     <tr><td>PFLOTRAN</td><td><code>models/pflotran/BUILD.md</code></td><td>rebuilt on Perlmutter on 2026-09-23 on a current Cray PE, after the release its first build used was removed; the guide has the recipe and what to do if that happens again</td></tr>
-    <tr><td>ATS</td><td><code>models/ats/BUILD.md</code></td><td>built as part of Amanzi; the ATS adapter is not finished onboarding yet</td></tr>
+    <tr><td>ATS</td><td><code>models/ats/BUILD.md</code></td><td>built inside Amanzi, with shared libraries, and verified on Perlmutter; fully onboarded, proven by its first case's test run on 2026-11-06. A shared-library build loads its libraries from its build folder, so the guide says how to keep a rebuild from changing an archived binary</td></tr>
     <tr><td>ELM / ELM-FATES</td><td>an E3SM checkout with its FATES submodule</td><td>CIME builds per case</td></tr>
   </table>
   <figure class="shell">
@@ -378,7 +378,7 @@ footer{border-top:1px solid var(--rule); margin-top:52px; padding-top:22px; font
   <div class="note hard">
     <span class="lbl">Archive the binary before any case uses it</span>
     <p>A model builds into one shared directory, and the next build overwrites the executable in place. A queued job looks up its executable when it <em>starts</em>, not when it was submitted, so rebuilding while an ensemble waits in the queue silently changes what it runs. Right after a successful build, the agent archives a copy, and every case points at the archived copy, never at <code>build/</code>:</p>
-    <p style="margin-top:9px"><code>tools/model_archive_build.sh --tree &lt;checkout&gt; --binary &lt;built executable&gt; --archive &lt;archive root&gt;</code></p>
+    <p style="margin-top:9px"><code>tools/model_archive_build.sh --tree &lt;checkout&gt; --binary &lt;built executable&gt;</code>, which files the copy under <code>$A2MC_BINARY_ARCHIVE_ROOT/&lt;Model&gt;/build_archive</code> for the case whose site config is sourced (<code>--archive &lt;folder&gt;</code> names another).</p>
   </div>
 
   <p><strong>Verify it.</strong> The agent checks your checkout against the model versions A2MC's knowledge base was built from:</p>
@@ -399,7 +399,7 @@ footer{border-top:1px solid var(--rule); margin-top:52px; padding-top:22px; font
   <p><strong>The machine config.</strong> A2MC hardcodes no paths. Settings live in two layers, and which machine file you have depends on how your model is built:</p>
   <table>
     <tr><th>File</th><th>Holds</th></tr>
-    <tr><td><code>a2mc_noncime_config.sh</code> (EcoSIM, PFLOTRAN, ATS)</td><td>only what every model shares: the Python environment, the AI provider, the default MPI layout. It deliberately holds <b>no</b> model path, binary or account: those belong to each case</td></tr>
+    <tr><td><code>a2mc_noncime_config.sh</code> (EcoSIM, PFLOTRAN, ATS, DVM-DOS-TEM, ecosys)</td><td>only what every model shares: the Python environment, the AI provider, the default MPI layout. It deliberately holds <b>no</b> model path, binary or account: those belong to each case</td></tr>
     <tr><td><code>a2mc_config.sh</code> (ELM, ELM-FATES)</td><td>the HPC project, the E3SM checkout, the output root, plus the shared settings. Check every value it ships with: it carries the developer's own paths</td></tr>
     <tr><td><code>use_cases/&lt;Model&gt;_&lt;Case&gt;/config/&lt;model&gt;_&lt;case&gt;_config.sh</code></td><td>everything true of <b>this case</b> on your machine. It loads the right machine config itself, and repairs the wrong one if it was loaded by mistake</td></tr>
   </table>
@@ -451,9 +451,10 @@ footer{border-top:1px solid var(--rule); margin-top:52px; padding-top:22px; font
   <p>The agent uses <code>phase0-design</code> to sample the parameter space and submit the ensemble, pausing before it submits thousands of jobs. If you would rather it drive the whole calibration loop and pause only where a decision is yours, ask for that instead; the skill is <code>calibration-goal</code>.</p>
   <table>
     <tr><th>Where it runs</th><th>How</th><th>How it is watched</th></tr>
-    <tr><td>a cluster with a scheduler</td><td>batch jobs, charged to the account in your site config</td><td><code>arm-hpc-monitoring</code></td></tr>
-    <tr><td>a workstation, no scheduler</td><td><code>export A2MC_EXEC_MODE=local</code> and <code>A2MC_LOCAL_WORKERS</code> (EcoSIM today)</td><td><code>arm-local-monitoring</code></td></tr>
+    <tr><td>a cluster with a scheduler</td><td>batch jobs, charged to the account in your site config (<code>A2MC_EXEC_MODE=hpc</code>)</td><td><code>arm-hpc-monitoring</code></td></tr>
+    <tr><td>a workstation with no scheduler, such as a Mac</td><td>processes on the workstation (<code>A2MC_EXEC_MODE=local</code>; EcoSIM also reads <code>A2MC_LOCAL_WORKERS</code>)</td><td><code>arm-local-monitoring</code></td></tr>
   </table>
+  <p>The agent asks at setup which kind of machine this is and writes the answer into <code>a2mc_noncime_config.sh</code>, so you do not set <code>A2MC_EXEC_MODE</code> yourself. Local mode is refused on a machine with a scheduler, where it would run on a login node.</p>
   <p>Each model has its own runbook skill for everything after this round: <code>ecosim-run-workflow</code>, <code>pflotran-run-workflow</code>, <code>ats-run-workflow</code>, or <code>offline-testing-workflow</code> for ELM-FATES. The agent names yours when setup ends.</p>
 </section>
 
@@ -479,13 +480,13 @@ footer{border-top:1px solid var(--rule); margin-top:52px; padding-top:22px; font
   <table>
     <tr><th>Skill</th><th>Owns</th><th>Runs</th></tr>
     <tr><td><code>a2mc-init</code></td><td>the clone (name, wiring, GitHub question) and the model install on this machine (build, archive, verify), plus the machine config</td><td>once per clone; Step 2 once per model</td></tr>
-    <tr><td><code>onboard-model</code></td><td>a model A2MC does not have: adapter, knowledge chain, milestone, build guide, case template</td><td>once per new model</td></tr>
+    <tr><td><code>onboard-model</code></td><td>a model A2MC does not have: adapter, knowledge chain, milestone, build guide, and, from its first case's test run, its run skill and template case</td><td>once per new model</td></tr>
     <tr><td><code>onboard-case</code></td><td>one case: interview, binding to the install, scaffold, plan, parameter list, readiness check</td><td>once per case</td></tr>
     <tr><td><code>onboard-session</code></td><td>resuming a case that has reached its first round</td><td>every session</td></tr>
     <tr><td><code>setup-discipline</code></td><td>the definition of done for each of the above, with the gate for each item</td><td>at the start and end of each stage</td></tr>
   </table>
 
-  <p><strong>Path A: a new user, with a model A2MC has</strong> (EcoSIM, PFLOTRAN, ATS, ELM-FATES).</p>
+  <p><strong>Path A: a new user, with a model A2MC has</strong> (EcoSIM, PFLOTRAN, ATS, DVM-DOS-TEM, ecosys, ELM-FATES).</p>
   <ol>
     <li><code>a2mc-init</code> Step 0: greet; record the name with <code>whoami.py --set</code>; gauge experience; which model; cluster or workstation. Tell a CIME user about A2MC-elm, and a workstation user that only EcoSIM runs locally today.</li>
     <li><code>a2mc-init</code> Step 1: <code>scripts/setup_clone.sh</code>, then <code>check_clone_setup.py</code> must exit 0; ask the GitHub question.</li>
@@ -496,7 +497,7 @@ footer{border-top:1px solid var(--rule); margin-top:52px; padding-top:22px; font
     <li><code>onboard-case</code> Steps 1&ndash;6: interview &rarr; bind + verify this case's install, asking where its output goes and which HPC account runs it &rarr; scaffold &rarr; research plan (&#9733; GATE 1) &rarr; parameter list (&#9733; GATE 2) and round record &rarr; <code>check_setup_ready.py</code> exits 0 &rarr; <code>phase0-design</code> or <code>calibration-goal</code>.</li>
   </ol>
 
-  <p><strong>Path B: a model A2MC has never seen.</strong> <code>a2mc-init</code> Steps 0, 1 and 3 (the wiring and the machine config do not depend on the adapter) &rarr; <code>onboard-model</code> Steps 0&ndash;14: first where things go (Step 0a: the source checkout or where to clone it, the archive root, a folder for the orientation run, and on a cluster the account), then the orientation run (Step 0d) that builds the model with the user and records the recipe in <code>models/&lt;m&gt;/BUILD.md</code>, and after the milestone is registered, <code>model_preflight</code> against that checkout, which must report a match &rarr; <code>onboard-case</code>, whose round 1A starts from those locations and whose Step 2 binds the case to that build.</p>
+  <p><strong>Path B: a model A2MC has never seen.</strong> <code>a2mc-init</code> Steps 0, 1 and 3 (the wiring and the machine config do not depend on the adapter) &rarr; <code>onboard-model</code> Steps 0&ndash;14: first where things go (Step 0a: the source checkout or where to clone it, the archive root, a folder for the orientation run, and on a cluster the account), then the orientation run (Step 0d) that builds the model with the user and records the recipe in <code>models/&lt;m&gt;/BUILD.md</code>, and after the milestone is registered, <code>model_preflight</code> against that checkout, which must report a match &rarr; <code>onboard-case</code>, whose round 1A starts from those locations and whose Step 2 binds the case to that build &rarr; <code>phase0-design</code>'s first test run of that case &rarr; <code>onboard-model</code> Steps 15&ndash;17, made from that run: the run skill <code>&lt;m&gt;-run-workflow</code>, the template case built by <code>tools/backfill_model_template.py</code>, and the build guide's run section, each reviewed by the user &rarr; the full ensemble.</p>
 
   <p><strong>Path C: a returning user, a new case.</strong> <code>onboard-case</code> directly. Its prerequisite checks confirm the clone is wired and the model onboarded; its Step 2 binds the new case to an install, which may be the same as the first case's.</p>
 

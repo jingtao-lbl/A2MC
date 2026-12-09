@@ -18,7 +18,7 @@ What it does, dispatched through ``models/<model>/spec.py``:
 
 Usage:
     python tools/model_preflight.py --model ecosim \
-        --checkout ~/EcoSIM \
+        --checkout /global/cfs/cdirs/m5199/jingtao/EcoSIM \
         --param-file Offline/EcoSIM_sample_files/input/ds_input__pft_test__ex1.nc
 
 Exit codes, which a2mc-init Step 2 routes on:

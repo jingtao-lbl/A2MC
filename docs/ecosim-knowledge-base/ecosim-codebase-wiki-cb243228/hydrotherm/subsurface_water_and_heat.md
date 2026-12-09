@@ -1,5 +1,5 @@
 ---
-**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `0340d71b` (see the wiki `index.md`, Patches applied)
+**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `32f5f8c9` (see the wiki `index.md`, Patches applied)
 **Scope:** `f90src/HydroTherm/SoilPhys/`, `f90src/HydroTherm/PhysData/SoilPhysParaMod.F90`, `f90src/HydroTherm/PhysData/PhysPars.F90`
 **Last verified:** 2026-10-15
 ---
@@ -21,7 +21,7 @@ ElvAdjstedSoilH2OPSIMPa_vr = min(0, matric + osmotic + gravitational)           
 HYCDMicP4RootUptake_vr = 0.5*(HydroCond_3D(1,K,L) + HydroCond_3D(3,K,L)),  K = getMoistK(THETW,POROS)   :122-123
 ```
 
-`HYCDMicP4RootUptake_vr` is the soil conductivity the root model uses for the soil side of the soil-root resistance (`f90src/Plant_bgc/UptakesMod.F90:1280`, `CalcPlantHydroResistance`; see [../plant_bgc/roots_and_uptake.md](../plant_bgc/roots_and_uptake.md#7-root-hydraulics)). The same routine computes the soil bulk modulus used for root penetration (Grant 1993 Eq. 8, fitted to Rickman et al. 1992; `:98-116`).
+`HYCDMicP4RootUptake_vr` is the soil conductivity the root model uses for the soil side of the soil-root resistance (`f90src/Plant_bgc/UptakesMod.F90:1283`, `CalcPlantHydroResistance`; see [../plant_bgc/roots_and_uptake.md](../plant_bgc/roots_and_uptake.md#7-root-hydraulics)). The same routine computes the soil bulk modulus used for root penetration (Grant 1993 Eq. 8, fitted to Rickman et al. 1992; `:98-116`).
 
 ### 1.1 Retention curve
 

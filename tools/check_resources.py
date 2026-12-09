@@ -20,6 +20,7 @@ Usage:
     python3 tools/check_resources.py                 # report everything
     python3 tools/check_resources.py --need-gb 3     # assert 3 GiB of home headroom; non-zero if not
     python3 tools/check_resources.py --need-gb 3 --filesystem pscratch
+    python3 tools/check_resources.py --need-gb 3 --filesystem m5199     # a CFS project, via prjquota
     python3 tools/check_resources.py --json
 
 Exit: 0 fine · 1 a threshold was crossed (warn, or --need-gb unmet) · 2 the state could not be read.
@@ -101,6 +102,36 @@ def read_quota():
             "detail": "" if rows else "myquota produced output but no row parsed", "rows": rows}
 
 
+def read_project_quota(name):
+    """One CFS project's space and inode quota from NERSC's `prjquota <project>`.
+
+    `myquota` lists only home and scratch, so a project file system is read here. Its space
+    columns are headed "Space (GB)" and the quotas are set in binary units (20480 for 20 TiB),
+    so they are read as GiB. An unknown project prints nothing on stdout and still exits 0, so a
+    missing row, not the exit code, is what says the project was not found.
+    """
+    status, text = _run(["prjquota", name])
+    if status != "ok":
+        return {"status": status, "detail": text, "row": None}
+    for line in text.splitlines():
+        f = line.split()
+        if len(f) < 7 or f[0] != name:
+            continue
+        try:
+            used, quota = float(f[1]), float(f[2])
+            iused, iquota = float(f[4]), float(f[5])
+        except ValueError:
+            continue
+        if quota <= 0:
+            continue
+        return {"status": "ok", "detail": "", "row": {
+            "used_gib": used, "quota_gib": quota, "free_gib": quota - used, "used_frac": used / quota,
+            "inodes_used": iused, "inodes_quota": iquota,
+            "inodes_free": iquota - iused, "source": "prjquota"}}
+    return {"status": "error", "detail": "prjquota produced output but no row named '%s'" % name,
+            "row": None}
+
+
 def read_alloc():
     status, text = _run(["iris"])
     if status != "ok":
@@ -170,6 +201,16 @@ def main():
         # separate warning that HOME is nearly full is not a reason to refuse that write. Measured
         # while testing this tool -- the first version returned 1 on a request it had just approved.
         row = q["rows"].get(a.filesystem)
+        pq = None
+        if row is None:
+            # not a myquota file system: a CFS project is read from prjquota instead
+            pq = read_project_quota(a.filesystem)
+            row = pq["row"]
+            if row is not None:
+                print("   %-10s %9.2f / %9.2f GiB   %6.1f%% used   %9.2f GiB free   inodes %d of %d"
+                      " (prjquota)" % (a.filesystem, row["used_gib"], row["quota_gib"],
+                                       100 * row["used_frac"], row["free_gib"],
+                                       row["inodes_used"], row["inodes_quota"]))
         if row is None:
             # FAIL CLOSED, and say WHICH failure. "the quota tool broke" and "that filesystem is not
             # in the report" have different fixes, and reporting the tool's status for a missing row
@@ -179,15 +220,19 @@ def main():
             else:
                 why = ("the quota report parsed, but has no row named '%s'. Rows present: %s"
                        % (a.filesystem, ", ".join(sorted(q["rows"])) or "(none)"))
+            why += "; and prjquota has no project of that name [%s]: %s" % (pq["status"], pq["detail"])
             print("\n  REFUSING: %.2f GiB on '%s' cannot be confirmed available -- %s"
                   % (a.need_gb, a.filesystem, why))
             return 2
         ok = row["free_gib"] >= a.need_gb
-        print("\n  %s: need %.2f GiB on %s, %.2f GiB free%s"
-              % ("OK" if ok else "INSUFFICIENT", a.need_gb, a.filesystem, row["free_gib"],
+        short_inodes = "inodes_free" in row and row["inodes_free"] <= 0
+        print("\n  %s: need %.2f GiB on %s, %.2f GiB free%s%s"
+              % ("OK" if ok and not short_inodes else "INSUFFICIENT", a.need_gb, a.filesystem,
+                 row["free_gib"],
                  "" if ok else (" -- short by %.2f GiB. Write to CFS or scratch instead."
-                                % (a.need_gb - row["free_gib"]))))
-        return 0 if ok else 1
+                                % (a.need_gb - row["free_gib"])),
+                 " -- its inode quota is used up, so no new file can be written" if short_inodes else ""))
+        return 0 if ok and not short_inodes else 1
     return rc
 
 

@@ -27,7 +27,7 @@ block as a new section before its second `## ` heading, so the index sits near t
 WHAT COUNTS AS A FILE. What the BRANCH carries, plus new untracked files not ignored by git
 (`git ls-files --cached --others --exclude-standard`), never a raw directory walk.
 
-    python3 tools/case_script_index.py --case use_cases/<Case> [--tier scripts|case_template] [--write]
+    python3 tools/case_script_index.py --case use_cases/<Model>_<Case> [--tier scripts|case_template] [--write]
     python3 tools/case_script_index.py --staged                            # tiers with a staged change
 
 Exit 0 current, 1 stale or a script template without a summary line (blocking in pre-commit 32).
@@ -198,7 +198,7 @@ def staged_targets():
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--case", action="append", type=Path, default=[],
-                    help="use_cases/<Case> (repeatable); both tiers")
+                    help="use_cases/<Model>_<Case> (repeatable); both tiers")
     ap.add_argument("--staged", action="store_true", help="only the tiers with a staged change")
     ap.add_argument("--tier", action="append", choices=TIERS, default=[],
                     help="limit --case to this folder (repeatable); default both")
@@ -221,7 +221,7 @@ def main(argv=None):
         return 0
     for p in problems:
         print("case_script_index: %s" % p)
-    print("  Regenerate: python3 tools/case_script_index.py --case use_cases/<Case> --write")
+    print("  Regenerate: python3 tools/case_script_index.py --case use_cases/<Model>_<Case> --write")
     return 1
 
 

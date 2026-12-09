@@ -11,7 +11,7 @@ TODO for the human.
 
 Usage (source the site config first -- the standard A2MC invocation; since v2.306 it
 auto-loads the machine config, so one line is the whole chain):
-    source use_cases/<site>/config/<site>_config.sh
+    source use_cases/<Model>_<Case>/config/<case>_config.sh
     python tools/generate_calibration_rounds.py --round 1            # print to stdout
     python tools/generate_calibration_rounds.py --round 1 --write    # merge into the yaml
 
@@ -34,7 +34,7 @@ def _env(name: str, required: bool = True, default: str | None = None) -> str:
 
 
 def _repo_root() -> Path:
-    # A2MC_USE_CASE_DIR = <root>/use_cases/<site>; root is two levels up.
+    # A2MC_USE_CASE_DIR = <root>/use_cases/<Model>_<Case>; root is two levels up.
     ucd = _env("A2MC_USE_CASE_DIR")
     return Path(ucd).resolve().parent.parent
 

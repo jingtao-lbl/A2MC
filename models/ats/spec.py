@@ -43,7 +43,7 @@ ATS_SPEC = ModelSpec(
         "thermal": "Subsurface heat transfer (conductivity, heat capacity; needs an energy PK)",
         "freezing_curve": "Soil freezing characteristic + frozen relative permeability",
         "initial_state": "Initial state (water-table depth / hydrostatic head)",
-        "radiation": "Surface energy balance (albedo / emissivity / Beer's law extinction)",
+        "radiation": "Surface energy balance (albedo / emissivity / Beer's law extinction; aerodynamic roughness, land-water partition)",
         "plant_hydraulics": "Plant hydraulics (rooting profile, xylem / stomatal thresholds)",
         "snow": "Snow (transition depth)",
         "phenology": "Phenology (leaf on/off timing)",
@@ -155,8 +155,33 @@ ATS_SPEC = ModelSpec(
 
     # ---- Output activation ----
     # ATS targets are declared as observation entries in the deck (not inactive-by-default
-    # history flags), so create_case injects an observations block rather than a hist list.
-    hist_activate=(),
+    # history flags). create_case stages the deck as given and injects none, so a scored target
+    # must be an observation the deck already declares.
+    #
+    # POPULATED 2026-08-01 as a consequence of the outputs repair (dev log 20260801m), which
+    # is exactly the expiry condition this field's earlier `spec_na` declaration named. Until
+    # the registry was source-derived, "available but unrequested" was not a distinction ATS
+    # could express, so an activation list had nothing to mean. Now it does: the registry
+    # (`docs/ats-knowledge-base/ats_output_info_88356cde.cdl`) carries 243 available fields of
+    # which these 9 are the reference deck's ACTIVE set, i.e. what actually reaches an observation file.
+    # This is what revives the G3 inactive-output check in tools/validate_model_targets.py --
+    # a target outside this list is available but never written, and G3 now says so.
+    #
+    # Sourced from `oakharbor_transect.xml`'s `observations` block (the deck `datasets.py`
+    # points at). A different case study means a different deck and a different list, so
+    # regenerate rather than edit by hand:
+    #     python scripts/extract_ats_outputs.py --source <anchor> --deck <deck.xml> ...
+    hist_activate=(
+        "surface-evaporation",
+        "surface-potential_evaporation",
+        "surface-potential_transpiration",
+        "surface-surface_subsurface_flux",
+        "surface-transpiration",
+        "surface-water_content",
+        "surface-water_flux",
+        "surface-water_source",
+        "water_content",
+    ),
 
     # ---- Secondary parameter surface ----
     # Single XML surface (no separate management/boundary file like EcoSIM's pft_mgmt).
@@ -189,6 +214,29 @@ ATS_SPEC = ModelSpec(
         # disclosure the wiki already makes.
         r"^richards\.cc$", r"^overland_pressure\.cc$", r"^overland_conductivity_model\.cc$",
     ),
+
+    # ---- Configuration concepts (models/base.py CONCEPT_ROLES; plan 20261112e, Part 4.1) ----
+    # Each site config sets the shared A2MC_MODEL_<ROLE> from the variable named here, on the
+    # next line, and A2MC code reads only the shared name.
+    config_bindings={
+        "BINARY": "A2MC_ATS_BINARY",
+        "MODULES": "A2MC_ATS_MODULES",
+        "RUNTEMPLATE": "A2MC_ATS_RUNTEMPLATE",
+        "PRE_RUN_HOOK": "A2MC_ATS_PRE_RUN_HOOK",
+        "POST_RUN_HOOK": "A2MC_ATS_POST_RUN_HOOK",
+        "COMMIT": "A2MC_ATS_COMMIT",
+    },
+    config_not_applicable={
+        "BINARY_SHA256": ("ATS has no binary hash checked at run time: its runs are "
+                          "bound to the round's recorded binary at submission, by "
+                          "tools/submit_run.py through tools/round_binary.py, and no job "
+                          "script checks a hash when it runs."),
+    },
+
+    # ---- Setup inputs (tools/setup_fingerprint.py): the base XML deck, which holds the mesh,
+    # boundary and initial conditions, forcing references and every parameter. A mesh or forcing
+    # file the deck names is caught when its name changes there, not when its contents change. ----
+    setup_inputs=("A2MC_ATS_DECK",),
 
     # ---- Declared non-applicability (tools/validate_adapter_parity.py) ----
     # Fields a sibling adapter populates and ATS leaves empty, each with the reason
@@ -230,6 +278,13 @@ ATS_SPEC = ModelSpec(
             "so there is no NetCDF dimension to index and nothing for select_group_series "
             "to slice. EXPIRES IF: a target ever needs per-region array indexing "
             "(coupled ELM-ATS, where the surface column becomes a real group axis).",
+        "primary_namelist_var":
+            "no namelist names the primary surface: the per-case deck IS the run input. "
+            "create_case stages the modified deck as <case>/<case_name>.xml and launches "
+            "`<launch> <ats_exe> <case_name>.xml` on it directly (backend.py create_case), "
+            "so there is no namelist line to repoint and no basename regex to fail silently. "
+            "EXPIRES IF: ATS is run through a wrapper whose config names the deck -- for "
+            "example a coupled ELM-ATS run in which an ELM namelist points at the ATS deck.",
         "secondary_namelist_var":
             "single parameter surface. The whole calibration surface is one Teuchos "
             "ParameterList XML deck; there is no second parameter file input to repoint "
@@ -242,16 +297,10 @@ ATS_SPEC = ModelSpec(
             "(contrast EcoSIM's separate MicrobePars.nc, wired 2026-08-13 to run its "
             "soil-BGC rate constants). EXPIRES IF: a second AND third site input surface "
             "both enter the calibration surface -- same generalization as above.",
-        "hist_activate":
-            "correct for the CURRENT deck-as-registry design: ATS calibration targets are "
-            "declared as observation entries in the deck, not as inactive-by-default "
-            "history flags, so create_case injects an observations block rather than a "
-            "hist list and there is no separate activation step. EXPIRES AT the outputs "
-            "repair (dev log 20260801m): once the output registry is source-derived, "
-            "'available but unrequested' becomes a real distinction, and this MUST be "
-            "populated from the reference deck's observations -- which is what revives "
-            "the G3 inactive-output check in validate_model_targets.py. Populate as a "
-            "CONSEQUENCE of that repair, not as a separate fix.",
+        # `hist_activate` WAS declared here, with EXPIRES AT "the outputs repair". The repair
+        # landed on 2026-08-01, the expiry fired, and the field is now populated above --
+        # which is the declaration mechanism working end to end rather than a rationale
+        # quietly outliving its truth. Left as a comment as the worked example.
         "input_reader_sources":
             "PLAUSIBLE BUT UNVALIDATED. ATS reads a Teuchos ParameterList XML deck rather "
             "than a var-by-var NetCDF parameter file, so the input-vs-binary compat guard "

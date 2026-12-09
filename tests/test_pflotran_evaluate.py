@@ -444,13 +444,20 @@ def test_reference_run_reproduces_the_published_baseline_ratios():
 
     NOTE these no longer match use_cases/.../compare_outflow_chemistry.py, which still
     uses the original window convention. targets.yaml is the authority.
+
+    UPDATED 2026-11-12: the chemistry has been scored on Cycle A alone (model hours
+    806-848.5) since 2026-08-27, which moved every ratio (dev log 20260827c records P 1.006,
+    Al 0.338, Fe 0.325, Mn 0.370 and the total 0.3540). The rest were computed on 2026-11-12
+    with the case staged (dev log 20261112i). This test skips unless the case is staged, so it
+    kept the pooled-window ratios until then. targets.yaml's BASELINE SKILL comment block still
+    quotes the pooled-window ratios of 2026-08-07.
     """
     from tools.pflotran_evaluate_case import evaluate_pflotran_case, targets_from_yaml
 
-    published = {"outflow_Si": 1.160, "outflow_Na": 1.032, "outflow_K": 1.044,
-                 "outflow_Fe": 0.889, "outflow_P": 0.810, "outflow_Mg": 0.898,
-                 "outflow_Ca": 1.386, "outflow_Mn": 0.607, "outflow_Al": 0.650,
-                 "outflow_DIC": 0.932}
+    published = {"outflow_Si": 1.107, "outflow_Na": 0.836, "outflow_K": 1.058,
+                 "outflow_Fe": 0.325, "outflow_P": 1.006, "outflow_Mg": 0.928,
+                 "outflow_Ca": 1.163, "outflow_Mn": 0.370, "outflow_Al": 0.338,
+                 "outflow_DIC": 0.903}
 
     targets = targets_from_yaml(TARGETS_YAML)
     assert len(targets) == 11, (

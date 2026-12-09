@@ -24,6 +24,12 @@ WHAT IT DOES
   `kb_network.py`, it says so, once per session.
 * Silent where no case carries calibration state (no `use_cases/*/memory/workflow_state_offline_r*.json`):
   while a model is being ONBOARDED the knowledge base does not exist yet and source is correct.
+* When EcoSIM source is read (a path under `f90src/`, EcoSIM's source tree), whether or not the knowledge
+  base was queried and also while onboarding, it adds once per session: run
+  `tools/check_param_branch_sites.py` before citing a parameter by one line, because a parameter read
+  under a type flag has one line per branch and the first grep hit is a coin flip. This is step 4 of
+  the memory feedback_param_description_can_lie_verify_in_source, and it matters most exactly when the
+  knowledge base WAS queried and the source is being read to confirm a citation.
 
 Never a block: every path exits 0, including every failure.
 
@@ -38,6 +44,7 @@ import sys
 ROOT = os.environ.get("CLAUDE_PROJECT_DIR") or os.path.dirname(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+ECOSIM_SOURCE = re.compile(r"(?:^|/)f90src/")
 SOURCE_EXT = re.compile(r"\.(?:F90|f90|F|f|c|cc|cpp|h|hh|hpp)\b")
 READ_VERB = re.compile(r"(?:^|[\s;&|(])(?:grep|egrep|rg|sed|cat|head|tail|awk|less|more|git\s+(?:-C\s+\S+\s+)?(?:grep|show))\b")
 RUNS_KB_NETWORK = re.compile(r"(?:python[0-9.]*|\$\{?PY\}?)\b[^|;&\n]*?\bkb_network\.py\b")
@@ -50,6 +57,15 @@ MESSAGE = (
     "        --out-dir use_cases/<Model_Case>/memory/phase_results/<stem>\n"
     "  A Phase 3, 4 or 6 log, or a forensics log, must cite the kb_network artifact (check_calibration_log_conformance C13).\n"
     "  Onboarding a model, before its knowledge base exists, is the exception."
+)
+
+BRANCH = (
+    "BRANCH SITES -- this is EcoSIM source (%s). Before citing a parameter by ONE line of it, list every\n"
+    "  routine that reads it and the case's type flags:\n"
+    "    python tools/check_param_branch_sites.py <PARAM> --model-path <checkout> --pft-file <the case's parameter file>\n"
+    "  A non-zero exit means more than one routine reads it (C3 or C4, a growth habit, a phenology type):\n"
+    "  resolve which one this case's flags select, and cite the ROUTINE, not just the line\n"
+    "  (feedback_param_description_can_lie_verify_in_source, step 4)."
 )
 
 
@@ -109,14 +125,18 @@ def main():
             _mark(session, "queried")
             return
         target = source_target(payload)
-        if not target or not in_calibration():
+        if not target:
             return
-        marks = _marks(session)
-        if "queried" in marks or "reminded" in marks:
-            return
-        _mark(session, "reminded")
-        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse",
-                                                 "additionalContext": MESSAGE % target}}))
+        marks, said = _marks(session), []
+        if in_calibration() and "queried" not in marks and "reminded" not in marks:
+            _mark(session, "reminded")
+            said.append(MESSAGE % target)
+        if ECOSIM_SOURCE.search(target) and "branchsites" not in marks:
+            _mark(session, "branchsites")
+            said.append(BRANCH % target)
+        if said:
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse",
+                                                     "additionalContext": "\n\n".join(said)}}))
     except Exception:
         pass
 

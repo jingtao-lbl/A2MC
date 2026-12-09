@@ -1,0 +1,772 @@
+schema: 1
+model: dvmdostem
+profile: dvmdostem-a0d37bcb
+source_commit: a0d37bcb
+new_nodes: {}
+candidates:
+- id: dvmdostem-001
+  from: parameter:nonvascular
+  relation: controls
+  to: mechanism:Plant_Nitrogen_Uptake
+  source:
+  - src/Vegetation_Bgc.cpp:495-503
+  - src/Vegetation_Bgc.cpp:510
+  - src/Vegetation_Bgc.cpp:519-536
+  claim: The plant type's nonvascular flag selects the potential nitrogen uptake formula in Vegetation_Bgc::deltanfeed.
+    With the flag 0 (vascular) the uptake is getNuptake(ffoliage, raq10, knuptake, nmax), a saturating function
+    of rooted-layer available nitrogen per unit of root-zone liquid water, capped at 0.95 of rooted-layer available
+    nitrogen (Vegetation_Bgc.cpp:495-503, 519-531). With the flag above 0 (non-vascular) the uptake is nmax times
+    the foliage index (:510), with no soil term and no cap (:533-536). The graph has nmax affect AVLN directly with
+    no condition; that route holds for vascular plant types only.
+  prompted_by: 'DVM-DOS-TEM_EML R1 c00 at base case 317: potential uptake 115 to 2,700 times the nitrogen requirement
+    for the non-vascular types 5 to 7, unchanged when the requirement was raised by half (stems 20261119h, 20261119j)'
+  found: 2026-11-19
+  review: accepted
+  review_note: 'Reviewed by the agent at the end of cycle 0 (2026-11-19): the three citations reread at commit a0d37bcb
+    in the model checkout; lines 495 and 519 test cd->m_veg.nonvascular[ipft] == 0, line 510 sets the non-vascular
+    uptake to calpar.nmax * ffoliage, and line 534 states that it is not influenced by soil available nitrogen.
+    The edge holds for every plant type; the condition (vascular versus non-vascular) is stated in the claim.'
+  source_commit: a0d37bcb
+  promoted_from: use_cases/DVM-DOS-TEM_EML/reports/20261119b_R1_cycle0_nitrogen_uptake_capacity_not_requirement_limits_production/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-11-19'
+  in_graph: '2026-11-21'
+- id: dvmdostem-002
+  from: mechanism:Litterfall_And_Resorption
+  relation: affects
+  to: output:NPP
+  source:
+  - src/Vegetation_Bgc.cpp:557-568
+  - src/Vegetation_Bgc.cpp:601-610
+  - src/Vegetation_Bgc.cpp:612-616
+  claim: In Vegetation_Bgc::deltanfeed the nitrogen resorbed from falling tissue in the month, (cfall - nfall) times
+    structural nitrogen while nfall does not exceed cfall (:557-568), is one of the three terms of the nitrogen
+    supply with the labile pool and the potential uptake (:601-604). The supply over the requirement is the reduction
+    factor (:606-610), and NPP of each compartment is unlimited NPP times that factor when it is below one (:612-616).
+    Resorption therefore reaches NPP whenever the nitrogen feedback switch nfeed is on and the supply is below the
+    requirement; with the supply at or above it, NPP equals unlimited NPP and resorption instead decides whether
+    structural uptake is needed (G2).
+  prompted_by: 'DVM-DOS-TEM_EML R1 c01 at base case 317: potential uptake cut to the developers'' uptake targets
+    left six of seven plant types unlimited, while resorption was two to four orders of magnitude above their uptake
+    from the soil (stems 20261119m, 20261119o)'
+  found: 2026-11-19
+  review: accepted
+  review_note: 'Reviewed by the agent at the end of cycle 1 (2026-11-19): the three citations reread at commit a0d37bcb
+    in the model checkout. Lines 562-564 set nresorb to the carbon litterfall''s nitrogen less ltrfaln, line 602
+    adds nresorball to tmp_vegs.labn in templabn, line 604 makes it part of nsupply, line 609 divides nsupply by
+    the requirement, and line 616 multiplies innpp by that reduction. The whole block runs inside if(nfeed) (line
+    492). The conditions (nfeed on, supply below requirement) are stated in the claim.'
+  source_commit: a0d37bcb
+  promoted_from: use_cases/DVM-DOS-TEM_EML/reports/20261119c_R1_cycle1_resorption_not_uptake_capacity_supplies_the_unlimited_plant_types/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-11-19'
+  in_graph: '2026-11-21'
+- id: dvmdostem-003
+  from: mechanism:Litterfall_And_Resorption
+  relation: affects
+  to: output:NUPTAKEST
+  source:
+  - src/Vegetation_Bgc.cpp:601-604
+  - src/Vegetation_Bgc.cpp:671-680
+  - src/Vegetation_Bgc.cpp:684-700
+  claim: In Vegetation_Bgc::deltanfeed, when nitrogen does not limit production, the labile pool plus the month's
+    resorption (templabn, :601-604) is compared with the requirement. If it covers it, each compartment's mobilization
+    equals its requirement and its structural nitrogen uptake from the soil is zero (:671-680); otherwise the labile
+    pool is emptied first and the soil supplies the rest, NPP over the C:N of new production less the mobilized
+    nitrogen (:684-700). Resorption therefore decides whether a plant type takes structural nitrogen from the soil
+    at all; it acts only with nfeed on.
+  prompted_by: 'DVM-DOS-TEM_EML R1 c01 at base case 317: structural uptake (NUPTAKEST) zero for six of seven plant
+    types in every variant, with resorption of 0.0146 to 0.5249 g N m-2 yr-1 per type (stem 20261119o, nitrogen_budget_by_type.csv)'
+  found: 2026-11-19
+  review: accepted
+  review_note: 'Reviewed by the agent at the end of cycle 1 (2026-11-19): the three citations reread at commit a0d37bcb
+    in the model checkout. Line 671 tests templabn >= nrequireall, lines 674-675 set nmobil to nrequire and snuptake
+    to zero, and lines 688-690 set the structural uptake to npp over c2neven less nmobil in the other branch. The
+    block sits in the not-limited branch of deltanfeed, inside if(nfeed) (line 492); the condition is stated in
+    the claim.'
+  source_commit: a0d37bcb
+  promoted_from: use_cases/DVM-DOS-TEM_EML/reports/20261119c_R1_cycle1_resorption_not_uptake_capacity_supplies_the_unlimited_plant_types/graph_gap_candidates.yaml#G2
+  promoted_at: '2026-11-19'
+  in_graph: '2026-11-21'
+- id: dvmdostem-004
+  from: mechanism:Maintenance_Respiration
+  relation: affects
+  to: output:VEGC
+  source:
+  - src/Vegetation_Bgc.cpp:382-395
+  - src/Vegetation_Bgc.cpp:397-421
+  - src/Vegetation_Bgc.cpp:423-459
+  - src/Vegetation_Bgc.cpp:747
+  claim: 'In Vegetation_Bgc::delta maintenance respiration is computed per compartment and summed (:382-391), then
+    subtracted from GPP (:395). In a month when the plant''s respiration exceeds its GPP, each compartment''s unlimited
+    NPP is its cpart share of GPP less its own respiration (:412-416), negative for a compartment that respires;
+    otherwise the leaf takes its demand first and stem and root share what is left after respiration (:423-459).
+    In Vegetation_Bgc::deltastate a compartment''s carbon changes by its NPP less its litterfall (:747). Maintenance
+    respiration therefore lowers vegetation carbon directly: a stock pays its own respiration in the months when
+    respiration exceeds GPP, and a stem or root stock with small litterfall settles at a level set by its respiration.'
+  prompted_by: 'DVM-DOS-TEM_EML R1 c02 from base case 317: krb(1) and krb(2) raised by 8 to 11 for the deciduous
+    shrub, evergreen shrub and forbs emptied four stem and root stocks while the shrubs'' and forbs'' unlimited
+    NPP over unlimited GPP did not move (stems 20261119r, 20261120b)'
+  found: 2026-11-20
+  review: accepted
+  review_note: 'Reviewed by the agent at the end of cycle 2 (2026-11-20): the citations reread at commit a0d37bcb
+    in the model checkout. Lines 382-391 loop over the compartments calling getKr and getRm and sum rm_wholePFT;
+    line 395 sets C_avail = gpp_all - rm_wholePFT; lines 397-421 are the branch if (rm_wholePFT > gpp_all) setting
+    innpp[i] = gpp_all*cpart[i]/cpart_all - rm[i]; lines 423-459 serve the leaf with fmin(dleafc, C_avail/(1+frg))
+    and split the remainder between stem and root by cpart; line 747 is del_vegs.c[i] = npp[i] - ltrfalc[i]. No
+    switch conditions the edge; the size of the effect depends on the compartment''s litterfall, stated in the claim.'
+  source_commit: a0d37bcb
+  promoted_from: use_cases/DVM-DOS-TEM_EML/reports/20261120a_R1_cycle2_respiration_on_slow_stocks_empties_them_and_litter_loss_limits_the_plant_types/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-11-20'
+  in_graph: '2026-11-21'
+- id: dvmdostem-005
+  from: mechanism:Tissue_CN_And_Nitrogen_Limitation
+  relation: affects
+  to: output:VEGC
+  source:
+  - src/Vegetation_Bgc.cpp:586-592
+  - src/Vegetation_Bgc.cpp:606-616
+  - src/Vegetation_Bgc.cpp:747
+  claim: In Vegetation_Bgc::deltanfeed the nitrogen requirement sums only the compartments whose unlimited NPP is
+    positive (:586-592); the reduction is the supply over the requirement, and each compartment's NPP is its unlimited
+    NPP times the reduction when that is below one (:606-616). In Vegetation_Bgc::deltastate a compartment's carbon
+    changes by that NPP less its litterfall (:747). Nitrogen limitation therefore lowers vegetation carbon. Because
+    a month in which every compartment's unlimited NPP is negative has zero requirement and so no reduction, limitation
+    scales a compartment's gains and not its losses in the months when respiration exceeds GPP. Holds with the nitrogen
+    feedback switch nfeed on and the supply below the requirement.
+  prompted_by: 'DVM-DOS-TEM_EML R1 c02 from base case 317: leaf nfall raised so litterfall meets the developers''
+    uptake targets (V3, V4) emptied the sedge''s root carbon and nitrogen while its leaf carbon held near 95 g C
+    m-2 (stems 20261119r, 20261120b)'
+  found: 2026-11-20
+  review: accepted
+  review_note: 'Reviewed by the agent at the end of cycle 2 (2026-11-20): the citations reread at commit a0d37bcb
+    in the model checkout. Lines 588-591 add innpp[i]/c2neven[i] to nrequireall only if innpp[i] > 0; line 609 sets
+    reduction = fmax(0, nsupply/nrequireall) when nrequireall > 0, else it stays 1.0 (line 606); line 616 sets npp[i]
+    = innpp[i]*reduction inside if (reduction < 1.0); line 747 is del_vegs.c[i] = npp[i] - ltrfalc[i]. The block
+    runs only with nfeed on; the conditions are stated in the claim.'
+  source_commit: a0d37bcb
+  promoted_from: use_cases/DVM-DOS-TEM_EML/reports/20261120a_R1_cycle2_respiration_on_slow_stocks_empties_them_and_litter_loss_limits_the_plant_types/graph_gap_candidates.yaml#G2
+  promoted_at: '2026-11-20'
+  in_graph: '2026-11-21'
+- id: dvmdostem-006
+  from: mechanism:Tissue_CN_And_Nitrogen_Limitation
+  relation: affects
+  to: output:RM
+  source:
+  - src/Vegetation_Bgc.cpp:606-616 (deltanfeed)
+  - src/Vegetation_Bgc.cpp:747 (deltastate)
+  - src/Vegetation_Bgc.cpp:385-386 (delta)
+  - src/Vegetation_Bgc.cpp:879-895 (getRm)
+  - src/Vegetation_Bgc.cpp:952-958 (getKr)
+  claim: 'In Vegetation_Bgc::deltanfeed each compartment''s NPP is its unlimited NPP times the supply over the requirement
+    when that is below one (:606-616), and in Vegetation_Bgc::deltastate a compartment''s carbon changes by that
+    NPP less its litterfall (:747), so nitrogen limitation lowers the compartment''s carbon. In Vegetation_Bgc::delta
+    each compartment''s maintenance respiration is computed from its own carbon (:385-386): getRm returns kr times
+    the carbon times the temperature factor, capped at 10% of the carbon (:879-895), with kr = exp(kra times the
+    carbon plus krb) from getKr (:952-958). Nitrogen limitation therefore lowers maintenance respiration through
+    the carbon it removes; the graph''s nearest shape is a direct edge, and the chain runs through vegetation carbon
+    (promoted gap dvmdostem-005). Holds with the nitrogen feedback switch nfeed on and the supply below the requirement.'
+  prompted_by: 'DVM-DOS-TEM_EML R1 c03 from cycle 0''s V2: with leaf nfall raised (V1) the forbs were limited at
+    0.5632 of unlimited NPP and their maintenance respiration fell from 0.147 to 0.0877 g C m-2 yr-1, which with
+    the cmax raise of V3 put their unlimited ratio at 0.5833 rather than the designed 0.5 (stems 20261120e, 20261120g,
+    mechanism_check_r01_c03.json)'
+  found: 2026-11-20
+  review: accepted
+  review_note: 'Reviewed by the agent at the end of cycle 3 (2026-11-20): the citations reread at commit a0d37bcb
+    in the model checkout. Line 606 sets reduction = 1.0, line 609 reduction = fmax(0, nsupply/nrequireall) when
+    nrequireall > 0, line 616 npp[i] = innpp[i]*reduction inside if (reduction < 1.0); line 747 is del_vegs.c[i]
+    = npp[i] - ltrfalc[i]; lines 385-386 call getKr(tmp_vegs.c[i], i) and getRm(tmp_vegs.c[i], raq10, kr[i]) for
+    a compartment with positive carbon; getRm (879-895) is rm = kr*vegc*raq10 bounded to [0, 0.10*vegc]; getKr (952-958)
+    is exp(kra*vegc + krb). The block that lowers NPP runs only with nfeed on, stated in the claim.'
+  source_commit: a0d37bcb
+  promoted_from: use_cases/DVM-DOS-TEM_EML/reports/20261120c_R1_cycle3_growth_respiration_fixes_the_forbs_and_uptake_capacity_limits_the_mosses/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-11-20'
+  in_graph: '2026-11-21'
+- id: dvmdostem-007
+  from: mechanism:Litterfall_And_Resorption
+  relation: affects
+  to: output:SHLWC
+  source:
+  - src/Vegetation_Bgc.cpp:546 (deltanfeed)
+  - src/Soil_Bgc.cpp:140-157 (prepareIntegration)
+  - src/Soil_Bgc.cpp:1104-1129 (updateKdyrly4all)
+  - src/Soil_Bgc.cpp:1134-1137 (getKdyrly)
+  claim: The leaf's nitrogen litterfall is nfall(0) times its structural nitrogen (Vegetation_Bgc.cpp:546). The
+    aboveground litter and moss death enter the first fibric layer, whose litter C:N is its litter carbon over its
+    litter nitrogen (Soil_Bgc.cpp:140-157). With the nitrogen feedback switch nfeed on, the mean of each layer's
+    last twelve monthly litter C:N values rescales all four of its decomposition rate constants (Soil_Bgc.cpp:1104-1129)
+    by (lcclnc / litter C:N)^0.784 (Soil_Bgc.cpp:1134-1137). So the leaf nitrogen litterfall sets how fast the fibric
+    horizon's carbon decomposes, and with it the fibric (shallow organic) carbon. Holds with nfeed on; with nfeed
+    off the calibrated rates are used unchanged. The other compartments' nfall(1), nfall(2) reach the layers their
+    litter enters by the same route.
+  prompted_by: 'DVM-DOS-TEM_EML R1 c04: with the leaf nitrogen litterfall cycle 3 raised (V0 against D0), the first
+    organic layer decomposed 11.96 times as fast and respired 4.8641 against 0.4137 g C m-2 a month (stems 20261120k,
+    20261120n; layer_decomposition_summary.json, soil_budget_V0_D0.csv)'
+  found: 2026-11-20
+  review: accepted
+  review_note: 'Reviewed by the agent at the end of cycle 4 (2026-11-20): the citations reread at commit a0d37bcb.
+    Line 546 is del_v2soi.ltrfaln[i] = fmax(0.0, calpar.nfall[i]*tmp_vegs.strn[i]); line 144 is ltrflc[i] = abvlfc
+    + mossdeathc + rtlfalfrac[i]*blwlfc for the first fibric layer (the test at 140-141), line 157 ltrfcn[i] = ltrflc[i]/ltrfln[i];
+    lines 1104-1129 average prvltrfcnque[il] and call getKdyrly for kdrawc, kdsoma, kdsompr and kdsomcr inside if
+    (this->nfeed == 1); line 1137 is kd = kdc * pow(yrltrcn, -0.784) / pow(lcclnc, -0.784). The condition on nfeed
+    is stated in the claim.'
+  source_commit: a0d37bcb
+  promoted_from: use_cases/DVM-DOS-TEM_EML/reports/20261120e_R1_cycle4_sphagnum_shrinks_with_its_own_supply_and_the_soil_targets_are_the_initial_state/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-11-20'
+  in_graph: '2026-11-21'
+- id: dvmdostem-008
+  from: mechanism:Litterfall_And_Resorption
+  relation: affects
+  to: output:DEEPC
+  source:
+  - src/Vegetation_Bgc.cpp:546 (deltanfeed)
+  - src/Soil_Bgc.cpp:1104-1129 (updateKdyrly4all)
+  - src/Soil_Bgc.cpp:835-845 (deltastate)
+  - src/Soil_Bgc.cpp:880-887 (deltastate)
+  claim: The leaf nitrogen litterfall sets the fibric layers' decomposition rates through their litter C:N (G1's
+    chain, Vegetation_Bgc.cpp:546, Soil_Bgc.cpp:1104-1129). Each moss or fibric layer passes its net gain of physically
+    and chemically resistant carbon down, the whole gain (s2dfraction 1.0, Soil_Bgc.cpp:835-845), and the humic
+    layers in the top 0.10 m of the deep organic horizon receive it (Soil_Bgc.cpp:880-887). Faster decomposition
+    of a fibric layer's resistant pools lowers that net gain, so the leaf nitrogen litterfall reaches the deep organic
+    (humic) carbon. Holds with nfeed on, and only for humic layers within the top 0.10 m.
+  prompted_by: 'DVM-DOS-TEM_EML R1 c04: V0 against D0, the organic layers below the first respired 3.0976 against
+    6.2981 g C m-2 a month and the deep organic carbon target fell from 0.9175 to 0.6236 of its value (stems 20261120k,
+    20261120n; soil_budget_V0_D0.csv, variants_by_target.csv); the soil carbon budget does not close from the outputs
+    read, so the size of this route is not measured'
+  found: 2026-11-20
+  review: accepted
+  review_note: 'Reviewed by the agent at the end of cycle 4 (2026-11-20): the citations reread at commit a0d37bcb.
+    Lines 836-845 add del_sois.sompr[il]*s2dfraction to s2dcarbon1 and del_sois.somcr[il]*s2dfraction to s2dcarbon2
+    when each is positive, for a layer of type 0 or 1; lines 880-887, for a type-2 layer while dlleft > 0, add dcaddfrac
+    times s2dcarbon1 and s2dcarbon2 to its sompr and somcr. The edge states a route, not its size; the cycle''s
+    soil budget did not close, said in prompted_by.'
+  source_commit: a0d37bcb
+  promoted_from: use_cases/DVM-DOS-TEM_EML/reports/20261120e_R1_cycle4_sphagnum_shrinks_with_its_own_supply_and_the_soil_targets_are_the_initial_state/graph_gap_candidates.yaml#G2
+  promoted_at: '2026-11-20'
+  in_graph: '2026-11-21'
+- id: dvmdostem-009
+  from: mechanism:Root_Distribution
+  relation: affects
+  to: output:MINEC
+  source:
+  - src/Cohort.cpp:928-1034 (getSoilFineRootFrac_Monthly)
+  - src/Cohort.cpp:1325 (getBd4allveg_monthly)
+  - src/Soil_Bgc.cpp:148-151 (prepareIntegration)
+  - src/BgcData.cpp:360-370 (soil_updatePools)
+  claim: Each plant type's root-litter fraction in a soil layer is its fine-root fraction there (Cohort.cpp:1325),
+    which the frprod profile sets through the cumulative profile mapped onto the layers below the moss. Root death
+    enters each soil layer below the first fibric layer as that fraction times the plant type's belowground litterfall
+    (Soil_Bgc.cpp:148-151), and the mineral layers' carbon is summed into the three mineral zones whose total is
+    MINEC (BgcData.cpp:360-370). So the root distribution sets how much of the root litter reaches the mineral horizon's
+    carbon.
+  prompted_by: 'DVM-DOS-TEM_EML R1 c05: moving half and all of the sedge''s below-organic fine roots into its organic
+    bins took mineral carbon from 1.2679 to 1.1933 and 1.0972 of target (stems 20261120q, 20261120r; root_profile_options.csv,
+    bars_r01_c05.json)'
+  found: 2026-11-20
+  review: accepted
+  review_note: 'Reviewed by the agent at the end of cycle 5 (2026-11-20): the citations reread at commit a0d37bcb.
+    Cohort::getSoilFineRootFrac_Monthly (from line 928) maps the frprod profile onto the soil layers below the moss;
+    line 1325 is bd[ip].m_v2soi.rtlfalfrac[il] = cd.m_soil.frootfrac[il][ip] for each plant type with cover; lines
+    148-151 are ltrflc[i] = bd->m_v2soi.rtlfalfrac[i] * blwlfc for each soil layer after the first fibric one; lines
+    360-370 add each mineral layer''s carbon into the zone mineac, minebc or minecc whose sum is MINEC. Holds for
+    every plant type with cover; no switch gates it.'
+  source_commit: a0d37bcb
+  promoted_from: use_cases/DVM-DOS-TEM_EML/reports/20261120f_R1_cycle5_the_sedges_roots_set_mineral_carbon_and_the_abandoned_months_are_not_the_summed_uptake/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-11-20'
+  in_graph: '2026-11-21'
+- id: dvmdostem-010
+  from: mechanism:Root_Distribution
+  relation: affects
+  to: output:DEEPC
+  source:
+  - src/Cohort.cpp:1325 (getBd4allveg_monthly)
+  - src/Soil_Bgc.cpp:148-151 (prepareIntegration)
+  - src/BgcData.cpp:357-358 (soil_updatePools)
+  claim: 'The same route as G1 into the humic layers: root death enters each humic layer as the plant type''s root-litter
+    fraction there times its belowground litterfall (Cohort.cpp:1325, Soil_Bgc.cpp:148-151), and the humic layers''
+    carbon is summed into DEEPC (BgcData.cpp:357-358).'
+  prompted_by: 'DVM-DOS-TEM_EML R1 c05: the same root moves changed deep organic carbon by about one percent (0.6126
+    to 0.6061 of target in V3; variants_by_target.csv of stem 20261120r)'
+  found: 2026-11-20
+  review: accepted
+  review_note: 'Reviewed by the agent at the end of cycle 5 (2026-11-20): line 1325 and lines 148-151 as in G1;
+    lines 357-358 add each type-2 (humic) layer''s carbon into deepc. No switch gates it.'
+  source_commit: a0d37bcb
+  promoted_from: use_cases/DVM-DOS-TEM_EML/reports/20261120f_R1_cycle5_the_sedges_roots_set_mineral_carbon_and_the_abandoned_months_are_not_the_summed_uptake/graph_gap_candidates.yaml#G2
+  promoted_at: '2026-11-20'
+  in_graph: '2026-11-21'
+- id: dvmdostem-011
+  from: mechanism:Root_Distribution
+  relation: affects
+  to: output:SHLWC
+  source:
+  - src/Cohort.cpp:1325 (getBd4allveg_monthly)
+  - src/Soil_Bgc.cpp:142-146 (prepareIntegration)
+  - src/BgcData.cpp:355-356 (soil_updatePools)
+  claim: 'The same route into the fibric layers: the first fibric layer takes the aboveground litter and moss death
+    together with its own share of root death, rtlfalfrac times the belowground litterfall (Soil_Bgc.cpp:142-146),
+    and every other fibric layer its share alone; the fibric layers'' carbon is summed into SHLWC (BgcData.cpp:355-356).'
+  prompted_by: 'DVM-DOS-TEM_EML R1 c05: moving the sedge''s roots up into the organic bins changed shallow organic
+    carbon by about one percent (0.5759 to 0.5685 of target in V3; variants_by_target.csv of stem 20261120r)'
+  found: 2026-11-20
+  review: accepted
+  review_note: 'Reviewed by the agent at the end of cycle 5 (2026-11-20): line 1325 as in G1; lines 142-146 put
+    the aboveground litter, moss death and rtlfalfrac times the belowground litterfall into the first fibric layer;
+    lines 355-356 add each type-1 (fibric) layer''s carbon into shlwc. No switch gates it.'
+  source_commit: a0d37bcb
+  promoted_from: use_cases/DVM-DOS-TEM_EML/reports/20261120f_R1_cycle5_the_sedges_roots_set_mineral_carbon_and_the_abandoned_months_are_not_the_summed_uptake/graph_gap_candidates.yaml#G3
+  promoted_at: '2026-11-20'
+  in_graph: '2026-11-21'
+- id: dvmdostem-012
+  from: mechanism:Soil_Decomposition
+  relation: affects
+  to: output:INNUPTAKE
+  source:
+  - src/Soil_Bgc.cpp:686-699 (deltan)
+  - src/Soil_Bgc.cpp:1020-1021 (deltastate)
+  - src/Vegetation_Bgc.cpp:1033-1062 (getNuptake)
+  claim: Each soil layer's net nitrogen mineralization is computed from the summed respiration of its four carbon
+    pools, which the decomposition constants set (Soil_Bgc.cpp:686-699, rhsum into getNetmin); the layer's available
+    nitrogen changes by that net mineralization less drainage and root extraction (Soil_Bgc.cpp:1020-1021, for a
+    layer with roots); and a vascular plant type's potential uptake sums the available nitrogen over the layers
+    where it has roots, scaled by the root-zone moisture factor over its liquid water (Vegetation_Bgc.cpp:1033-1062).
+    So decomposition reaches each vascular type's potential uptake through the available nitrogen of that type's
+    own rooted layers. Holds when nitrogen feedback is on (deltan runs only with nfeed == 1, Soil_Bgc.cpp:677) and
+    for vascular types only; non-vascular uptake does not read the soil (dvmdostem-001).
+  prompted_by: 'DVM-DOS-TEM_EML R1 c07: cutting kdcrawc (V2) moved net mineralization from the humic to the fibric
+    layers and changed the vascular types'' potential uptake in opposite directions, the forbs to 0.52 of the control
+    and the evergreen shrub up from 1.169 to 1.7074 (horizon_nitrogen_summary.json, uptake_by_type.csv of stem 20261121b)'
+  found: 2026-11-21
+  review: accepted
+  review_note: 'Reviewed by the agent at the end of cycle 7 (2026-11-21): the citations reread at commit a0d37bcb.
+    In Soil_Bgc::deltan, lines 686-689 sum rhrawc, rhsoma, rhsompr and rhsomcr into rhsum and lines 697-699 pass
+    it to getNetmin for del_soi2soi.netnmin[i]; in Soil_Bgc::deltastate, lines 1020-1021 set del_sois.avln[il] to
+    ninput plus netnmin less ndrain and rtnextract for a layer with root litter fraction above zero; in Vegetation_Bgc::getNuptake,
+    line 1038 sums bd->m_sois.avln[il] over layers with frootfrac above zero and line 1050 forms nuptake from that
+    sum over the root-zone liquid water. Conditions: nfeed on, vascular types.'
+  source_commit: a0d37bcb
+  promoted_from: use_cases/DVM-DOS-TEM_EML/reports/20261121a_R1_cycle7_the_moss_moves_reach_34_in_band_and_the_raw_litters_rate_moves_nitrogen_up_the_profile/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-11-21'
+  in_graph: '2026-11-21'
+- id: dvmdostem-013
+  from: mechanism:Plant_Nitrogen_Uptake
+  relation: affects
+  to: output:INGPP
+  source:
+  - src/Vegetation_Bgc.cpp:510 (deltanfeed)
+  - src/Vegetation_Bgc.cpp:604-616 (deltanfeed)
+  - src/Vegetation.cpp:340-342 (phenology)
+  - src/Vegetation.cpp:464-490 (getFfoliage)
+  - src/Vegetation_Bgc.cpp:863 (getGPP)
+  claim: A plant type's unlimited GPP is cmax times its foliage index times the light, temperature and thaw factors
+    (Vegetation_Bgc.cpp:863), and for a perennial type the foliage index is 1 / (1 + kfoliage exp(cov vegc)) of
+    the type's own total carbon, held at its running maximum within a growth cycle (Vegetation.cpp:340-342, 464-490).
+    When nitrogen supply falls short of the requirement, each compartment's NPP is its unlimited NPP times the supply
+    over the requirement (Vegetation_Bgc.cpp:604-616), which lowers the type's carbon and so its foliage index and
+    unlimited GPP in the following growth cycles. For a non-vascular type the potential uptake is itself nmax times
+    the foliage index (Vegetation_Bgc.cpp:510), so uptake and GPP move together and the response of the type's carbon
+    to its uptake capacity exceeds one. Holds when nitrogen feedback is on, for a perennial type, and only while
+    the type is nitrogen-limited (reduction below one).
+  prompted_by: 'DVM-DOS-TEM_EML R1 c08 V1: cutting sphagnum''s nmax_7 by 0.1087 in log moved its NPP, leaf carbon
+    and leaf nitrogen 1.633 to 1.652 times as much and its unlimited GPP 0.674 times (moss_response_r01_c08.csv
+    of stem 20261121g)'
+  found: 2026-11-21
+  review: accepted
+  review_note: 'Reviewed by the agent at the end of cycle 8 (2026-11-21): the citations reread at commit a0d37bcb
+    in the model checkout. Line 510 of Vegetation_Bgc::deltanfeed sets a non-vascular type''s innuptake to calpar.nmax
+    times ffoliage; lines 608-616 set reduction to the supply over the requirement and scale each compartment''s
+    npp by it; Vegetation::phenology lines 340-342 set ffoliage from getFfoliage of the type''s call, which for
+    a perennial type is 1 / (1 + kfoliage exp(cov vegc)) held at foliagemx (lines 471-490); getGPP line 863 multiplies
+    cmax by foliage. Conditions, stated in the claim: nitrogen feedback on, a perennial type, nitrogen-limited.'
+  source_commit: a0d37bcb
+  promoted_from: use_cases/DVM-DOS-TEM_EML/reports/20261121b_R1_cycle8_four_own_lever_moves_reach_40_in_band_and_abandoned_summer_months_feed_the_plants/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-11-21'
+  in_graph: '2026-11-21'
+- id: dvmdostem-014
+  from: mechanism:Litterfall_And_Resorption
+  relation: affects
+  to: output:INNPP
+  source:
+  - src/Vegetation_Bgc.cpp:481-487 (delta)
+  - src/Vegetation_Bgc.cpp:382-395 (delta)
+  - src/Vegetation_Bgc.cpp:414-416 (delta)
+  - src/Vegetation_Bgc.cpp:431 (delta)
+  claim: 'Each compartment''s carbon litterfall is cfall times its carbon (Vegetation_Bgc.cpp:481-487), so the turnover
+    sets the compartment''s standing carbon; maintenance respiration is charged on that carbon, compartment by compartment,
+    and summed into rm_wholePFT (Vegetation_Bgc.cpp:382-391); the carbon available for growth is GPP less that respiration
+    (:395), and the unlimited NPP of each compartment is formed from it, divided by one plus the growth respiration
+    fraction (:414-416 when respiration exceeds GPP, :431 and :456 otherwise). So a compartment''s turnover reaches
+    the type''s unlimited NPP through the maintenance respiration of the carbon it leaves standing: lower turnover,
+    more standing carbon, more respiration, less unlimited NPP at the same GPP. Holds for every plant type, with
+    nitrogen feedback on or off.'
+  prompted_by: 'DVM-DOS-TEM_EML R1 c08 Phase 4 skip test S0: across cycle 7''s moss steps, unlimited NPP moved opposite
+    to leaf carbon (-0.727, -0.191 and -0.436 per unit of log leaf carbon for the other moss, sphagnum and the lichen;
+    skip_tests_summary.json of stem 20261121d)'
+  found: 2026-11-21
+  review: accepted
+  review_note: 'Reviewed by the agent at the end of cycle 8 (2026-11-21): the citations reread at commit a0d37bcb.
+    In Vegetation_Bgc::delta, lines 483 set ltrfalc to cfall times the compartment''s carbon; lines 384-390 compute
+    each compartment''s rm from its carbon through getKr and getRm and sum it into rm_wholePFT; line 395 sets C_avail
+    to gpp_all less rm_wholePFT; lines 414-416 and 431 form innpp from it divided by one plus frg. No condition:
+    the route holds for every plant type with nitrogen feedback on or off.'
+  source_commit: a0d37bcb
+  promoted_from: use_cases/DVM-DOS-TEM_EML/reports/20261121b_R1_cycle8_four_own_lever_moves_reach_40_in_band_and_abandoned_summer_months_feed_the_plants/graph_gap_candidates.yaml#G2
+  promoted_at: '2026-11-21'
+  in_graph: '2026-11-21'
+- id: dvmdostem-015
+  from: parameter:cnevenbl
+  relation: affects
+  to: output:INNPP
+  source:
+  - src/Vegetation_Bgc.cpp:986-999 (adapt_c2n_ratio_with_co2)
+  - src/Vegetation_Bgc.cpp:586-593 (deltanfeed)
+  - src/Vegetation_Bgc.cpp:606-628 (deltanfeed)
+  - src/Vegetation_Bgc.cpp:879-894 (getRm)
+  - src/Vegetation_Bgc.cpp:952-958 (getKr)
+  - src/Vegetation_Bgc.cpp:412-416 (delta)
+  claim: While a plant type is nitrogen-limited, its leaf C:N of new tissue (c2neven from cnevenbl) sets the leaf's
+    nitrogen requirement per unit of unlimited NPP, the requirement sets the limitation factor that multiplies every
+    compartment's NPP, and the NPP grows the leaf's carbon; maintenance respiration is kr times the compartment's
+    carbon with kr = exp(kra C + krb), and unlimited NPP is each compartment's share of GPP less that respiration,
+    so a higher cnevenbl lowers the unlimited NPP through the larger stock. Holds only while nitrogen limits the
+    type (the factor below one); with nitrogen unlimited, c2neven does not change NPP.
+  prompted_by: 'DVM-DOS-TEM_EML R1 c09 V2: cnevenbl_3 53.99 to 72.457 with cnevenbr_3, the sedge''s leaf carbon
+    1.2048 and unlimited NPP 76.7537 against 124.2621 g C m-2 a year (sedge_respiration_r01_c09.csv, stem 20261121k)'
+  found: 2026-11-21
+  review: accepted
+  review_note: 'Accepted at cycle end: every citation re-read at a0d37bcb in this cycle (the requirement and the
+    limitation factor in deltanfeed, maintenance respiration in getRm and getKr, unlimited NPP in delta); the edge
+    holds only while nitrogen limits the plant type, stated in the claim; measured in V2 and V6 of testing log 20261121j.'
+  source_commit: a0d37bcb
+  promoted_from: use_cases/DVM-DOS-TEM_EML/reports/20261121c_R1_cycle9_sphagnum_holds_and_relieving_the_sedges_nitrogen_grows_a_root_its_respiration_cannot_pay_for/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-11-21'
+  in_graph: '2026-11-21'
+- id: dvmdostem-016
+  from: parameter:cnevenbr
+  relation: affects
+  to: output:INNPP
+  source:
+  - src/Vegetation_Bgc.cpp:986-999 (adapt_c2n_ratio_with_co2)
+  - src/Vegetation_Bgc.cpp:586-593 (deltanfeed)
+  - src/Vegetation_Bgc.cpp:606-628 (deltanfeed)
+  - src/Vegetation_Bgc.cpp:879-894 (getRm)
+  - src/Vegetation_Bgc.cpp:952-958 (getKr)
+  - src/Vegetation_Bgc.cpp:431-457 (delta)
+  claim: 'The same route through the root: while a plant type is nitrogen-limited, its root C:N of new tissue (from
+    cnevenbr) sets the root''s share of the nitrogen requirement and with it the limitation factor on NPP; the root''s
+    carbon grows with its net production, its maintenance respiration (kr C, kr = exp(kra C + krb)) with its carbon,
+    and the unlimited NPP of stems and roots is what GPP leaves after maintenance respiration and leaf growth. Holds
+    only while nitrogen limits the type.'
+  prompted_by: 'DVM-DOS-TEM_EML R1 c09 V2: cnevenbr_3 64.64 to 110.126 with cnevenbl_3, the sedge''s root carbon
+    1.5403 times V0''s and the respiration it paid 1.2738 times (stem 20261121k)'
+  found: 2026-11-21
+  review: accepted
+  review_note: 'Accepted at cycle end: every citation re-read at a0d37bcb in this cycle (the requirement and the
+    limitation factor in deltanfeed, maintenance respiration in getRm and getKr, unlimited NPP in delta); the edge
+    holds only while nitrogen limits the plant type, stated in the claim; measured in V2 and V6 of testing log 20261121j.'
+  source_commit: a0d37bcb
+  promoted_from: use_cases/DVM-DOS-TEM_EML/reports/20261121c_R1_cycle9_sphagnum_holds_and_relieving_the_sedges_nitrogen_grows_a_root_its_respiration_cannot_pay_for/graph_gap_candidates.yaml#G2
+  promoted_at: '2026-11-21'
+  in_graph: '2026-11-21'
+- id: dvmdostem-017
+  from: parameter:nfall(2)
+  relation: affects
+  to: output:INNPP
+  source:
+  - src/Vegetation_Bgc.cpp:546 (deltanfeed)
+  - src/Vegetation_Bgc.cpp:557-568 (deltanfeed)
+  - src/Vegetation_Bgc.cpp:601-604 (deltanfeed)
+  - src/Vegetation_Bgc.cpp:606-628 (deltanfeed)
+  - src/Vegetation_Bgc.cpp:879-894 (getRm)
+  - src/Vegetation_Bgc.cpp:952-958 (getKr)
+  claim: The root's nitrogen litterfall is nfall(2) times its structural nitrogen and the rest of its carbon litterfall's
+    nitrogen is resorbed; the resorbed nitrogen joins the month's supply, which against the requirement sets the
+    limitation factor on NPP; a lower nfall(2) raises the supply, the NPP and the stocks it feeds, and maintenance
+    respiration (kr C) rises with the stocks, lowering the unlimited NPP. Holds only while nitrogen limits the type.
+  prompted_by: 'DVM-DOS-TEM_EML R1 c09 V6: nfall(2)_3 0.005865 to 0.00391, the sedge''s root carbon 1.5408 and unlimited
+    NPP 76.2464 against 124.2621 g C m-2 a year (sedge_respiration_r01_c09.csv, stem 20261121k)'
+  found: 2026-11-21
+  review: accepted
+  review_note: 'Accepted at cycle end: every citation re-read at a0d37bcb in this cycle (the requirement and the
+    limitation factor in deltanfeed, maintenance respiration in getRm and getKr, unlimited NPP in delta); the edge
+    holds only while nitrogen limits the plant type, stated in the claim; measured in V2 and V6 of testing log 20261121j.'
+  source_commit: a0d37bcb
+  promoted_from: use_cases/DVM-DOS-TEM_EML/reports/20261121c_R1_cycle9_sphagnum_holds_and_relieving_the_sedges_nitrogen_grows_a_root_its_respiration_cannot_pay_for/graph_gap_candidates.yaml#G3
+  promoted_at: '2026-11-21'
+  in_graph: '2026-11-21'
+- id: dvmdostem-018
+  from: mechanism:Carbon_Allocation
+  relation: affects
+  to: output:INGPP
+  source:
+  - src/Vegetation_Bgc.cpp:437-446 (delta)
+  - src/Vegetation.cpp:338-342 (phenology)
+  - src/Vegetation.cpp:464-492 (getFfoliage)
+  - src/Vegetation_Bgc.cpp:366-374 (delta)
+  - src/Vegetation_Bgc.cpp:860-868 (getGPP)
+  claim: 'The carbon left after maintenance respiration and the leaf''s growth is split between stems and roots
+    by cpart, which sets each compartment''s carbon and the plant type''s total carbon (call). For a perennial plant
+    type the foliage factor is ffoliage = 1 / (1 + kfoliage exp(cov call)), computed from call and held at its running
+    maximum, and unlimited GPP is cmax ffoliage ci / (kc + ci) fpar ftemp thawpct, so allocation reaches unlimited
+    production through the type''s total carbon. Holds only for perennial types (an annual type has ffoliage 1)
+    and only through a RISE in call: a fall leaves ffoliage at its running maximum.'
+  prompted_by: 'DVM-DOS-TEM_Kougarok R1 c00 V4: static_lai of type 1 times 0.35, its leaf 63.56 to 21.778 g C m-2
+    while its GPP fell only 131.674 to 120.799 g C m-2 a year and its stem and root rose to 4558.774 and 3560.874
+    (R1_c00_carbon_by_plant_type.csv, stem 20261128f)'
+  found: 2026-11-28
+  review: accepted
+  review_note: 'Accepted at cycle end: every citation re-read at a0d37bcb in this cycle (the remainder split by
+    cpart in delta, ffoliage from the type''s total carbon in phenology and getFfoliage with its running maximum,
+    ffoliage passed into getGPP in delta, and the GPP equation in getGPP); the edge holds only for perennial types
+    and only through a rise in total carbon, stated in the claim; prompted by V4 of testing log 20261128d.'
+  source_commit: a0d37bcb
+  promoted_from: use_cases/DVM-DOS-TEM_Kougarok/reports/20261128a_R1_cycle0_the_leaf_ceiling_moves_leaf_and_root_apart/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-11-28'
+  in_graph: '2026-11-28'
+- id: dvmdostem-019
+  from: parameter:static_lai[6]
+  relation: affects
+  to: output:NPP
+  source:
+  - src/Vegetation.cpp:496-511 (getYearlyMaxLAI)
+  - src/Vegetation.cpp:368 (phenology)
+  - src/Vegetation_Bgc.cpp:228-234 (prepareIntegration)
+  - src/Vegetation_Bgc.cpp:424-446 (delta)
+  - src/Vegetation_Bgc.cpp:586-593 (deltanfeed)
+  - src/Vegetation_Bgc.cpp:600-616 (deltanfeed)
+  claim: The yearly maximum leaf area is the largest of the twelve monthly static_lai values times ffoliage (getYearlyMaxLAI),
+    maxleafc is that over sla (phenology), and the leaf's monthly demand dleafc is maxleafc times fleaf less the
+    leaf's carbon (prepareIntegration). The leaf takes min(dleafc, C_avail/(1+frg)) and stems and roots share the
+    rest by cpart (delta), so a lower ceiling sends unlimited NPP from leaf to stem and root. With nitrogen feedback
+    on, each compartment's requirement is its unlimited NPP over its carbon-to-nitrogen ratio (deltanfeed), and
+    when the summed requirement exceeds the supply every compartment's NPP is scaled by supply over requirement,
+    so the ceiling changes total NPP through the larger requirement of the stem and root it builds. Holds only through
+    the month whose static_lai is the plant type's yearly maximum (July, static_lai[6], for this case's deciduous
+    shrub), and through this route only where the stage's nfeed is on.
+  prompted_by: 'DVM-DOS-TEM_Kougarok R1 c01 V1 (static_lai of plant type 1 times 0.35 at the base''s cmax_1): its
+    stem 4265.622 and root 3004.369 g C m-2 at July 2016, soil available nitrogen 0.0 g N m-2 in 2016 and NPP 0.1055
+    of its unlimited NPP (R1_c01_carbon_by_plant_type.csv and R1_c01_gpp_against_ingpp_type1.csv of the cycle-1
+    refinement stem 20261128j)'
+  found: 2026-11-28
+  review: accepted
+  review_note: 'Accepted at cycle end: the six citations re-read at a0d37bcb in this cycle (the yearly maximum over
+    the twelve months in getYearlyMaxLAI, maxleafc = that over sla in phenology, dleafc in prepareIntegration, the
+    leaf-first split and the stem-and-root remainder in delta, nrequire = innpp / c2neven and reduction = nsupply
+    / nrequireall in deltanfeed); the two conditions, the maximum month and nfeed on, are stated in the claim.'
+  source_commit: a0d37bcb
+  promoted_from: use_cases/DVM-DOS-TEM_Kougarok/reports/20261128b_R1_cycle1_under_the_leaf_ceiling_production_sets_the_root/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-11-28'
+  in_graph: '2026-11-28'
+- id: dvmdostem-020
+  from: mechanism:Plant_Nitrogen_Uptake
+  relation: affects
+  to: output:AVLN
+  source:
+  - src/Vegetation_Bgc.cpp:824-834 (afterIntegration)
+  - src/Cohort.cpp:1308-1310
+  - src/Soil_Bgc.cpp:168-170 (prepareIntegration)
+  - src/Soil_Bgc.cpp:1020-1021 (deltastate)
+  - src/Vegetation_Bgc.cpp:1068-1083 (getNuptake)
+  claim: 'Each plant type''s actual nitrogen uptake in the month, structural plus labile (snuptakeall plus lnuptake),
+    is distributed over the soil layers by the fractions fracnuptake into m_soi2v.nextract (Vegetation_Bgc.cpp:824-834);
+    the cohort sums every type''s extraction by layer (Cohort.cpp:1308-1310); the soil copies the sum into rtnextract
+    (Soil_Bgc.cpp:168-170) and subtracts it from each rooted layer''s available nitrogen (Soil_Bgc.cpp:1020-1021).
+    So plant nitrogen uptake lowers the soil''s available nitrogen. Conditions: nitrogen feedback on (both blocks
+    sit under nfeed); fracnuptake is set only in getNuptake (Vegetation_Bgc.cpp:1068-1083), which deltanfeed calls
+    for vascular types only (Vegetation_Bgc.cpp:495-503), so the edge is established for vascular types; whether
+    a non-vascular type''s uptake is extracted from the soil is not settled by these lines.'
+  prompted_by: 'DVM-DOS-TEM_Kougarok R2 c00: the feather moss''s production cut (cmax_7 85 and 75) lifted the evergreen
+    shrub stem 4 to 5 percent, and a shared-nitrogen route was the first candidate; the refinement query found no
+    route from the five levers to AVLN (kb_network.md of stem 20261201o), so the source was read for one. GPP equals
+    its nitrogen-unlimited value for both plant types in 2016 (gpp_against_ingpp_type3_output.txt and gpp_against_ingpp_type7_output.txt
+    of the same stem), so this link is not the route of the measured lift.'
+  found: 2026-12-01
+  review: accepted
+  review_note: 'Reviewed by the agent at the end of round 2 cycle 0 (2026-12-01): the citations reread at commit
+    a0d37bcb in the model checkout. In Vegetation_Bgc::afterIntegration, line 826 sets tempnuptake to snuptakeall
+    plus lnuptake and line 830 sets nextract[il] to tempnuptake times fracnuptake[il]; Cohort.cpp line 1309 adds
+    each type''s nextract[il] into the cohort''s; in Soil_Bgc::prepareIntegration line 170 copies it into rtnextract[i]
+    under nfeed == 1; in Soil_Bgc::deltastate lines 1020-1021 set del_sois.avln[il] to ninput plus netnmin less
+    ndrain and rtnextract[il] for a layer with root litter fraction above zero. fracnuptake is assigned only at
+    lines 1068-1083, inside getNuptake. Conditions, stated in the claim: nfeed on, vascular types.'
+  source_commit: a0d37bcb
+  promoted_from: use_cases/DVM-DOS-TEM_Kougarok/reports/20261201b_R2_cycle0_each_lever_holds_its_own_target_and_the_moss_cut_lifts_the_evergreen_stem/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-12-01'
+  in_graph: '2026-12-02'
+- id: dvmdostem-021
+  from: parameter:sla
+  relation: controls
+  to: mechanism:Carbon_Allocation
+  source:
+  - src/Vegetation.cpp:368 (phenology)
+  - src/Vegetation_Bgc.cpp:230-234 (prepareIntegration)
+  - src/Vegetation_Bgc.cpp:431 (delta)
+  - src/Vegetation_Bgc.cpp:441 (delta)
+  - src/Vegetation_Bgc.cpp:455-456 (delta)
+  claim: 'The leaf-carbon ceiling maxleafc is the year''s maximum leaf area over sla (Vegetation.cpp:368); the leaf''s
+    monthly demand dleafc is maxleafc times fleaf less the leaf''s carbon, floored at zero (Vegetation_Bgc.cpp:230-234);
+    the leaf takes the smaller of dleafc and the available carbon over 1 + frg (Vegetation_Bgc.cpp:431); and stems
+    and roots share what is left after maintenance respiration and the leaf''s growth, by their cpart shares (Vegetation_Bgc.cpp:441,
+    455-456). So a higher sla lowers the leaf''s demand and sends the carbon the leaf no longer takes to stem and
+    root. Holds only in months where the leaf''s demand, not the available carbon, limits its growth: where the
+    available carbon cannot fill the demand the leaf takes all of it, and sla changes the leaf''s share and not
+    the remainder.'
+  prompted_by: 'DVM-DOS-TEM_Kougarok R2 c04 S1a (sla_1 0.0255 to 0.027 from ALL): the deciduous leaf''s elasticity
+    to sla_1 was -1.0160 with the deciduous stem at +2.9728 and the community fine root at +3.1295 (sla1_ceiling_dependence.txt
+    of stem 20261201zi); along the round''s Morris steps the stem and root effects are largest where the leaf follows
+    its ceiling, so the source was read for the route.'
+  found: 2026-12-01
+  review: accepted
+  review_note: 'Reviewed by the agent at the end of round 2 cycle 4 (2026-12-01): each citation reread at commit
+    a0d37bcb (model_source_lines_a0d37bcb.txt of stem 20261201zi for lines 368, 230-234, 441 and 455-456, and line
+    431 read for this entry); the condition on the leaf''s demand is stated in the claim because the graph has no
+    conditional edges.'
+  source_commit: a0d37bcb
+  promoted_from: use_cases/DVM-DOS-TEM_Kougarok/reports/20261201g_R2_cycle4_betulas_leaf_ceiling_and_the_moss_from_below_bring_c2_to_the_rounds_best/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-12-01'
+  in_graph: '2026-12-02'
+- id: dvmdostem-022
+  from: parameter:krb(1)
+  relation: controls
+  to: mechanism:Carbon_Allocation
+  source:
+  - src/Vegetation_Bgc.cpp:952-958 (getKr)
+  - src/Vegetation_Bgc.cpp:383-391 (delta)
+  - src/Vegetation_Bgc.cpp:441 (delta)
+  - src/Vegetation_Bgc.cpp:455-456 (delta)
+  claim: 'The stem''s maintenance respiration rate is exp(kra times the stem''s carbon plus krb(1)) (Vegetation_Bgc.cpp:952-958);
+    every compartment''s respiration is summed into the plant''s (Vegetation_Bgc.cpp:383-391); in a month whose
+    GPP covers that sum, stems and roots share what is left after the whole plant''s respiration and the leaf''s
+    growth, by their cpart shares (Vegetation_Bgc.cpp:441, 455-456). So a higher krb(1) lowers the root''s growth
+    as well as the stem''s. Holds only in months where GPP exceeds the plant''s respiration and the leaf leaves
+    a remainder: in a month whose respiration exceeds GPP each compartment pays its own (Vegetation_Bgc.cpp:398-422),
+    and where the leaf takes the whole remainder there is nothing for stem and root to share.'
+  prompted_by: 'DVM-DOS-TEM_Kougarok R2 c06 S1 (krb(1)_1 -6.598 to -6.498 from C5b): the fine root fell -0.00571
+    in ln, -0.0571 per unit, with the deciduous stem at -0.0604 (score_output.txt of stem 20261202c), as the round-1
+    case discovery stem_respiration_lowers_the_root_through_the_shared_remainder measured at another base; the source
+    was read for the route.'
+  found: 2026-12-02
+  review: accepted
+  review_note: 'Reviewed by the agent at the end of round 2 cycle 6 (2026-12-02): each citation reread at commit
+    a0d37bcb (model_source_lines_a0d37bcb.txt of this report folder for lines 952-958, 383-391, 441 and 455-456);
+    the two conditions are stated in the claim because the graph has no conditional edges.'
+  source_commit: a0d37bcb
+  promoted_from: use_cases/DVM-DOS-TEM_Kougarok/reports/20261202a_R2_cycle6_c6b_the_root_intercept_with_the_graminoids_maximum_production_holds_every_target_within_a_quarter_percent/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-12-02'
+  in_graph: '2026-12-02'
+- id: dvmdostem-023
+  from: parameter:krb(2)
+  relation: controls
+  to: mechanism:Carbon_Allocation
+  source:
+  - src/Vegetation_Bgc.cpp:952-958 (getKr)
+  - src/Vegetation_Bgc.cpp:383-391 (delta)
+  - src/Vegetation_Bgc.cpp:441 (delta)
+  - src/Vegetation_Bgc.cpp:455-456 (delta)
+  claim: 'The root''s maintenance respiration rate is exp(kra times the root''s carbon plus krb(2)) (Vegetation_Bgc.cpp:952-958);
+    it is summed into the plant''s respiration (Vegetation_Bgc.cpp:383-391), which in a month whose GPP covers it
+    is taken before stems and roots share the remainder by their cpart shares (Vegetation_Bgc.cpp:441, 455-456).
+    So a higher krb(2) lowers the stem''s growth as well as the root''s. Holds under the same two conditions as
+    krb(1): GPP above the plant''s respiration, and a remainder left after the leaf.'
+  prompted_by: 'DVM-DOS-TEM_Kougarok R2 c06 KR (krb(2)_1 -6.723 to -6.7097 from C5b): beside the fine root''s -0.0099
+    in ln the deciduous stem fell -0.0020 (arm_moves_from_control.txt of stem 20261202c); the source was read for
+    the route.'
+  found: 2026-12-02
+  review: accepted
+  review_note: 'Reviewed by the agent at the end of round 2 cycle 6 (2026-12-02): the citations are those of G1,
+    reread at commit a0d37bcb; the stem''s share of the root''s respiration was read from the same lines.'
+  source_commit: a0d37bcb
+  promoted_from: use_cases/DVM-DOS-TEM_Kougarok/reports/20261202a_R2_cycle6_c6b_the_root_intercept_with_the_graminoids_maximum_production_holds_every_target_within_a_quarter_percent/graph_gap_candidates.yaml#G2
+  promoted_at: '2026-12-02'
+  in_graph: '2026-12-02'
+- id: dvmdostem-024
+  from: parameter:cfall(0)
+  relation: controls
+  to: mechanism:Carbon_Allocation
+  source:
+  - src/Vegetation_Bgc.cpp:483 (delta)
+  - src/Vegetation_Bgc.cpp:230-234 (prepareIntegration)
+  - src/Vegetation_Bgc.cpp:431 (delta)
+  - src/Vegetation_Bgc.cpp:441 (delta)
+  - src/Vegetation_Bgc.cpp:455-456 (delta)
+  claim: Leaf litterfall each month is cfall(0) times the leaf's carbon (Vegetation_Bgc.cpp:483). The leaf's carbon
+    demand for the month is the yearly maximum leaf carbon times the seasonal foliage index, less the leaf's carbon,
+    floored at zero (Vegetation_Bgc.cpp:230-234), so a leaf that has lost more carbon to litterfall demands more.
+    In a month whose GPP covers the plant's maintenance respiration the leaf is served that demand first (Vegetation_Bgc.cpp:431),
+    and stems and roots share what is left after respiration and the leaf's growth, by their cpart shares (Vegetation_Bgc.cpp:441,
+    455-456). So a higher cfall(0) lowers the growth of stems and roots as well as the leaf's carbon. Holds only
+    in months where GPP exceeds the plant's respiration and the leaf sits below its seasonal ceiling; where the
+    leaf's demand takes the whole remainder there is nothing for stem and root to share, and in a month whose respiration
+    exceeds GPP no growth is allocated.
+  prompted_by: 'DVM-DOS-TEM_Kougarok R2 c07 M_cfall0_3 (cfall(0)_3 stepped from C6b by a tenth of its range toward
+    round 2''s base, that is upward): the evergreen shrub''s stem fell -0.0571 in ln and its leaf -0.0436 (measured_vs_projected.csv
+    of stem 20261202h). The stored edge cfall(0) -> GPP, through a smaller leaf area, can also lower the stem; which
+    of the two routes carries more of the fall was not measured. The source was read for the allocation route.'
+  found: 2026-12-02
+  review: accepted
+  review_note: 'Reviewed by the agent at the end of round 2 cycle 7 (2026-12-02): each citation reread at commit
+    a0d37bcb (model_source_lines_a0d37bcb.txt of this report folder, lines 226-234, 424-458 and 481-487); the yearly
+    maximum leaf carbon does not depend on the leaf''s carbon (Vegetation.cpp:368, read in the cycle''s diagnosis),
+    so the demand rises as the leaf loses carbon; the conditions are stated in the claim because the graph has no
+    conditional edges.'
+  source_commit: a0d37bcb
+  promoted_from: use_cases/DVM-DOS-TEM_Kougarok/reports/20261202b_R2_cycle7_the_targets_pin_five_of_c6bs_values_and_leave_two_ridges/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-12-02'
+  in_graph: '2026-12-02'
+- id: dvmdostem-025
+  from: parameter:cfall(2)
+  relation: affects
+  to: output:GROWSTART
+  attributes:
+    driver_kind: indirect
+  source:
+  - src/Ground.cpp:2087-2124
+  - src/Ground.cpp:2028-2036
+  - src/Soil_Env.cpp:369-408 (updateDailySoilThermal4Growth)
+  - src/EnvData.cpp:623-631
+  claim: Root litterfall adds carbon to the organic horizons (the stored edge cfall(2) -> SHLWC); once a year each
+    organic layer's thickness is reset from its carbon by a power law (src/Ground.cpp:2028-2036, 2087-2124); the
+    daily thaw flag is the thickness-weighted mean temperature of the top rtdp4gdd of soil, moss layer included,
+    against 0.10 degrees (src/Soil_Env.cpp:369-408), and the growing season starts on the fifth consecutive thawed
+    day (src/EnvData.cpp:623-631). The same flag multiplies GPP (src/Vegetation_Bgc.cpp:860-866), so the route reaches
+    GPP too. Holds with the dynamic soil layer switch on.
+  prompted_by: 'DVM-DOS-TEM_Kougarok R2, r02dh_F12 against r02dh_V0A65 (Betula''s root litterfall halved): less
+    fibric carbon and thinner organic layers, a warmer May root zone and an earlier mean season start; in all 8
+    transient years whose start differs, the earlier start has the larger May GPP of the evergreen shrub (stem 20261202y,
+    R2_rootzone_F12_tr_may.txt)'
+  found: 2026-12-02
+  review: accepted
+  review_note: 'Reviewed by the agent on 2026-12-02 at the PI''s request to promote everything before the session
+    closes, evidence in log use_cases/DVM-DOS-TEM_Kougarok/memory/logs/20261202y_The_Soil_Thaw_Behind_The_Shoulder_Month_GPP_On_Existing_Output.md.
+    Citations reread at a0d37bcb in the model checkout: updateOslThickness5Carbon begins at src/Ground.cpp:2028,
+    thicknessFromCarbon computes T = (C/10000/a)^(1/b)/100 at :2087-2104; the root-zone mean runs over the soil
+    layers to rtdp4gdd and the flag is set at 0.10 degrees in updateDailySoilThermal4Growth (src/Soil_Env.cpp:369-408);
+    the start is the fifth consecutive thawed day (src/EnvData.cpp:623-631). The edge holds where the dynamic soil
+    layer switch is on, which the claim states.'
+  source_commit: a0d37bcb
+  promoted_from: use_cases/DVM-DOS-TEM_Kougarok/memory/phase_results/20261202y_The_Soil_Thaw_Behind_The_Shoulder_Month_GPP_On_Existing_Output/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-12-02'
+  in_graph: '2026-12-02'
+- id: dvmdostem-026
+  from: parameter:cfall(2)
+  relation: affects
+  to: output:GPP
+  attributes:
+    driver_kind: indirect
+  source:
+  - src/Ground.cpp:2087-2104
+  - src/Soil_Env.cpp:369-408 (updateDailySoilThermal4Growth)
+  - src/Vegetation_Bgc.cpp:860-866
+  claim: 'The same chain as G1 ends in production: the month''s mean of the daily root-zone thaw flag multiplies
+    GPP (src/Vegetation_Bgc.cpp:860-866), so root litterfall reaches GPP through the organic layers'' thickness
+    and the root zone''s thaw, in the shoulder months when the flag is between 0 and 1. Holds with the dynamic soil
+    layer switch on.'
+  prompted_by: 'DVM-DOS-TEM_Kougarok R2, r02dh_F12 against r02dh_V0A65: the evergreen shrub''s May GPP is 3.7965
+    against 3.7609 and its October GPP 1.0588 against 1.0472 a year over 1902-2016 (stem 20261202y, R2_rootzone_F12_tr_may.txt,
+    R2_rootzone_F12_tr_oct.txt)'
+  found: 2026-12-02
+  review: accepted
+  review_note: 'Reviewed by the agent on 2026-12-02, evidence in log use_cases/DVM-DOS-TEM_Kougarok/memory/logs/20261202y_The_Soil_Thaw_Behind_The_Shoulder_Month_GPP_On_Existing_Output.md.
+    src/Vegetation_Bgc.cpp:860-866 reread at a0d37bcb: thawpcnt = rtdpthawpct and gpp *= thawpcnt in getGPP.'
+  source_commit: a0d37bcb
+  promoted_from: use_cases/DVM-DOS-TEM_Kougarok/memory/phase_results/20261202y_The_Soil_Thaw_Behind_The_Shoulder_Month_GPP_On_Existing_Output/graph_gap_candidates.yaml#G2
+  promoted_at: '2026-12-02'
+  in_graph: '2026-12-02'

@@ -38,13 +38,16 @@ $\arg\max_i v_i$ also **names the binding target**, which is a mechanistic state
 
 `docs/42` §6 builds in stages. **S0–S3 require zero simulations.**
 
+> **These are BO implementation STAGES, not surrogate TIERS.** `models/surrogate` (docs/41) also counts S0 to S3, for how complex an emulator is; the two series share a letter and nothing else. A BO stage USES a surrogate at some tier: the per-target Gaussian processes of stages S2 to S4 are tier-S1 learners.
+
 | stage | module | what it does | status |
 |---|---|---|---|
 | **S0** | `objective.py` | the objective above, plus the free disagreement check against the composite | **built** — v2.334, 16 tests |
 | **S1** | `bo_replay.py` | the **GO/NO-GO gate**: replay the propose loop against an already-completed ensemble and measure whether it rediscovers a known optimum faster than random | **built** — 17 tests; **GO** on EcoSIM_BioCON R3 (4/10 replicates reach the top-10 bar vs 1/10 random) |
-| **S2** | `acquisition.py` | feasibility-weighted expected improvement, batched; maximized by a random-candidate scan with a local refinement step, not the L-BFGS-B this row once promised | **built** — v2.435, 60 tests |
-| **S3** | `bo_loop.py` | propose → run → refit, with the three stopping rules | **built** — v2.435, 24 tests; DRY only: it refuses to run without `--dry-run` and has never touched a real ensemble (build step 9) |
-| S4+ | — | closed loop on the physics model; Phase-6 integration | needs an active round |
+| **S2** | `acquisition.py` | feasibility-weighted expected improvement, batched; maximized by a random-candidate scan with a local refinement step, not the L-BFGS-B this row once promised. It also scores each candidate's predicted P(V <= 1), whose maximum stage S4's PLATEAU rule reads | **built** — v2.435; P(V <= 1) v2.565; 95 tests collected |
+| **S3** | `bo_loop.py` | the dry propose step: fit on a completed ensemble, propose q parameter sets, write them in the materialiser's format, stop | **built** — v2.435, 43 tests collected; refuses to run without `--dry-run`. First run on a real ensemble 2026-10-22 (EcoSIM_Lusignan R2c, two seeds); seed 0's 16 picks were then run on EcoSIM by hand, 2 below the incumbent's V |
+| **S4** | `bo_closed_loop.py` | the closed loop on the physics model: `init` → `propose` (S3 on the base ensemble plus every ingested batch) → `stage` → `submit` (prints the one `submit_run.py` command for the agent to run as it stands, so the run gate reads it) → `watch` (starts the array watcher on the job id, with the ledger's settle hook) → `ingest` (extract, V0 and binary checks, score) → `decide` (SUCCESS / PLATEAU / BUDGET, the evidence pack on PLATEAU), checkpointed in `memory/bo_loop_state_r{RR}.json` | **built** — v2.565, 21 tests collected; not yet run on a round |
+| S5, S6 | — | refinements (multi-output GP, TuRBO, Pareto front) only if S4 needs them; Phase-6 integration in `orchestrator.py` | not built |
 
 > **Status corrected 2026-09-22.** The two rows above read "not built" until this date while both modules had been committed in `ef534b36` on 2026-09-17 -- 2,306 lines with 3,808 lines of tests. A status table that contradicts the tree is worse than none, because a reader trusts it instead of looking. The S2 row also described an L-BFGS-B optimizer that was never written; what landed is a scan plus local refinement.
 
@@ -64,16 +67,38 @@ python tools/bayesian_optimization/objective.py \
     --y-matrix <round>/R3_Y_matrix_full.csv --only NPP,plant_C,Fs \
     --out per_case_V.csv --json s0_summary.json
 
-# S1 -- the gate. Exit code 0 = GO, 10 = NO-GO.
+# S1 -- the gate. Exit code 0 = GO, 10 = NO-GO. The viability split is read from the case's
+# config/viability.yaml (found through the sourced config; --viability names another).
 python -u tools/bayesian_optimization/bo_replay.py \
     --x-matrix use_cases/EcoSIM_BioCON/parameters/ecosim_biocon_sobol_matrix_r03.txt \
     --y-matrix <round>/R3_Y_matrix_full.csv --only NPP,plant_C,Fs \
-    --viable-if "NPP>1.0" \
     --n-seed 50 --q 5 --n-iter 30 --replicates 10 --top-k 10 \
     --json s1_gate.json --curves s1_curves.csv
 ```
 
 **Use `python -u` for `bo_replay.py`.** It runs for minutes and buffers otherwise, and a zero-byte log is indistinguishable from a hang.
+
+**S4, the closed loop,** is a sequence of steps over a state file, so it survives a session boundary. Source the round config before `stage`, `submit` and `ingest`:
+
+```bash
+L=tools/bayesian_optimization/bo_closed_loop.py
+python $L init --case-dir use_cases/<Model>_<Case> --round 3 --loop-dir use_cases/<Model>_<Case>/memory/phase_results/<stem> \
+    --x-matrix <design.txt> --y-matrix <Y.csv> --param-list <params.csv> --targets <targets.yaml> \
+    --only <scored,targets> --round-config <round config> \
+    --training-binary <label> --binary-manifest <manifest.json> --launcher <case_template array launcher> \
+    --budget-runs <N> --plateau-delta <d> --plateau-k <K> --plateau-eps <e>     # no defaults: PI decisions
+S=use_cases/<Model>_<Case>/memory/bo_loop_state_r03.json
+python $L propose --state $S          # the GP fit: heavy at thousands of rows, run it as a batch job
+python $L stage   --state $S          # fresh run root, materialised, validated, binary checked
+python $L submit  --state $S          # prints the submit_run.py command; run it AS IT STANDS
+python $L watch   --state $S --job-id <id>   # the id that command printed; starts the watcher
+python $L ingest  --state $S          # after the ledger record is settled; exit 10 = a verdict
+python $L status  --state $S
+```
+
+Batch 1 carries the V0 control (the incumbent re-run); if it does not reproduce its training row the loop halts. A batch whose ledger record names another binary is refused, because a refit would mix two binaries.
+
+**Run the `submit` command as it stands, not from a script.** The run gate (`.claude/hooks/require-run-skill-before-submit.py`) reads the command line, so `bash some_file.sh` carrying the same `submit_run.py` call is never checked at all. `stage` writes what the gate looks for into the stem's `submit_scripts/`: the launcher byte-identical, case 1's `submit.sh`, and case 1's namelist or deck. `init` refuses a `--loop-dir` that is not a stem directly under the case's `memory/phase_results/`, because that is where the gate looks.
 
 ---
 
@@ -83,7 +108,9 @@ python -u tools/bayesian_optimization/bo_replay.py \
 
 **A failed run returns no cost, not a bad one** (`docs/42` §4.2). Rows with a missing or non-finite value get `V = nan`, all their $v_i$ `nan`, and a binding index of `-1`; they are excluded from rankings, never sorted last. Imputing a penalty would teach anything fitted on this that the region is merely poor.
 
-**No viability threshold is needed for `V` to work**, which looks wrong until the arithmetic. A dead EcoSIM case has $\mathrm{NPP} \approx 0$, so $v_{\mathrm{NPP}} = 1/0.36 = 2.78$ and it sinks on its own. The `--viable-if` split in `bo_replay.py` is a *separate* thing: it is what makes the acquisition's $P(\text{viable})$ term real, matching `S1Surrogate`'s two-stage shape, because fitting one regressor across a live/dead regime boundary is what produced the R² = 0.48 that motivated that tier.
+**No viability threshold is needed for `V` to work**, which looks wrong until the arithmetic. A dead EcoSIM case has $\mathrm{NPP} \approx 0$, so $v_{\mathrm{NPP}} = 1/0.36 = 2.78$ and it sinks on its own. The viability split is a *separate* thing: it is what makes the acquisition's $P(\text{viable})$ term real, matching `S1Surrogate`'s two-stage shape, because fitting one regressor across a live/dead regime boundary is what produced the R² = 0.48 that motivated that tier.
+
+**The split comes from the case's viability declaration** (`models/surrogate/viability.py`; `--viability`, by default `<case>/config/viability.yaml`), read by `bo_replay.py`, `bo_loop.py` and `bo_closed_loop.py` alike. A run is valid, collapsed by a declared rule on a state of the modelled system (never a scored target: a poor NPP is a poor fit, not a collapse), or unresolved. An unresolved run (did not finish, crashed, failed to score, or an output outside its physical limits) is refused with its route, because it is fixed and rerun and trains nothing. A case declaring `rule: none` fits no classifier and P(viable) is 1, and so does a case with no declaration file, which is the default (PI, 2026-11-03), while a `--viability` path that does not exist is refused rather than read as that default; a case with fewer collapsed runs than its declared minimum fits none either, and P(viable) is unknown, so the acquisition ranks on expected improvement alone.
 
 ---
 
@@ -91,7 +118,7 @@ python -u tools/bayesian_optimization/bo_replay.py \
 
 **On the physics: not available.** ELM-FATES, EcoSIM and PFLOTRAN carry no adjoint and no automatic differentiation, so a gradient of the model would have to come from finite differences — `P + 1` simulations per step (29 here), across a surface where 81% of `EcoSIM_BioCON R3` returns NPP ≈ 0 and $V$ therefore jumps by ~1.6 across a boundary of zero width. A difference quotient straddling that cliff reports an arbitrarily large slope belonging to viability, not to the objective.
 
-**On the surrogate: available, cheap, and planned.** The emulator is an ordinary differentiable function fitted in memory. S2 maximizes the acquisition by **multi-start L-BFGS-B**, with gradients analytic through a Matérn-5/2 GP posterior or via autograd through the torch MLP ensemble (`models/surrogate/learners.py` already calls `torch.autograd.grad` in its physics-guided loss). Multi-start matters: expected improvement is multimodal by construction, and a single descent collapses the batch onto one peak.
+**On the surrogate: available, cheap, and planned.** The emulator is an ordinary differentiable function fitted in memory. The plan (`docs/42` §6 S2) is to maximize the acquisition by **multi-start L-BFGS-B**, with gradients analytic through a Matérn-5/2 GP posterior or via autograd through the torch MLP ensemble (`models/surrogate/learners.py` already calls `torch.autograd.grad` in its physics-guided loss). **That is not what S2 does today:** as built it scores a Sobol' scan plus Gaussian perturbations of the best runs (the S2 row of the table above), and no gradient optimizer is called anywhere in this package. Multi-start matters: expected improvement is multimodal by construction, and a single descent collapses the batch onto one peak.
 
 **The fallback is the right starting point.** A dense random-candidate scan needs no gradients and is dimension-robust; the surrogate evaluation is milliseconds against an hour-long simulation, so the inner optimizer is not on the critical path until it is shown to be. S1's replay uses the scan, because there the only observable candidates are the ensemble's own completed cases.
 

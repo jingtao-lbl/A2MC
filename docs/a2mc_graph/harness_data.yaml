@@ -1,0 +1,130 @@
+# Curated half of the HARNESS graph. What is DERIVED, and therefore absent here:
+#   - the checker nodes, from the numbered checks in .githooks/pre-commit
+#   - hook -> checker edges, from the same place
+#   - skill -> checker edges, from each SKILL.md that names a tools/check_*.py
+# What cannot be derived is below: the artifact a gate pattern stands for, the glosses, and
+# the reciprocal bindings, which are a property of two checkers agreeing rather than of either.
+#
+# Regenerate:  python3 tools/generate_harness_graph.py
+
+# Each numbered check in the hook is gated on a path pattern. The pattern is machine-readable;
+# what it MEANS is not. This maps one to the other, and the generator warns on a gate it cannot map.
+# An artifact's NAME must not be the name of a skill, a checker or a hook: every node is keyed by name
+# alone, so a shared one merges two nodes. The generator refuses to write the graph if it happens
+# (NameCollision in tools/generate_harness_graph.py). Rename the artifact, never the other one.
+artifacts:
+  ? "^\\.claude/skills/|^docs/a2mc_reference/skills_catalog\\.md$|^AGENTS\\.md$|^tools/|^scripts/|^CLAUDE\\.md$|^README\\.md$"
+  : [skill, "A skill: the procedure for one kind of work."]
+  ? "^(rag/graphs/|rag/data/curated_relationships|rag/graph_builder\\.py|models/[^/]+/curated_seed\\.yaml|scripts/build_.*rag.*\\.py)"
+  : [rag-index, "The RAG/GraphRAG index and its curated overlay."]
+  "^(\\.claude/skills/|AGENTS\\.md$)": [agent-surface, "The shipped agent surface: the contract plus the skills."]
+  "(/memory/logs/|^memory/dev_logs)": [dev-log, "A development log. The engineering record, never synced."]
+  "^memory/dev_logs": [dev-log, "A development log. The engineering record, never synced."]
+  "^(use_cases/.+/memory/logs/|memory/dev_logs)": [dev-log, "A development log. The engineering record, never synced."]
+  "^use_cases/.+/memory/logs/[0-9]{8}[a-z]+_phase[0-9]+_.+\\.md$": [phase-log, "A phase log under a case. That phase's own analysis."]
+  "/reports/": [report, "A report written for a zero-context human reader."]
+  "^use_cases/[^/]+/(config/calibration_rounds\\.yaml|memory/model_evolution/)": [model-evolution-record, "A record of changing a model's own source."]
+  "^memory/(dev_logs|ana_logs)": [dev-log, "A development log. The engineering record, never synced."]
+  "^use_cases/.+/memory/logs/.+\\.md$": [phase-log, "A phase log under a case. That phase's own analysis."]
+  "^use_cases/[^/]+/reports/.+\\.md$": [report, "A report written for a zero-context human reader."]
+  "^\\.claude_memory/": [memory, "A cross-session memory in the git-tracked bucket."]
+  "^\\.claude/skills/[^/]+/SKILL\\.md$": [skill, "A skill: the procedure for one kind of work."]
+  "^(CLAUDE\\.md|memory/a2mc_development_history\\.md)$": [version, "The version header and its changelog entry."]
+  "^use_cases/.+/memory/model_evolution/.+\\.md$": [model-evolution-record, "A record of changing a model's own source."]
+  "^rag/": [rag-index, "The RAG/GraphRAG index and its curated overlay."]
+  "^(tools|tests)/.*\\.(py|sh)$": [tool-source, "A new checker or test, which ships the moment it is committed."]
+  "^use_cases/[^/]+/": [case-state, "A case's round state, board and cycle reports."]
+  "^(use_cases/[^/]+/parameters|models/[^/]+/reference_bounds)/.+\\.csv$": [param-bounds, "Parameter bounds and where each came from."]
+
+  # Surfaced on 2026-09-25 when the hook parse was corrected. Each of these five checks HAD a gate
+  # all along; the parser could not see it, so each read as ungated and nothing asked what it
+  # governed. Five artifacts were therefore missing from this map rather than from the harness.
+  "^phases/": [phase-script, "A phase script, and that phase's own CLAUDE.md."]
+  "^CLAUDE\\.md$": [version, "The version header and its changelog entry."]
+  "^use_cases/([^/]*)/": [case-state, "A case's round state, board and cycle reports."]
+  "\\.(py|sh)$": [source-note, "What a script's own comments may say, and what belongs in a log instead."]
+  # Check 10 since v2.677: the extractor's code (run templates, git hooks and a case's run files as well
+  # as .sh and .py), so a name written in any of them is looked up in the configuration graph.
+  "\\.(sh|py|tmpl)$|^\\.githooks/|^use_cases/[^/]+/(config|case_template|scripts)/": [config-wiring, "A config variable and the layers that must declare it."]
+  ? "^\\.claude/skills/[^/]+/SKILL\\.md$|^\\.githooks/pre-commit$|^\\.claude/hooks/|^docs/a2mc_graph/.*\\.yaml$"
+  : [harness-graph, "The generated skill and harness graphs -- regenerated, never hand-edited."]
+  # Check 27's second block since v2.677: the inputs of the configuration graphs. Its content trigger
+  # (a staged code line naming A2MC_) is not a path gate and is not mapped.
+  ? "^docs/a2mc_graph(_private)?/config_|^models/([^/]+/spec|base|registry)\\.py$|^tools/(config_graph|generate_config_graph|retired_names|generate_harness_graph)\\.py$|^scripts/sync_adapterkit_to_public\\.sh$"
+  : [configuration-graph, "The generated configuration graphs and cards -- regenerated, never hand-edited."]
+  # Check 28 since 2026-10-06: every harness component, so one node for all six kinds rather than
+  # forcing the gate onto `skill`. The key is the hook's gate VERBATIM -- the generator matches it
+  # as an exact string, and a gate it cannot map silently loses its edge.
+  ? "^\\.claude/skills/[^/]+/SKILL\\.md$|^\\.githooks/|^\\.claude/hooks/|^\\.claude/settings\\.json$|^a2mc(_noncime)?_config\\.sh$|^tools/[^/]+\\.py$"
+  : [harness, "A harness component: a skill, a git or agent hook, a checker, the settings file, or a machine config."]
+  # Check 37 since 2026-10-23: the settings file alone. The same `harness` node, since the settings file
+  # is one of its six kinds.
+  "^\\.claude/settings\\.json$": [harness, "A harness component: a skill, a git or agent hook, a checker, the settings file, or a machine config."]
+  # Mapped 2026-10-27 (checker-wiring task T3.6): checks 29 and 32 to 36 had gates the graph could not
+  # place, queued in TODO.md since 2026-10-23, and checks 38 and 39 are new that day.
+  "^\\.claude_memory/|^\\.claude/hooks/|^\\.githooks/|^tools/[^/]+\\.py$": [memory, "A cross-session memory in the git-tracked bucket."]
+  "^use_cases/[^/]+/(scripts|case_template)/": [case-template, "A case's script templates and run files, and the indexes that list them."]
+  "^use_cases/[^/]+/memory/phase_results/.+\\.(py|sh)$": [phase-results, "A phase's results folder: its figures, captions, scripts and data, paired with its log."]
+  ? "^(docs/[^/]+-knowledge-base/|models/[^/]+/curated_seed|rag/(milestones\\.json|graphs/|metadata/|chroma_db/))"
+  : [knowledge-base, "A model's knowledge base, and the README recording which model commit it describes."]
+  "^(rag/graphs/[^/]+\\.json|docs/[^/]+/graph_html/)": [rag-index, "The RAG/GraphRAG index and its curated overlay."]
+  "^use_cases/[^/]+/memory/phase_results/.+(\\.png|\\.caption\\.md|_caption\\.md|/(NOTES|README|CAPTIONS)\\.md)$": [phase-results, "A phase's results folder: its figures, captions, scripts and data, paired with its log."]
+  "^use_cases/[^/]+/memory/(logs|model_evolution|phase_results)/": [phase-results, "A phase's results folder: its figures, captions, scripts and data, paired with its log."]
+  "\\.(md|sh|py)$": [live-doc, "A live document's statements, checked against the registry of retired claims."]
+  # Checks 40 and 41 (checker-wiring WAVE 4): the citations in each adapter model's curated seed.
+  "^models/ecosim/curated_seed\\.yaml$": [knowledge-base, "A model's knowledge base, and the README recording which model commit it describes."]
+  "^models/pflotran/curated_seed\\.yaml$": [knowledge-base, "A model's knowledge base, and the README recording which model commit it describes."]
+  # Check 42 (knowledge-base update plan, P1): nothing the committed graph or index holds is lost.
+  "^rag/graphs/[^/]+\\.json$|^rag/chroma_db/[^/]+/chroma\\.sqlite3$": [knowledge-base, "A model's knowledge base, and the README recording which model commit it describes."]
+  # Check 43 (knowledge-base update plan, P4): every milestone patch carries a tagged golden query.
+  "^rag/(milestones\\.json|golden_queries\\.yaml)$": [knowledge-base, "A model's knowledge base, and the README recording which model commit it describes."]
+  # Check 44 (checker-wiring WAVE 5): every parameter a staged EcoSIM parameter list tests is in the knowledge base.
+  "^use_cases/EcoSIM_[^/]+/parameters/[^/]*param_list[^/]*\\.csv$": [param-bounds, "Parameter bounds and where each came from."]
+  # Check 45 (checker-wiring WAVE 6): a staged watcher state file's heartbeat and terminal claim.
+  "^use_cases/.+\\.json$": [case-state, "A case's round state, board and cycle reports."]
+  # Check 46 (checker-wiring WAVE 7): each figure a staged report embeds cites its producing script.
+  "^use_cases/[^/]+/reports/": [report, "A report written for a zero-context human reader."]
+
+# The agent-side hooks. These fire while the agent WORKS rather than at commit, so they catch a
+# thing before it is written instead of refusing it afterwards. Derived list, curated meaning.
+agent_hooks:
+  block-ai-attribution: "Refuses an AI attribution line as it is being written."
+  block-forbidden-writes: "Refuses a write outside home, per the machine's hard rule."
+  block-recursive-traversal: "Refuses an unbounded search of a shared filesystem."
+  remind-memory-bucket: "Fires when a memory is written, not when it is committed."
+  remind-arm-monitoring: "Fires when an ensemble is launched and nothing is watching it."
+  remind-calibration-discipline: "Fires at the per-cycle definition of done."
+  remind-setup-stage: "Fires when a setup stage looks finished and is not."
+  remind-read-script-before-run: "Before a script is run, shows its side effects read from the code; before it is edited, fires if it was not read in full."
+  require-read-and-skill-before-write: "Refuses an edit of a script not read in full, and a write into a skill-governed path before its skill is loaded, through a write tool or a plain shell redirection, tee or sed -i."
+  remind-existing-tools: "Before a new script is written, names the indexed tools with a similar name or purpose."
+  session-start: "Prints the board, the state and what is not wired."
+  greet-on-setup: "First contact in a clone that has never been set up."
+
+# What each agent hook guards. Curated: a hook's subject is in its prose, not its path.
+agent_hook_edges:
+  - [block-ai-attribution, version, guards, "no attribution in a commit"]
+  - [remind-memory-bucket, memory, guards, "at write time, not commit time"]
+  - [remind-calibration-discipline, case-state, guards, "per-cycle done"]
+  - [remind-calibration-discipline, phase-results, guards, "a results folder with no log"]
+  - [remind-arm-monitoring, case-state, guards, "a launch with no watcher"]
+  - [session-start, case-state, guards, "orient before acting"]
+  - [block-forbidden-writes, tool-source, guards, "no write outside home"]
+  - [block-recursive-traversal, tool-source, guards, "no unbounded search"]
+  - [greet-on-setup, case-state, guards, "first contact in a new clone"]
+  - [remind-setup-stage, case-state, guards, "a stage that only looks finished"]
+  - [remind-read-script-before-run, tool-source, guards, "show a script's effects before a run; read it before an edit"]
+  - [remind-existing-tools, tool-source, guards, "an existing tool is seen before a new script is written"]
+  - [require-read-and-skill-before-write, tool-source, guards, "no edit of an unread script; no governed write before its skill"]
+
+# The part worth demonstrating: two checkers that verify ONE link from opposite ends. Neither
+# alone catches a pointer that resolves to a real file containing none of the content.
+reciprocal:
+  - [check_log_conformance, check_memory_bucket, binds,
+     "a log names the memory it wrote; the memory names the log back"]
+  - [check_skill_claims, skill, binds,
+     "a log claiming a skill is checked against the session transcript"]
+
+# Nodes that exist to make the picture readable, with no gate of their own.
+extra_nodes:
+  pre-commit: [calibration, "The git hook. Its numbered checks refuse the commit."]

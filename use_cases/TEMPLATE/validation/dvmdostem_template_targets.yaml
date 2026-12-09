@@ -1,0 +1,71 @@
+# =============================================================================
+# DVM-DOS-TEM validation targets TEMPLATE — becomes use_cases/DVM-DOS-TEM_<Case>/validation/targets.yaml
+# =============================================================================
+# MODEL-SPECIFIC, SITE-AGNOSTIC. Every value below is a placeholder; the STRUCTURE is the model's.
+#
+# HOW A DVM-DOS-TEM TARGET IS WRITTEN (models/dvmdostem/backend.py reads these fields):
+#
+#   variable     the output variable, a Name of config/output_spec.csv (GPP, NPP, VEGC, SHLWC, ...).
+#                It must be SWITCHED ON in the case's own config/output_spec.csv, at the tape's
+#                time step: `scripts/validate_dvmdostem_ensemble.py --targets-file` checks this.
+#   tape         REQUIRED. The file the variable is read from: <yearly|monthly|daily>_<stage>,
+#                stage one of pr, eq, sp, tr, sc (pre-run, equilibrium, spin-up, transient,
+#                scenario). A calibration to equilibrium reads `yearly_eq`. There is no default.
+#   pft          the plant type, 1 to 10 (the model's PFT0 to PFT9). Omit to SUM over plant types.
+#   compartment  leaf, stem or root, for a variable written by compartment (VEGC, VEGNSTR).
+#                Omit to SUM over compartments.
+#   layer        the soil layer, 1-based, for a variable written by layer. Required for those.
+#   window       [first, last] time-step indices of the tape, inclusive; negative counts from
+#                the end, so [-10, -1] is the last ten steps. With `reduce`: mean, last or max.
+#   time         one time-step index, instead of window and reduce (-1 is the last).
+#   observed     the measured value, in the variable's own units as the model writes them
+#                (config/output_spec.csv gives each variable's units; fluxes are per time step).
+#
+# CALIBRATION DATA ONLY: a series kept for comparison and not scored does not belong here.
+# Raw observation files go in validation/data/.
+# =============================================================================
+
+site: MySite
+model: dvmdostem
+observation_source: "[Source/Citation of the observations]"
+observation_period: "[the period the observations represent]"
+
+grouping_axis: pft           # the plant type within the case's community type
+
+cost_config:
+  error_method: relative_error
+  aggregation_method: rmsre
+  tolerance: 0.25
+  tolerance_type: relative
+
+targets:
+
+  gpp_pft1:
+    variable: GPP
+    pft: 1
+    tape: yearly_eq
+    window: [-10, -1]
+    reduce: mean
+    observed: null             # [g C m-2 yr-1] the measured value; null until it is known
+    units: "g C m-2 yr-1"
+    description: "[what was measured, and where the number comes from]"
+
+  vegc_leaf_pft1:
+    variable: VEGC
+    pft: 1
+    compartment: leaf
+    tape: yearly_eq
+    window: [-10, -1]
+    reduce: mean
+    observed: null             # [g C m-2]
+    units: "g C m-2"
+    description: "[what was measured, and where the number comes from]"
+
+  shallow_soil_c:
+    variable: SHLWC
+    tape: yearly_eq
+    window: [-10, -1]
+    reduce: mean
+    observed: null             # [g C m-2]
+    units: "g C m-2"
+    description: "[what was measured, and where the number comes from]"

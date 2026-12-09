@@ -1,0 +1,116 @@
+# A2MC Adapter-Kit Modeler Questionnaire: DVM-DOS-TEM
+# ============================================================================
+# STATUS: DRAFT, written by the agent on 2026-11-20 at the PI's request, from the model source at
+# commit a0d37bcb, the adapter's README (models/dvmdostem/README.md, "the seven questions"), its
+# build guide (models/dvmdostem/BUILD.md) and the first case's runs (use_cases/DVM-DOS-TEM_EML/).
+# No modeler filled this; the model was onboarded from its source and the developers' recipe.
+# Every field below either says where its answer came from or is marked
+#   TO CONFIRM (PI)   a value only the PI or the developers can give; left null.
+# Confirm or correct each field, then change STATUS to CONFIRMED with the date and who confirmed it.
+#
+# Template: templates/modeler_questionnaire.yaml (guide: docs/a2mc_reference/modeler_questionnaire.md).
+# Legend for support level, as in the template:
+#   [supported] handled directly; [supported/code] needs code (written for this adapter);
+#   [planned] on the roadmap; [unsupported] cannot run with current A2MC.
+# ============================================================================
+
+model:
+  name: "dvmdostem"
+  display_name: "DVM-DOS-TEM (Dynamic Vegetation, Dynamic Organic Soil, Terrestrial Ecosystem Model)"
+  description: >-
+    A process-based terrestrial ecosystem model for high-latitude ecosystems that simulates vegetation and
+    soil carbon and nitrogen per plant type and compartment, with dynamic organic soil layers, soil thermal
+    and hydrological processes including permafrost, and fire, run per pixel and community type.
+  # Source: models/dvmdostem/README.md and the model's own documentation in the checkout.
+  domain_tags: [land-surface, ecosystem, vegetation, soil, biogeochemistry, permafrost]
+
+
+# ----------------------------------------------------------------------------
+# Section A — Source code, build, and version
+# ----------------------------------------------------------------------------
+source:
+  hosting: public_git                       # [supported]
+  repo_url: "https://github.com/uaf-arctic-eco-modeling/dvm-dos-tem"   # the checkout's origin remote
+  pinned_commit: "a0d37bcb"                 # milestone dvmdostem-a0d37bcb in rag/milestones.json
+  build_status: build_docs                  # [supported] built on Perlmutter from the developers' instructions (BUILD.md)
+  build_system:
+    primary: make                           # [supported] plain Makefile (README question 1)
+    primary_language: "C++11"               # sources src/*.cpp, headers include/*.h; links NetCDF, Boost, jsoncpp, LAPACKE
+
+
+# ----------------------------------------------------------------------------
+# Section B — Parameter file & output specification
+# ----------------------------------------------------------------------------
+parameters:
+  format: custom                            # [supported/code] fixed-order text, read by POSITION; parser written (models/dvmdostem/parameter_parser.py)
+  default_file_path: "parameters/"          # a folder of eight files cmt_*.txt, one block per community type (README question 3)
+  layout: multiple_files                    # [supported]
+  modification_method: in_place_edit        # [supported] a value is edited in place in the case workspace's copy; no line added, dropped or moved
+
+
+outputs:
+  format: netcdf                            # [supported]
+  pattern: "output/<VARIABLE>_<yearly|monthly|daily>_<stage>.nc"   # one file per variable, time step and stage (README question 4)
+  spatial_layout: site_level                # [supported] one pixel per case (run-mask.nc)
+  temporal_resolution: annual               # [supported] the case scores yearly equilibrium-stage outputs; monthly is available per variable in config/output_spec.csv
+
+
+# ----------------------------------------------------------------------------
+# Section C — Run environment
+# ----------------------------------------------------------------------------
+runtime:
+  template: hpc_standalone                  # [supported] models/dvmdostem/runtemplates/hpc_standalone.sh.tmpl
+  single_case_walltime: under_1hour         # [supported] the case's 1,000-year equilibrium cases took 506 to 1,157 s each, packed six to a node (testing log 20261119r, variant_run_times.txt)
+  ensemble_strategy: manual_parallel        # [supported] the case's node-packed launcher (case_template/submit_ensemble_packed.sh), submitted as a job array of nodes
+  reference_run_script: "models/dvmdostem/runtemplates/hpc_standalone.sh.tmpl"
+
+
+# ----------------------------------------------------------------------------
+# Section D — Calibration setup
+# ----------------------------------------------------------------------------
+calibration:
+  validation_data_source: literature_values # closest choice: the developers' own calibration targets for community type 21
+                                            # (pyddt/src/pyddt/calibration/calibration_targets.py), which carry no uncertainty or citation
+  site: "Eight Mile Lake (EML), interior Alaska, near Healy; community type 21, EML tussock tundra; one pixel of demo-data/crujra-v2.5_cmip6_EML_4x3"
+  num_targets: xlarge                       # 52 scored targets (use_cases/DVM-DOS-TEM_EML/validation/targets.yaml)
+  error_metrics: [re]                       # the round's cost is the RMS of the relative errors over the scored targets
+  num_parameters: medium                    # 58 in round 1 (use_cases/DVM-DOS-TEM_EML/parameters/dvmdostem_eml_param_list.csv)
+  sensitivity_method: morris                # 20 trajectories, 8 levels, 1,180 cases plus the baseline
+
+
+# ----------------------------------------------------------------------------
+# Section E — Resources, urgency, and AI preferences
+# ----------------------------------------------------------------------------
+resources:
+  hpc_budget: null                          # TO CONFIRM (PI): small, medium, large or xlarge
+  domain_expert_time: null                  # TO CONFIRM (PI): half_day, one_to_three or week_plus
+  urgency: null                             # TO CONFIRM (PI): under_1month, 1to3_months, 3to6_months or flexible
+
+
+ai:
+  provider: null                            # TO CONFIRM (PI): anthropic, openai, cborg or no_pref (the machine config defaults to cborg)
+  model_override: ""
+
+
+# ----------------------------------------------------------------------------
+# Section F — Anything else
+# ----------------------------------------------------------------------------
+notes:
+  free_text: |
+    Learned from the source and the first case's runs, for whoever confirms this draft:
+    - Parameters are read by POSITION: the k-th data line of a block is the k-th variable the reader
+      assigns, and the label in a line's comment is never checked (src/CohortLookup.cpp). Never add, drop
+      or reorder a line.
+    - The community type is not in the workspace: each run forces it with --force-cmt, overriding the
+      dataset's vegetation map.
+    - A variable is written only if config/output_spec.csv switches it on, at the finest time step listed.
+    - The executable exits 0 even when a pixel fails; the verdict is output/run_status.nc (100 ran to the end).
+    - calibration-IO.caldata_tree_loc needs no setting: only the deprecated calibration mode (--cal-mode)
+      uses it, and A2MC runs never pass that flag (confirmed by the model's developers, 2026-12).
+    - The three cpart values of a plant type must sum to one and match its initvegc shares to 0.1 percent,
+      or the run stops at start-up.
+    - Found in calibration (DVM-DOS-TEM_EML round 1): raising stem or root maintenance respiration empties
+      a stock with small turnover rather than raising the plant's respiration; for the shrubs and forbs of
+      community type 21 the developers' unlimited NPP at half unlimited GPP is held together with the
+      carbon stock targets by no ensemble case and not by the shipped parameters; total ecosystem nitrogen
+      rises in every equilibrium run, a question queued for the developers.

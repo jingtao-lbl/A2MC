@@ -2272,3 +2272,52 @@ def test_propose_batch_refuses_inputs_it_cannot_search_over(case):
     model, ts, lower, upper, X, V, viable, q, extra = _refusal_call(case)
     with pytest.raises(ValueError, match=_REFUSALS[case]):
         propose_batch(model, ts, lower, upper, X, V, viable, q=q, n_cand=64, **extra)
+
+
+# -----------------------------------------------------------------------------
+# P(feasible): the quantity stage S4's PLATEAU rule reads
+# -----------------------------------------------------------------------------
+
+@_quiet
+def test_p_feasible_is_p_viable_times_each_targets_band_probability():
+    """Recomputed independently from the posterior: inside the box problem's feasible box it is
+    high, far from it it is near zero, and it is never above P(viable)."""
+    ts, spec = _box_problem()
+    X = np.random.default_rng(0).random((80, 2))
+    model = _fit_gp(spec, X, _box_f(X))
+    U = np.array([[0.75, 0.25], [0.1, 0.9], [0.5, 0.5]])
+    sc = score_candidates(model, ts, U, [0, 0], [1, 1], 1.0)
+    mu, sd = model.posterior(U)
+    transforms = [t.transform for t in spec.targets]
+    sdf = np.maximum(sd, sd_floor(ts, transforms)[None, :])
+    ref = np.array(sc["p_viable"], dtype=float)
+    for j, (t, tr) in enumerate(zip(ts, transforms)):
+        ref = ref * band_probability(mu[:, j], sdf[:, j], t.observed * (1 - t.uncertainty),
+                                     t.observed * (1 + t.uncertainty), tr)
+    np.testing.assert_allclose(sc["p_feasible"], ref, rtol=1e-12, atol=0)
+    assert sc["p_feasible"][0] > 0.2, sc["p_feasible"]
+    assert sc["p_feasible"][1] < 1e-3, sc["p_feasible"]
+    assert np.all(sc["p_feasible"] <= sc["p_viable"] + 1e-15)
+
+
+@_quiet
+def test_p_feasible_stays_near_zero_when_a_target_cannot_be_met_and_is_recorded_by_propose_batch():
+    """y2 >= 3 against a band around 1 (the interior problem): no candidate is feasible, so the
+    maximum the diagnostics record must be near zero; on the box problem it must not be."""
+    ts, spec = _interior_problem()
+    X = np.random.default_rng(1).random((40, 2))
+    Y = _interior_f(X)
+    model = _fit_gp(spec, X, Y)
+    prop = propose_batch(model, ts, [0, 0], [1, 1], X, _V(Y, ts), np.ones(40, bool), q=3,
+                         n_cand=512, seed=0)
+    rec = prop.diagnostics["p_feasible"]
+    assert rec["max_any"] < 1e-3 and rec["max_admissible"] < 1e-3, rec
+
+    ts, spec = _box_problem()
+    X = np.random.default_rng(2).random((80, 2))
+    Y = _box_f(X)
+    model = _fit_gp(spec, X, Y)
+    prop = propose_batch(model, ts, [0, 0], [1, 1], X, _V(Y, ts), np.ones(80, bool), q=3,
+                         n_cand=512, seed=0)
+    rec = prop.diagnostics["p_feasible"]
+    assert rec["max_admissible"] > 0.2 and rec["max_any"] >= rec["max_admissible"], rec

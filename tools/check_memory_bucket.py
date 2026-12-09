@@ -27,7 +27,7 @@ VISIBILITY = {"private", "public"}
 SCOPE = {"fates", "elm", "elm-fates", "ecosim", "ats", "modeling", "hpc", "a2mc", "process"}
 TYPE = {"user", "feedback", "project", "reference"}
 # Personal host paths that must never appear in a visibility: public memory.
-PERSONAL = re.compile(r"~|/global/homes/|/global/cfs/cdirs/|/pscratch/|/dvs_ro/cfs/")
+PERSONAL = re.compile(r"/Users/jingtao|/global/homes/|/global/cfs/cdirs/|/pscratch/|/dvs_ro/cfs/")
 
 SKIP = {"MEMORY.md", "CLAUDE.md"}
 

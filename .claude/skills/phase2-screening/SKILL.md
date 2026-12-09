@@ -31,21 +31,35 @@ whole-ensemble biomass-vs-targets time-series comparison figure → routed to `p
 
 > **Before designing or interpreting anything here, hold the MECHANISM NETWORK, not one or two parameters.** At calibration stage the model KB is assumed well-built, so it is where you START and it usually hands you the citation -- it does NOT replace verifying in source: query ALL FIVE surfaces (codebase wiki, RAG index, **knowledge graph**, MODEL-level and SITE-level `gained_knowledge/`) plus the case's own parameter list, pull `parameter -> controls -> mechanism -> affects -> output` for the **scored** variables and the `depends_on` couplings among anything you intend to move together, and only then confirm in source. Needing source to LEARN rather than to CONFIRM means a KB gap, which is a build task. [[feedback_full_mechanism_picture_before_designing_an_experiment]]
 
-## Step 1 — rank the ensemble (reads existing extracted outputs — no new simulations)
+## Step 1 — rank the ensemble from the Phase 1 Y matrix (no new simulations)
 
-`phases/phase2_screening/screen_ensemble.py --data-dir $A2MC_EXTRACTED_DATA --top-n 100`. Per-target
-relative error → composite RMSRE via `tools/optimize_function.py` / `tools/cost_functions.py`
-(shared `tools/evaluate_case.py`); counts targets within tolerance (default ±20%). Outputs ranked
-indices, composite cost, per-target errors, `n_satisfied`.
+Phase 1 already reduced every case to one number per target. `scripts/extract_flat_ensemble_targets.py` writes the Y matrix (`case`, `status`, then one column per target), and each value is that target's own `reduce` over its own window, computed by `tools/model_evaluate_case.evaluate_model_case`, the same code that scores a single case. Ranking therefore reads no model output, and one script serves every model: **`tools/screen_model_ensemble.py`**. Run it in place, with `--out-dir` set to this phase's `phase_results/{stem}/`:
 
-> **Footgun — `--max-case-num` contamination guard.** When experiment cases (e.g. `_exp` / #5001+)
-> share the extract dir with the Morris ensemble, pass `--max-case-num 4890` so screening ranks
-> only the ensemble. Without it, foreign cases inflate the top-N. (Same guard the
-> `compare-calibration-rounds` cap enforces.)
+```bash
+source use_cases/<Model>_<Case>/config/<site>_config.sh && \
+~/a2mc_env/bin/python tools/screen_model_ensemble.py --y <Y_matrix.csv> --label R<N> \
+    --out-dir use_cases/<Model>_<Case>/memory/phase_results/<stem> [--band tolerance] [--cost-exclude <target>] \
+    [--design "$A2MC_ENSEMBLE_MATRIX_FILE" --problem "$A2MC_SALIB_PROBLEM_FILE" --block-size <parameters + 1>]
+```
 
-> **Footgun — index vs case number.** Screening `Set_ID`/indices can be *position+1*, not the real
-> case number. Use the JSON `best_case_num` + the `_results.txt` `Sim_` columns, not the indices
-> file, before quoting a "best case" (see `diagnose-forensics`).
+It takes every input from the targets file or the command line: the targets and observations, the per-target error and the aggregate (`cost_config.error_method` and `aggregation_method`, evaluated by `compute_snapshot_cost` in `tools/cost_functions.py`), and each target's acceptance band, from the target's own relative `uncertainty` (`--band uncertainty`, the default) or from `cost_config.tolerance` (`--band tolerance`). It never falls back to a default band: a scored target with no band of the chosen kind stops the run. It scores only `COMPLETED` rows with every scored target finite and counts the rest by status and by `SCORE_ERROR:` label; reports a `scored: false` or `track:` entry without aggregating it; keeps a `--cost-exclude` target banded but out of the cost; reports the base case (`--base-case`, default 0, the materializer's `--baseline-index` default; `--no-base` for a design without one) and never ranks it; and ranks twice, by the aggregate cost and by the distance outside the bands, because a good average can hide a failing target. It writes the ranked CSV, a summary JSON, the top-N case lists for the next phase and a whole-ensemble figure of every case's signed error per target. Given the round's design matrix (`--design`) and its SALib problem file (`--problem`, the names and bounds in column order), it also writes where the leading cases sit inside each parameter's bounds, the Step 2 edge-parameter read: `<label>_parameter_positions.csv` and its figure. Pass both explicitly, for the round whose Y matrix is being ranked; a sourced config points at its current round's matrix, which may not be this one. **For a Morris design pass `--block-size <parameters + 1>`**, so the cases are the best of each trajectory: the lowest-cost cases of a Morris design are mostly neighbours on one trajectory and agree on every parameter by construction. A parameter is reported at an edge when at least `--edge-share` (default 0.5) of those cases sit within `--edge-margin` (default 0.1) of the same bound; the CSV keeps each parameter's mean position and spread, so a lean toward a bound that falls short of that is still visible.
+
+| model | how a case has run it |
+|---|---|
+| **EcoSIM** | as is: `--band uncertainty` where each target carries its own (EcoSIM_TeRaCON), `--band tolerance` where the case counts a target met within `cost_config.tolerance` (EcoSIM_Lusignan round 2) |
+| **PFLOTRAN** | `--cost-exclude hydrograph --no-base` (PFLOTRAN_miniLEO): that target's Y value is already a normalised RMSE against an observed 1.0, so it is banded but not costed a second time, and the design has no case 0 |
+| **DVM-DOS-TEM** | as is, `--band tolerance` (DVM-DOS-TEM_EML) |
+| **ATS** | not yet run on a case |
+
+Checked against four rounds that had ranked with scripts of their own: it reproduced EcoSIM_TeRaCON round 1's top ten, base-case cost and count of cases beating the base, the case at every rank of EcoSIM_Lusignan round 2 (8,179) and of PFLOTRAN_miniLEO round 1 (3,955), and DVM-DOS-TEM_EML round 1's top 10, 50 and 100, its order differing only between cases of exactly equal cost.
+
+**When a model or a case needs different handling, copy the tool and adapt the copy**: into `use_cases/<Model>_template/scripts/` when every case of that model needs it, into this phase's `phase_results/{stem}/` when one case does. The copy's docstring says `Template: tools/screen_model_ensemble.py`, which pre-commit check 33 (`tools/check_script_provenance.py`) accepts. Do not edit the tool for one model.
+
+> **Do not use `phases/phase2_screening/screen_ensemble.py` for these models.** It is the online orchestrator's screener for the built-in FATES path. Two adapter cases ran it only as a cross-check: PFLOTRAN_miniLEO to verify its adapter branch, and DVM-DOS-TEM_EML round 1 after three fixes to it, where it agreed with the Y-matrix ranking. That branch re-reads every tape and hands each target to the reducer without its `pfts`, `subtract`, `window_years` or `start_year`, so a target that uses them is not scored as its targets file defines it.
+
+> **Footgun — choose the band source and say which.** Cases have used both: EcoSIM_TeRaCON's bands are each target's own `uncertainty` and it has no `tolerance`, while EcoSIM_Lusignan round 2 counted a target met within `cost_config.tolerance`. The two give different "targets met" counts on the same ensemble. The summary JSON records the source (`band_source`); quote it with the count.
+
+> **Footgun — a case in two Y matrices.** A round extracted in parts passes each with `--y`. A case that appears twice must carry the same values, and the tool refuses otherwise rather than picking one.
 
 ## Step 1b — plot the whole-ensemble biomass-vs-targets comparison (REQUIRED, esp. TIME SERIES)
 
@@ -81,14 +95,9 @@ gets a caption + plain-finding line in the log ([[feedback_figures_over_tables_o
 > `scripts/extract_and_plot_adapter_ensemble.py` (instead of `plot_ensemble_cases.py`, which is SZPF/
 > ADSP-RGSP-TRANS-specific). It overlays every case's annual-peak pool trajectory on a log axis —
 > **highlighting cases that ESTABLISH** (>= `--establish-frac` × `--target-value` in the window) + an
-> optional reference tape + the target line — and writes the per-case CSV/npz. The ranking itself
-> (Step 1) already dispatches through the backend: `screen_ensemble`'s backend branch discovers
-> completed run subdirs and extracts via `backend.extract_history_variables` + `model_evaluate_case.reduce_target`
-> (masking model spval → NaN), so `--data-dir $A2MC_OUTPUT_DIR` on an adapter model just works. EcoSIM R1 (`20260716a`).
+> optional reference tape + the target line — and writes the per-case CSV/npz. EcoSIM R1 (`20260716a`).
 >
-> **PFLOTRAN: Step 1 dispatches, Step 1b does not.** `screen_ensemble.py`'s backend branch keys on
-> `$A2MC_MODEL` (`:333-342`), so the RANKING covers any registered adapter. The Step-1b FIGURE does
-> not: both `plot_ensemble_cases.py` (SZPF + ADSP/RGSP/TRANS) and
+> **PFLOTRAN: no Step-1b driver.** Both `plot_ensemble_cases.py` (SZPF + ADSP/RGSP/TRANS) and
 > `extract_and_plot_adapter_ensemble.py` (per-PFT carbon pools, establishment) assume a vegetation
 > model. For miniLEO the equivalent whole-ensemble view is every case's **outflow concentration and
 > hydrograph over the scored window**, against the observation bands — written into
@@ -108,9 +117,10 @@ gets a caption + plain-finding line in the log ([[feedback_figures_over_tables_o
 
 Mirror `analyze_screening_results`: **pft_performance** (cases within uncertainty, quality),
 **target_bias** (UNDEREST/OVEREST + consistency), **edge_parameters** (top cases pinned at bounds),
-**pft_tradeoffs** (shared-parameter conflicts), **priority_targets** for diagnosis. Complementary top-N
-panel: `phases/phase2_screening/compare_biomass_topcases.py --top-n 50` (top-N biomass vs targets; a
-focused zoom on the leaders that complements the Step-1b whole-ensemble figure).
+**pft_tradeoffs** (shared-parameter conflicts), **priority_targets** for diagnosis. For an adapter model the edge parameters are Step 1's parameter-position table and figure. Complementary top-N
+panel, FATES only: `phases/phase2_screening/compare_biomass_topcases.py --top-n 50` (top-N biomass vs
+targets). For an adapter model the top-N view is the `--cases` filter on the Step-1b figure, fed the
+top-N list Step 1 wrote.
 
 ## Step 3 — log and route
 

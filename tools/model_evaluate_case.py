@@ -30,7 +30,8 @@ Target spec (one dict per target):
     window     : [lo, hi] 0-based inclusive index range for a series-snapshot
     reduce     : "last" | "mean" | "max" (window only; default "mean")
     observed   : observed value
-    weight     : optional (default 1.0)
+    weight     : optional (default 1.0). The target's weight in ``total_cost``, passed to the
+                 aggregation; a finite number greater than 0, else a ValueError naming the target.
     scored     : optional (default true). ``false`` marks a GUARD: it is reduced and
                  returned in the errors and simulated values like any target, but it
                  does not enter ``total_cost``.
@@ -79,9 +80,13 @@ def _resolve_backend(model: Optional[str] = None, backend: Optional[Any] = None)
 # reduce_target dispatches these to backend.reduce_ecosystem (each adapter implements its
 # own; there is no model-agnostic default). The generic keywords are max/mean/last.
 ECOSYSTEM_REDUCES = frozenset({
-    "sum_pft_peak", "growing_season_mean_abs", "growing_season_daytime_mean_abs",
-    "annual", "depth_integral", "year_end", "season_sum",
+    "sum_pft_peak", "sum_pft_season_mean", "growing_season_mean_abs",
+    "growing_season_daytime_mean_abs", "annual", "depth_integral", "year_end", "season_sum",
 })
+
+# The ecosystem reduces that SUM plant-type slots and so read a target's `pfts` and `subtract`
+# (EcoSIM's backend). `tools/validate_model_targets.py` reads this set rather than listing them.
+PFT_SUM_REDUCES = frozenset({"sum_pft_peak", "sum_pft_season_mean"})
 
 # NB `year_end` MUST be listed above, not merely implemented in the backend. A reduce keyword
 # missing from this set does not error — it falls through to the snapshot path at the end of
@@ -157,8 +162,16 @@ def evaluate_model_case(
     and scores through the shared ``compute_snapshot_cost`` so every model uses
     the identical cost layer.
 
+    Each target's ``weight`` (1.0 when it declares none) weights its error in ``total_cost``
+    under every aggregation that takes weights (``rmsre``, ``rms``, ``mean``,
+    ``weighted_mean``, ``sum``; ``max`` ignores them). A weight that is not a finite number
+    greater than 0 is refused before any history is read.
+
     Returns ``(total_cost, per_target_errors, simulated_values)``.
     """
+    from tools.cost_functions import compute_snapshot_cost, target_weight
+    weights = {t["name"]: target_weight(t["name"], t) for t in targets}
+
     backend = _resolve_backend(model, backend)
 
     # ecosystem targets like plant_C = [SHOOT_C_pft, Root_C_pft]) and picking up the
@@ -169,12 +182,16 @@ def evaluate_model_case(
     # one history tape (e.g. EcoSIM's hourly "h1" second tape, wired for a sub-daily-window
     # target -- see growing_season_daytime_mean_abs) gets one extract call per tape, merged.
     # A denominator that is not extracted here would surface as a KeyError deep inside the
-    # backend's reduce.
+    # backend's reduce. The same holds for `subtract` (a name or list of names an ecosystem reduce
+    # such as EcoSIM's sum_pft_peak subtracts from the summed `variable`), collected below too.
     vars_by_tape: Dict[str, set] = {}
     for t in targets:
         vlist = list(t["variable"]) if isinstance(t["variable"], (list, tuple)) else [t["variable"]]
         if t.get("denominator"):
             vlist = vlist + [t["denominator"]]
+        sub = t.get("subtract")
+        if sub:
+            vlist = vlist + (list(sub) if isinstance(sub, (list, tuple)) else [sub])
         vars_by_tape.setdefault(t.get("tape", "h0"), set()).update(vlist)
 
     extracted: Dict[str, Any] = {}
@@ -198,9 +215,8 @@ def evaluate_model_case(
         simulated[t["name"]] = reduce_target(backend, extracted, t)
         observed[t["name"]] = float(t["observed"])
 
-    from tools.cost_functions import compute_snapshot_cost
     total_cost, errors = compute_snapshot_cost(
-        simulated, observed, method=method, aggregation=aggregation)
+        simulated, observed, method=method, aggregation=aggregation, weights=weights)
     # A target marked `scored: false` is a GUARD: reported in `errors` and `simulated`, kept out
     # of the aggregate. A guard that duplicates scored terms (an annual total beside the four
     # seasons that sum to it) would otherwise be counted twice in the total.
@@ -210,7 +226,7 @@ def evaluate_model_case(
     if len(scored) < len(targets):
         total_cost, _ = compute_snapshot_cost(
             {k: simulated[k] for k in scored}, {k: observed[k] for k in scored},
-            method=method, aggregation=aggregation)
+            method=method, aggregation=aggregation, weights=weights)
     return total_cost, errors, simulated
 
 

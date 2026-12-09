@@ -1,11 +1,24 @@
 """PFLOTRAN backend.
 
-Follows the EcoSIM precedent: parsing, output extraction and calibration
-parameter writing (the 16-knob deck surface) are implemented; case creation
-and HPC submission are still deferred (dev log `20260807c` §4 — deck writing
-was the blocker; case-directory assembly is the next one). Deferred methods
-raise ``NotImplementedError`` with the reason rather than returning a
-plausible wrong answer.
+Follows the EcoSIM precedent: parsing, output extraction, calibration parameter writing
+(the deck surface), case creation and HPC submission are implemented. A method that is
+deliberately unsupported (a second calibrated surface) raises ``NotImplementedError`` with
+the reason rather than returning a plausible wrong answer.
+
+Config keys, the same names every adapter backend reads (EcoSIM's are the reference). The
+A2MC_MODEL_<ROLE> names are the shared concept names (models/base.py CONCEPT_ROLES): a PFLOTRAN
+site config sets each from its A2MC_PFLOTRAN_<ROLE> on the next line, and ``self.concept()``
+refuses a mismatch:
+    A2MC_OUTPUT_DIR             ensemble output root; each case is A2MC_OUTPUT_DIR/<case>
+                                (required: see models.base.case_output_dir)
+    A2MC_BASE_PARAM_FILE        the base deck; the files beside it are staged into each case
+    A2MC_MODEL_BINARY           the archived executable
+    A2MC_MODEL_RUNTEMPLATE      submit-script template (default: hpc_standalone.sh.tmpl here)
+    A2MC_HPC_ACCOUNT, A2MC_HPC_QUEUE, A2MC_HPC_NODES, A2MC_HPC_MPI_RANKS,
+    A2MC_HPC_CPUS_PER_TASK, A2MC_HPC_WALLTIME, A2MC_OMP_NUM_THREADS   the Slurm settings
+    A2MC_MODEL_MODULES, A2MC_MODEL_PRE_RUN_HOOK, A2MC_MODEL_POST_RUN_HOOK
+                                lines rendered into the run script
+    A2MC_DRY_RUN                if truthy, submit_ensemble stages but does not sbatch
 """
 
 from __future__ import annotations
@@ -16,7 +29,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from ..base import ModelBackend
+from ..base import ModelBackend, case_output_dir
 from .output_parser import PFLOTRANOutputParser
 from .parameter_parser import PFLOTRANParameter, PFLOTRANParameterParser
 from .spec import PFLOTRAN_SPEC
@@ -479,6 +492,97 @@ class PFLOTRANBackend(ModelBackend):
             raise ValueError(f"ambiguous address for {leaf}[{subaddr}]: {matches}")
         return matches
 
+    # ---- parameter-list rows ------------------------------------------------
+    #
+    # Where a name's sub-address sits in a deck address: the reverse of `_resolve_addresses`,
+    # used only to PROPOSE rows. Every proposed row is then resolved through
+    # `_resolve_addresses` itself, so a pattern here that drifted from the writer's rules
+    # yields no row instead of a row the writer would refuse.
+    _SUBADDRESS_PATTERNS: Dict[str, str] = {
+        "RATE_CONSTANT": r"MINERAL_KINETICS/(?P<sub>[^/]+)/RATE_CONSTANT$",
+        "surface_area": r"MINERALS/(?P<sub>[^/#]+)#surface_area$",
+        "PERM_ISO": r"MATERIAL_PROPERTY\[(?P<sub>[^\]]+)\]/PERMEABILITY/PERM_ISO$",
+        "PERMEABILITY_POWER": r"MATERIAL_PROPERTY\[(?P<sub>[^\]]+)\]/PERMEABILITY_POWER$",
+        "PERMEABILITY_CRITICAL_POROSITY":
+            r"MATERIAL_PROPERTY\[(?P<sub>[^\]]+)\]/PERMEABILITY_CRITICAL_POROSITY$",
+        "LONGITUDINAL_DISPERSIVITY":
+            r"MATERIAL_PROPERTY\[(?P<sub>[^\]]+)\]/LONGITUDINAL_DISPERSIVITY$",
+        "LIQUID_SATURATION": r"FLOW_CONDITION\[(?P<sub>[^\]]+)\]/LIQUID_SATURATION$",
+    }
+    # Names whose one row stands for a fixed set of deck addresses, with the sub-address
+    # literal the writer expects for it.
+    _FIXED_SUBADDRESS: Dict[str, str] = {
+        "M": "all3", "LIQUID_RESIDUAL_SATURATION": "all3", "ALPHA": "sf",
+    }
+
+    def _list_value(self, leaf: str, subaddr: str, params: Dict[str, PFLOTRANParameter]) -> float:
+        """The number a row (leaf, sub-address) stands for, in the units the list samples."""
+        import math
+        addrs = self._resolve_addresses(leaf, subaddr, params)
+        if not addrs:
+            raise KeyError(f"{leaf}[{subaddr}] resolves to no deck address")
+        values = set()
+        for a in addrs:
+            if params[a].value is None:
+                raise ValueError(f"{a} holds no number (a database reference)")
+            values.add(params[a].value)
+        if len(values) != 1:
+            raise ValueError(f"{leaf}[{subaddr}] names {len(addrs)} deck addresses whose values "
+                             f"differ: {sorted(values)}")
+        value = values.pop()
+        if leaf in self._LOG10_LEAF_NAMES:
+            if value <= 0:
+                raise ValueError(f"{leaf}[{subaddr}] is sampled as log10 but the deck holds {value}")
+            return math.log10(value)
+        return float(value)
+
+    def list_rows_for_seed_parameter(self, seed_name, seed_meta, files, groups=None):
+        """One row per sub-address of a name the writer has an address rule for.
+
+        The row's ``name`` is the card name and ``pft`` its sub-address (a mineral, a material,
+        a flow condition), the pair the writer joins into its canonical id. ``groups``, when
+        given, keeps the listed sub-addresses. A seed name the writer has no rule for has no row.
+        """
+        import re as _re
+        if seed_name not in self._KNOWN_LEAF_NAMES:
+            raise LookupError("the PFLOTRAN writer has no address rule for this name "
+                              "(PFLOTRANBackend._KNOWN_LEAF_NAMES)")
+        primary = files.get("primary")
+        if primary is None:
+            raise LookupError("no deck was supplied")
+        params = self.parse_parameters(Path(primary))
+        if seed_name in self._FIXED_SUBADDRESS:
+            subs = [self._FIXED_SUBADDRESS[seed_name]]
+        else:
+            pat = _re.compile(self._SUBADDRESS_PATTERNS[seed_name])
+            subs = list(dict.fromkeys(m.group("sub") for m in map(pat.search, params) if m))
+        if groups:
+            subs = [s for s in subs if s in groups]
+        rows, refused = [], []
+        for sub in subs:
+            try:
+                value = self._list_value(seed_name, sub, params)
+            except (KeyError, ValueError) as e:
+                refused.append(str(e))
+                continue
+            addrs = self._resolve_addresses(seed_name, sub, params)
+            log10 = seed_name in self._LOG10_LEAF_NAMES or (seed_name == "RATE_CONSTANT" and value < 0)
+            rows.append({"name": seed_name, "pft": sub, "surface": "primary", "value": value,
+                         "units": ("log10 " if log10 else "") + (params[addrs[0]].units or ""),
+                         "description": "; ".join(addrs),
+                         "value_space": "log10" if log10 else "linear"})
+        if not rows:
+            why = "; ".join(refused) if refused else f"no card of that name in {Path(primary).name}"
+            raise LookupError(why)
+        return rows
+
+    def read_list_value(self, param_file, canonical_id, surface="primary"):
+        """The deck's value for a canonical id, read through the writer's own address rules."""
+        if surface != "primary":
+            raise ValueError(f"PFLOTRAN reads only the deck (surface 'primary'); got '{surface}'")
+        leaf, subaddr = self._split_canonical_id(canonical_id)
+        return self._list_value(leaf, subaddr, self.parse_parameters(Path(param_file)))
+
     def write_parameter_file(self, base_param_file: Path, modifications: Dict[str, Any],
                              output_path: Path, surface: str = "primary") -> None:
         """Apply calibration parameter modifications to the deck and write the result.
@@ -566,16 +670,16 @@ class PFLOTRANBackend(ModelBackend):
     # ---- case creation (implemented) --------------------------------------
     def create_case(self, case_name: str, param_file: Path, config: Dict[str, Any],
                     secondary_param_file: Optional[Path] = None) -> Path:
-        """Assemble a case directory around an ALREADY-WRITTEN per-case deck.
+        """Create the case directory ``A2MC_OUTPUT_DIR/<case_name>`` around the per-case deck.
 
-        By the calling convention `scripts/materialize_adapter_ensemble.py` uses
-        (the only orchestrator that calls this today), ``param_file`` is not a
-        template to copy — it is the PERTURBED deck, already written by
-        ``write_parameter_file`` directly at ``run_root/case_name/<deck name>``.
-        This method's job is narrower: stage the static, per-round-constant
-        supporting files (mesh, boundary sidesets, restart checkpoint, rainfall
-        forcing, the thermodynamic database) alongside it, and render the
-        submit script.
+        The case directory comes from ``A2MC_OUTPUT_DIR``, as for every adapter model.
+        ``param_file`` is the PERTURBED deck; the generic drivers
+        (`scripts/materialize_adapter_ensemble.py` and its siblings) write it with
+        ``write_parameter_file`` directly at ``A2MC_OUTPUT_DIR/<case_name>/<deck name>``,
+        and a deck written anywhere else is copied there under its own name, as EcoSIM
+        stages its parameter file. This method then stages the static, per-round-constant
+        supporting files (mesh, boundary sidesets, restart checkpoint, rainfall forcing, the
+        thermodynamic database) beside it, and renders the submit script.
 
         ``secondary_param_file`` is rejected: PFLOTRAN's only second surface
         (the database) has no calibration knobs in the current param list —
@@ -595,34 +699,38 @@ class PFLOTRANBackend(ModelBackend):
                 "PFLOTRAN has no secondary surface with a calibration knob yet "
                 "-- see write_parameter_file's surface='database' guard.")
 
-        param_file = Path(param_file)
-        case_dir = param_file.parent
-        case_dir.mkdir(parents=True, exist_ok=True)
-
         base_param_file = config.get("A2MC_BASE_PARAM_FILE")
         if not base_param_file:
             raise KeyError(
                 "config['A2MC_BASE_PARAM_FILE'] is required -- it names the base "
                 "case directory (mesh/restart/rainfall/database live beside it) "
                 "and is set by the site config (source it first).")
+        param_file = Path(param_file)
+        case_dir = case_output_dir(config, case_name)
+        case_dir.mkdir(parents=True, exist_ok=True)
+        # The perturbed deck, staged into the case unless it was written there already.
+        deck = case_dir / param_file.name
+        if param_file.resolve() != deck.resolve():
+            shutil.copy2(param_file, deck)
+
         src_dir = Path(base_param_file).parent
 
         for src in sorted(src_dir.iterdir()):
             if src.is_dir():
                 continue                            # e.g. the base case's own 'output/'
-            if src.name == param_file.name:
+            if src.name == deck.name:
                 continue                            # the perturbed deck is already staged
             dst = case_dir / src.name
             if not dst.exists():
                 shutil.copy2(src, dst)
 
         tmpl_path = Path(
-            config.get("A2MC_PFLOTRAN_RUNTEMPLATE")
+            self.concept(config, "RUNTEMPLATE")
             or (Path(__file__).parent / "runtemplates" / "hpc_standalone.sh.tmpl"))
         submit = case_dir / "submit.sh"
         if tmpl_path.exists():
             submit.write_text(self._render_template(tmpl_path.read_text(), case_name, case_dir,
-                                                     param_file, config))
+                                                     deck, config))
             submit.chmod(0o755)
         return case_dir
 
@@ -638,11 +746,11 @@ class PFLOTRANBackend(ModelBackend):
             "WALLTIME": config.get("A2MC_HPC_WALLTIME", "02:00:00"),
             "OUTPUT_DIR": str(case_dir),
             "OMP_NUM_THREADS": config.get("A2MC_OMP_NUM_THREADS", "1"),
-            "MODEL_BINARY": config.get("A2MC_PFLOTRAN_BINARY", "pflotran"),
+            "MODEL_BINARY": self.concept(config, "BINARY", "pflotran"),
             "RUN_CMD": str(deck_path),          # the template's DECK={{RUN_CMD}}
-            "MODULES": config.get("A2MC_PFLOTRAN_MODULES", "# no module load required at runtime"),
-            "PRE_RUN_HOOK": config.get("A2MC_PFLOTRAN_PRE_RUN_HOOK", "# (none)"),
-            "POST_RUN_HOOK": config.get("A2MC_PFLOTRAN_POST_RUN_HOOK", "# (none)"),
+            "MODULES": self.concept(config, "MODULES", "# no module load required at runtime"),
+            "PRE_RUN_HOOK": self.concept(config, "PRE_RUN_HOOK", "# (none)"),
+            "POST_RUN_HOOK": self.concept(config, "POST_RUN_HOOK", "# (none)"),
         }
         out = tmpl
         for k, v in subs.items():

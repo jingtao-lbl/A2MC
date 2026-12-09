@@ -23,7 +23,7 @@ so nothing about it is Kougarok-specific.
 
 Usage:
     source a2mc_config.sh
-    source use_cases/<site>/config/<site>_config_rN.sh   # any round config
+    source use_cases/<Model>_<Case>/config/<case>_config_rN.sh   # any round config
     python tools/extract_ADSP_RGSP_slim.py [CASE_FILE] [N_PARALLEL]
 """
 import os
@@ -50,7 +50,7 @@ def _resolve_paths():
         raise RuntimeError(
             "ERROR: A2MC_CASE_NAME_PATTERN / A2MC_ENSEMBLE_OUTPUT / "
             "A2MC_EXTRACTED_DATA must be set. Source a2mc_config.sh and the "
-            "active round config (use_cases/<site>/config/<site>_config_rN.sh) "
+            "active round config (use_cases/<Model>_<Case>/config/<case>_config_rN.sh) "
             "first.")
     return pat, ens_out, extracted
 
@@ -141,7 +141,7 @@ def _extract_one(args):
 
 def main() -> int:
     case_file = (sys.argv[1] if len(sys.argv) > 1
-                 else '~/A2MC/tmp/completed_cases_20260505_124406.txt')
+                 else '/global/homes/j/jingtao/A2MC/tmp/completed_cases_20260505_124406.txt')
     n_workers = int(sys.argv[2]) if len(sys.argv) > 2 else 16
 
     case_pattern, ensemble_output, extracted_data = _resolve_paths()

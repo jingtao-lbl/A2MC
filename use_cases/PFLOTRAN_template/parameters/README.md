@@ -1,5 +1,7 @@
 # `parameters/` — the parameter lists and the sampled design matrices
 
+**Start from `pflotran_example_param_list.csv`:** a worked list whose every row is a card of the example deck `../case_template/pflotran.in` (the miniLEO case, contributed by Jianwen Du), with that deck's value as its `default` and, at the bottom, which cards were left out and why. Replace its rows with your own deck's cards. `parameter_list_template.csv` is the cross-model schema it follows.
+
 **One parameter list and one matrix per round.** The list declares what is calibrated and within what bounds; the matrix is the sample drawn from it. Column `j` of the matrix is row `j` of the list, and nothing re-derives that mapping at analysis time.
 
 ## Skills to use when working in this folder
@@ -15,7 +17,7 @@
 | surface | what it is | treatment |
 |---|---|---|
 | the input deck | `pflotran.in` -- cards addressed by block path | rewritten per case |
-| the thermodynamic database | e.g. `savannah_river.dat` | a second tuned surface |
+| the thermodynamic database | e.g. `savannah_river.dat` | fixed input, not calibrated (`write_parameter_file(surface="database")` raises `NotImplementedError`) |
 
 ## The rules that bite
 
@@ -29,5 +31,5 @@
 
 ```bash
 python tools/check_bound_source.py
-python scripts/validate_adapter_ensemble.py --expect-baseline
+python scripts/validate_pflotran_ensemble.py --expect-baseline
 ```

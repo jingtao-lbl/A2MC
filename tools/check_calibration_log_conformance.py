@@ -31,7 +31,7 @@ a rule reached this branch).
 Exit: 0 clean · 1 warnings only · 2 any error.
 
 Usage:
-    python3 tools/check_calibration_log_conformance.py <log.md | logs_dir | --site use_cases/<site>>
+    python3 tools/check_calibration_log_conformance.py <log.md | logs_dir | --site use_cases/<Model>_<Case>>
 
 Author: Jing Tao with Claude.
 """

@@ -7,11 +7,13 @@ record can't silently drift. Model-agnostic: no FATES protocol / fates_source as
 
 Checks: parameters == CSV data-row count; trajectories == A2MC_N_TRAJECTORIES; ensembles ==
 trajectories x (parameters+1) for morris; sampling_scheme / ensemble_name / case_name_pattern match the
-config; param_list / salib / base_param / validation_targets paths exist. Exit 0 = all pass.
+config; param_list / salib / base_param / validation_targets paths exist. A round whose status is
+`planned` may lack the SALib problem file, which Phase 0's sampler writes; that is reported, not
+failed. Exit 0 = all pass.
 
 Usage:
     source a2mc_noncime_config.sh
-    source use_cases/<site>/config/<site>_config.sh
+    source use_cases/<Model>_<Case>/config/<case>_config.sh
     python scripts/check_adapter_calibration_rounds.py --round 1
 """
 from __future__ import annotations
@@ -22,6 +24,9 @@ import sys
 from pathlib import Path
 
 import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from tools.retired_names import refuse_retired  # noqa: E402
 
 
 def _env(name: str, default: str = "") -> str:
@@ -45,6 +50,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--round", type=int, default=int(_env("A2MC_CALIBRATION_ROUND", "1")))
     args = ap.parse_args()
+    refuse_retired()
     root = _root()
     ypath = Path(_env("A2MC_USE_CASE_DIR")) / "config" / "calibration_rounds.yaml"
     if not ypath.exists():
@@ -78,8 +84,7 @@ def main() -> None:
         chk("trajectories" not in rnd, "trajectories absent for a non-morris scheme",
             f"yaml={rnd.get('trajectories')} (a Morris concept; must not appear on {scheme})")
     if scheme == "sobol":
-        n_s = int(os.environ.get("A2MC_N_SAMPLES", 0)
-                   or os.environ.get("A2MC_SOBOL_N_SAMPLES", 0) or 0)
+        n_s = int(os.environ.get("A2MC_N_SAMPLES", 0) or 0)
         second = os.environ.get("A2MC_SOBOL_SECOND_ORDER", "1") not in ("0", "false", "False")
         expect = n_s * ((2 * n_params + 2) if second else (n_params + 2))
         chk(rnd.get("ensembles") == expect, "ensembles == N(2P+2) for second-order sobol",
@@ -97,9 +102,16 @@ def main() -> None:
     chk(paths.get("case_name_pattern") == _env("A2MC_CASE_NAME_PATTERN"), "case_name_pattern",
         f"yaml={paths.get('case_name_pattern')} config={_env('A2MC_CASE_NAME_PATTERN')}")
     # path existence (repo-relative or absolute)
+    # The SALib problem file is written by Phase 0's sampler from the parameter list, so a round
+    # still `planned` does not have it yet: its absence is then reported and is not a mismatch.
+    # Once the round is in progress the file must exist.
+    not_yet = []
     for key, envv in [("param_list", "A2MC_PARAM_LIST_FILE"), ("salib_problem", "A2MC_SALIB_PROBLEM_FILE")]:
         yv = paths.get(key, "")
         p = Path(yv) if os.path.isabs(yv) else root / yv
+        if key == "salib_problem" and not p.exists() and rnd.get("status") == "planned":
+            not_yet.append(f"{key}: not written yet (the round is planned; Phase 0's sampler writes {p})")
+            continue
         chk(p.exists(), f"{key} exists", str(p))
     base = paths.get("base_param_file", "")
     if base and base != "TODO":
@@ -112,9 +124,11 @@ def main() -> None:
     ok_all = all(ok for ok, _, _ in checks)
     for ok, label, detail in checks:
         print(f"  [{'ok' if ok else 'FAIL'}] {label}" + (f"  ({detail})" if not ok else ""))
+    for line in not_yet:
+        print(f"  [--] {line}")
     if ok_all:
         detail = f"{traj} traj" if scheme == "morris" else \
-                 (f"N={os.environ.get('A2MC_N_SAMPLES') or os.environ.get('A2MC_SOBOL_N_SAMPLES', '?')}" if scheme == "sobol" else scheme)
+                 (f"N={os.environ.get('A2MC_N_SAMPLES') or '?'}" if scheme == "sobol" else scheme)
         print(f"OK: round {args.round} consistent with config + CSV ({n_params} params, {detail}).")
         sys.exit(0)
     print(f"FAIL: {sum(1 for ok, _, _ in checks if not ok)} mismatch(es).")

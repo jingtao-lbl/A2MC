@@ -45,7 +45,7 @@ export PETSC_DIR=<software dir>/petsc-3.21.4
 export PETSC_ARCH=arch-perlmutter-gnu-opt-cpe2509
 ```
 
-On Perlmutter the maintained copy of exactly this file is `~/pflotran_env_157a26f7_cpe2509.sh`. Two traps, both silent:
+On Perlmutter the maintained copy of exactly this file is `/global/cfs/cdirs/m5199/jingtao/pflotran_env_157a26f7_cpe2509.sh`. Two traps, both silent:
 
 - `module load PrgEnv-gnu` **after** `cpe/25.09` reverts every version it pinned. `cpe/25.09` loads the right PrgEnv itself.
 - `module purge` breaks `MODULEPATH` on Perlmutter.
@@ -88,13 +88,13 @@ PFLOTRAN builds into one shared tree, so the next build overwrites the binary in
 
 ```bash
 tools/model_archive_build.sh --tree <build dir>/PFLOTRAN_anchor_157a26f7 \
-    --binary src/pflotran/pflotran --archive <archive root> \
+    --binary src/pflotran/pflotran --archive "$A2MC_BINARY_ARCHIVE_ROOT/PFLOTRAN/build_archive" \
     --label anchor_cpe2509 --commit 157a26f7
 ```
 
 Then add a `SHA256:` line (and `Source`, `Change`, `Binary`, `Toolchain`) to the archive's `PROVENANCE.txt`, because `tools/binary_archive_manifest.py` checks the binary against that line and the archive script does not write it. Record the archive with `tools/binary_archive_manifest.py --generate --model pflotran` and confirm with `--verify --model pflotran`.
 
-On Perlmutter the archive is `~/PFLOTRAN/build_archive/anchor_cpe2509_157a26f7/pflotran` (SHA256 `c9510c94…`). A case binds to it through `A2MC_PFLOTRAN_BINARY` and loads the modules through `A2MC_PFLOTRAN_MODULES`, both in its site config.
+On Perlmutter the archive is `/global/cfs/cdirs/m5199/jingtao/PFLOTRAN/build_archive/anchor_cpe2509_157a26f7/pflotran` (SHA256 `c9510c94…`). A case binds to it through `A2MC_PFLOTRAN_BINARY` and loads the modules through `A2MC_PFLOTRAN_MODULES`, both in its site config, each followed by the shared name A2MC reads (`export A2MC_MODEL_BINARY="${A2MC_PFLOTRAN_BINARY}"`, `export A2MC_MODEL_MODULES="${A2MC_PFLOTRAN_MODULES}"`).
 
 ### 6. Verify
 
@@ -131,3 +131,19 @@ The first build linked the PETSc 3.21.4 in NERSC's shared PFLOTRAN tree (`/globa
 ## On a workstation
 
 There is no local (no-scheduler) execution path for PFLOTRAN yet. Without `sbatch` the backend does not run the cases, so use a machine with a scheduler.
+
+## After the build: running PFLOTRAN
+
+**Proven by a test run:** 2026-09-23, the two runs of "The reproducibility check for this rebuild" above (the team's miniLEO deck and a round's base case), both completed and scored through A2MC's own reducer; model commit `157a26f7`, archived binary SHA256 `c9510c941edd1011fd3c56215e8f9c029c2781c30303f01a8955f855f36bc124`.
+
+This guide ends at a built, archived and verified binary. Running it inside a calibration case is documented in these places:
+
+| what | where |
+|---|---|
+| how to run and test PFLOTRAN: the input deck as the parameter file, assembling a case, scoring from the `*-mas.dat` mass-balance file, the observation clock's offset from the model clock | the **`pflotran-run-workflow`** skill (`.claude/skills/pflotran-run-workflow/SKILL.md`). It is the authority on everything else in this table |
+| the template case a new PFLOTRAN case starts from | **`use_cases/PFLOTRAN_template/`**: the site config (`config/`), the parameter list (`parameters/`), the scored targets (`validation/targets.yaml`), the run files (`case_template/`) and the canonical script templates (`scripts/`). Create a case from it with `python tools/create_use_case.py --model pflotran --case <Case>`, never by copying the folder, which keeps the template's config name. Its `README.md` maps each folder to the skill that governs it |
+| the files staged into every run | `case_template/` in that template case: two ensemble submitters, `submit_ensemble_array.sh` (a SLURM job array) and `submit_ensemble_packed.sh` (many cases per allocation). The input deck, the thermodynamic database and the mesh, restart and rainfall files are your case's own and go there when you create it. Its `README.md` carries a generated index of them |
+| the per-case run script | `models/pflotran/runtemplates/hpc_standalone.sh.tmpl`, which the backend renders into each case's `submit.sh`; `A2MC_PFLOTRAN_RUNTEMPLATE` overrides it |
+| submitting a run | `python tools/submit_run.py`, which submits with `sbatch` and records the run in the case's run ledger in one step |
+
+Under Claude Code, the agent's hooks refuse a bare `sbatch`, and refuse a submission unless three things are true in the session: the run skill was invoked, the case's `case_template/README.md` index was read, and the submitted script and its run files are archived first, in `memory/phase_results/<stem>/submit_scripts/` (Phase 0: the Phase-0 stem's `run_tracking/submit_scripts/`).

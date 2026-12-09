@@ -3672,6 +3672,55 @@
       "target": "output:Global Proto-Imogolite [mol]"
     },
     {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "derived_from": "east Ca++ [mol]",
+      "source": "parameter:RATE_CONSTANT",
+      "target": "output:east Ca++ [mol/h]"
+    },
+    {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "derived_from": "east SiO2(aq) [mol]",
+      "source": "parameter:RATE_CONSTANT",
+      "target": "output:east SiO2(aq) [mol/h]"
+    },
+    {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "derived_from": "east HPO4-- [mol]",
+      "source": "parameter:RATE_CONSTANT",
+      "target": "output:east HPO4-- [mol/h]"
+    },
+    {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "derived_from": "east Mg++ [mol]",
+      "source": "parameter:RATE_CONSTANT",
+      "target": "output:east Mg++ [mol/h]"
+    },
+    {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "derived_from": "east Na+ [mol]",
+      "source": "parameter:RATE_CONSTANT",
+      "target": "output:east Na+ [mol/h]"
+    },
+    {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "derived_from": "east Al+++ [mol]",
+      "source": "parameter:RATE_CONSTANT",
+      "target": "output:east Al+++ [mol/h]"
+    },
+    {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "derived_from": "east H+ [mol]",
+      "source": "parameter:RATE_CONSTANT",
+      "target": "output:east H+ [mol/h]"
+    },
+    {
       "relation_type": "controls",
       "weight": 1.0,
       "source": "parameter:surface_area",
@@ -3730,6 +3779,34 @@
       "weight": 1.0,
       "source": "parameter:surface_area",
       "target": "output:east HPO4-- [mol]"
+    },
+    {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "derived_from": "east SiO2(aq) [mol]",
+      "source": "parameter:surface_area",
+      "target": "output:east SiO2(aq) [mol/h]"
+    },
+    {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "derived_from": "east Ca++ [mol]",
+      "source": "parameter:surface_area",
+      "target": "output:east Ca++ [mol/h]"
+    },
+    {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "derived_from": "east Mg++ [mol]",
+      "source": "parameter:surface_area",
+      "target": "output:east Mg++ [mol/h]"
+    },
+    {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "derived_from": "east HPO4-- [mol]",
+      "source": "parameter:surface_area",
+      "target": "output:east HPO4-- [mol/h]"
     },
     {
       "relation_type": "controls",
@@ -3796,6 +3873,34 @@
       "weight": 1.0,
       "source": "parameter:vol_frac",
       "target": "output:east HPO4-- [mol]"
+    },
+    {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "derived_from": "east Na+ [mol]",
+      "source": "parameter:vol_frac",
+      "target": "output:east Na+ [mol/h]"
+    },
+    {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "derived_from": "east Ca++ [mol]",
+      "source": "parameter:vol_frac",
+      "target": "output:east Ca++ [mol/h]"
+    },
+    {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "derived_from": "east Mg++ [mol]",
+      "source": "parameter:vol_frac",
+      "target": "output:east Mg++ [mol/h]"
+    },
+    {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "derived_from": "east HPO4-- [mol]",
+      "source": "parameter:vol_frac",
+      "target": "output:east HPO4-- [mol/h]"
     },
     {
       "relation_type": "controls",
@@ -3870,6 +3975,20 @@
       "target": "output:east Ca++ [mol]"
     },
     {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "derived_from": "east SiO2(aq) [mol]",
+      "source": "parameter:SURFACE_AREA_VOL_FRAC_POWER",
+      "target": "output:east SiO2(aq) [mol/h]"
+    },
+    {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "derived_from": "east Ca++ [mol]",
+      "source": "parameter:SURFACE_AREA_VOL_FRAC_POWER",
+      "target": "output:east Ca++ [mol/h]"
+    },
+    {
       "relation_type": "controls",
       "weight": 1.0,
       "source": "parameter:AFFINITY_THRESHOLD",
@@ -3886,6 +4005,13 @@
       "weight": 1.0,
       "source": "parameter:AFFINITY_THRESHOLD",
       "target": "output:east Al+++ [mol]"
+    },
+    {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "derived_from": "east Al+++ [mol]",
+      "source": "parameter:AFFINITY_THRESHOLD",
+      "target": "output:east Al+++ [mol/h]"
     },
     {
       "relation_type": "controls",
@@ -3924,6 +4050,13 @@
       "target": "parameter:LIQUID_RESIDUAL_SATURATION"
     },
     {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "derived_from": "east Water Mass [kg/h]",
+      "source": "parameter:M",
+      "target": "output:east Water Mass [kg]"
+    },
+    {
       "relation_type": "controls",
       "weight": 1.0,
       "source": "parameter:ALPHA",
@@ -3952,6 +4085,13 @@
       "weight": 1.0,
       "source": "parameter:ALPHA",
       "target": "parameter:LIQUID_RESIDUAL_SATURATION"
+    },
+    {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "derived_from": "east Water Mass [kg/h]",
+      "source": "parameter:ALPHA",
+      "target": "output:east Water Mass [kg]"
     },
     {
       "relation_type": "controls",
@@ -3990,6 +4130,13 @@
       "target": "parameter:GAS_RESIDUAL_SATURATION"
     },
     {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "derived_from": "east Water Mass [kg/h]",
+      "source": "parameter:LIQUID_RESIDUAL_SATURATION",
+      "target": "output:east Water Mass [kg]"
+    },
+    {
       "relation_type": "controls",
       "weight": 1.0,
       "source": "parameter:GAS_RESIDUAL_SATURATION",
@@ -4006,6 +4153,13 @@
       "weight": 1.0,
       "source": "parameter:GAS_RESIDUAL_SATURATION",
       "target": "parameter:LIQUID_RESIDUAL_SATURATION"
+    },
+    {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "derived_from": "east Water Mass [kg/h]",
+      "source": "parameter:GAS_RESIDUAL_SATURATION",
+      "target": "output:east Water Mass [kg]"
     },
     {
       "relation_type": "controls",
@@ -4098,6 +4252,13 @@
       "target": "parameter:PERMEABILITY_MIN_SCALE_FACTOR"
     },
     {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "derived_from": "east Water Mass [kg/h]",
+      "source": "parameter:PERMEABILITY_POWER",
+      "target": "output:east Water Mass [kg]"
+    },
+    {
       "relation_type": "controls",
       "weight": 1.0,
       "source": "parameter:PERMEABILITY_CRITICAL_POROSITY",
@@ -4120,6 +4281,13 @@
       "weight": 1.0,
       "source": "parameter:PERMEABILITY_CRITICAL_POROSITY",
       "target": "parameter:POROSITY"
+    },
+    {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "derived_from": "east Water Mass [kg/h]",
+      "source": "parameter:PERMEABILITY_CRITICAL_POROSITY",
+      "target": "output:east Water Mass [kg]"
     },
     {
       "relation_type": "controls",
@@ -4146,6 +4314,13 @@
       "target": "parameter:PERMEABILITY_CRITICAL_POROSITY"
     },
     {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "derived_from": "east Water Mass [kg/h]",
+      "source": "parameter:PERMEABILITY_MIN_SCALE_FACTOR",
+      "target": "output:east Water Mass [kg]"
+    },
+    {
       "relation_type": "controls",
       "weight": 1.0,
       "source": "parameter:LONGITUDINAL_DISPERSIVITY",
@@ -4170,6 +4345,20 @@
       "target": "parameter:DIFFUSION_COEFFICIENT"
     },
     {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "derived_from": "east SiO2(aq) [mol]",
+      "source": "parameter:LONGITUDINAL_DISPERSIVITY",
+      "target": "output:east SiO2(aq) [mol/h]"
+    },
+    {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "derived_from": "east Ca++ [mol]",
+      "source": "parameter:LONGITUDINAL_DISPERSIVITY",
+      "target": "output:east Ca++ [mol/h]"
+    },
+    {
       "relation_type": "controls",
       "weight": 1.0,
       "source": "parameter:DIFFUSION_COEFFICIENT",
@@ -4192,6 +4381,13 @@
       "weight": 1.0,
       "source": "parameter:DIFFUSION_COEFFICIENT",
       "target": "parameter:vol_frac"
+    },
+    {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "derived_from": "east SiO2(aq) [mol]",
+      "source": "parameter:DIFFUSION_COEFFICIENT",
+      "target": "output:east SiO2(aq) [mol/h]"
     },
     {
       "relation_type": "controls",
@@ -4226,6 +4422,34 @@
     {
       "relation_type": "affects",
       "weight": 1.0,
+      "derived_from": "east Ca++ [mol]",
+      "source": "parameter:value",
+      "target": "output:east Ca++ [mol/h]"
+    },
+    {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "derived_from": "east SiO2(aq) [mol]",
+      "source": "parameter:value",
+      "target": "output:east SiO2(aq) [mol/h]"
+    },
+    {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "derived_from": "east HPO4-- [mol]",
+      "source": "parameter:value",
+      "target": "output:east HPO4-- [mol/h]"
+    },
+    {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "derived_from": "east H+ [mol]",
+      "source": "parameter:value",
+      "target": "output:east H+ [mol/h]"
+    },
+    {
+      "relation_type": "affects",
+      "weight": 1.0,
       "source": "parameter:LIQUID_SATURATION",
       "target": "output:Global Water Mass in Liquid Phas [kg]"
     },
@@ -4248,6 +4472,13 @@
       "target": "parameter:LIQUID_RESIDUAL_SATURATION"
     },
     {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "derived_from": "east Water Mass [kg]",
+      "source": "parameter:LIQUID_SATURATION",
+      "target": "output:east Water Mass [kg/h]"
+    },
+    {
       "relation_type": "controls",
       "weight": 1.0,
       "source": "parameter:GAS_PRESSURE",
@@ -4264,6 +4495,13 @@
       "weight": 1.0,
       "source": "parameter:GAS_PRESSURE",
       "target": "parameter:GAS_SATURATION"
+    },
+    {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "derived_from": "east Water Mass [kg/h]",
+      "source": "parameter:GAS_PRESSURE",
+      "target": "output:east Water Mass [kg]"
     },
     {
       "relation_type": "controls",
@@ -4288,6 +4526,13 @@
       "weight": 1.0,
       "source": "parameter:GAS_SATURATION",
       "target": "parameter:LIQUID_SATURATION"
+    },
+    {
+      "relation_type": "affects",
+      "weight": 1.0,
+      "derived_from": "east Water Mass [kg/h]",
+      "source": "parameter:GAS_SATURATION",
+      "target": "output:east Water Mass [kg]"
     },
     {
       "relation_type": "depends_on",

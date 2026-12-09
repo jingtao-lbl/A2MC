@@ -1,5 +1,5 @@
 ---
-**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `0340d71b` (see the wiki `index.md`, Patches applied)
+**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `32f5f8c9` (see the wiki `index.md`, Patches applied)
 **Scope:** `f90src/APIData/` (14 files), lifecycle callers in `f90src/Ecosim_mods/InitAllocMod.F90` and `f90src/Main/EcoSIMDesctruct.F90`
 **Last verified:** 2026-10-15
 ---
@@ -33,7 +33,7 @@ At 2dea74d9 all twelve types lived in one 2179-line `PlantAPIData.F90`. At cb243
 
 All file and line references in the table are relative to `f90src/APIData/<File>`.
 
-`plant_morph_type` is the only type with a third type-bound procedure, `RefreshMediumRootMeanLength` (`f90src/APIData/PlantMorphologyAPIData.F90:185`, body `:369-386`), called from `RootMod` (`f90src/Plant_bgc/RootMod.F90:295`, `:5348`) and `PlantDisturbsMod` (`f90src/Plant_bgc/PlantDisturbsMod.F90:2266`).
+`plant_morph_type` is the only type with a third type-bound procedure, `RefreshMediumRootMeanLength` (`f90src/APIData/PlantMorphologyAPIData.F90:185`, body `:369-386`), called from `RootMod` (`f90src/Plant_bgc/RootMod.F90:295`, `:5348`) and `PlantDisturbsMod` (`f90src/Plant_bgc/PlantDisturbsMod.F90:2272`).
 
 ## What each container holds
 
@@ -83,7 +83,7 @@ Reading the matrix: traits reach `plt_allom`, `plt_photo`, `plt_pheno` and `plt_
 
 ## Who uses it
 
-No module in `f90src/Plant_bgc/` imports `PlantAPIData` any longer; the only two `use PlantAPIData` statements are the lifecycle imports in `f90src/Ecosim_mods/InitAllocMod.F90:48` and `f90src/Main/EcoSIMDesctruct.F90:43`. Twenty-three plant modules import the domain modules directly: `ExtractsMod`, `GrosubsMod`, `InitPlantMod`, `LitterFallMod`, `NoduleBGCMod`, `NutUptakeMod`, `PhotoSynsMod`, `PlantBalMod`, `PlantBranchMod`, `PlantDebugMod`, `PlantDisturbByFireMod`, `PlantDisturbByGrazingMod`, `PlantDisturbByTillageMod`, `PlantDisturbsMod`, `PlantMathFuncMod`, `PlantNonstElmDynMod`, `PlantPhenolMod`, `RadiationDataMod`, `RootGasMod`, `RootMod`, `StomatesMod`, `SurfaceRadiationMod`, `UptakesMod` (from `git grep -n -i -E "^\s*use (Plant[A-Za-z]*APIData|PlantAPICommonData)\b" cb243228 -- f90src/Plant_bgc`). Inside the kernels the components are usually reached through `associate` aliases, for example `RootSingleVesselRstaxial_pft => plt_morph%RootSingleVesselRstaxial_pft` in `UptakesMod` (`f90src/Plant_bgc/UptakesMod.F90:1200`).
+No module in `f90src/Plant_bgc/` imports `PlantAPIData` any longer; the only two `use PlantAPIData` statements are the lifecycle imports in `f90src/Ecosim_mods/InitAllocMod.F90:48` and `f90src/Main/EcoSIMDesctruct.F90:43`. Twenty-three plant modules import the domain modules directly: `ExtractsMod`, `GrosubsMod`, `InitPlantMod`, `LitterFallMod`, `NoduleBGCMod`, `NutUptakeMod`, `PhotoSynsMod`, `PlantBalMod`, `PlantBranchMod`, `PlantDebugMod`, `PlantDisturbByFireMod`, `PlantDisturbByGrazingMod`, `PlantDisturbByTillageMod`, `PlantDisturbsMod`, `PlantMathFuncMod`, `PlantNonstElmDynMod`, `PlantPhenolMod`, `RadiationDataMod`, `RootGasMod`, `RootMod`, `StomatesMod`, `SurfaceRadiationMod`, `UptakesMod` (from `git grep -n -i -E "^\s*use (Plant[A-Za-z]*APIData|PlantAPICommonData)\b" cb243228 -- f90src/Plant_bgc`). Inside the kernels the components are usually reached through `associate` aliases, for example `RootSingleVesselRstaxial_pft => plt_morph%RootSingleVesselRstaxial_pft` in `UptakesMod` (`f90src/Plant_bgc/UptakesMod.F90:1203`).
 
 Domain modules imported by the main kernels (module name without the `Plant` prefix and `APIData` suffix; `APICommonData` is `PlantAPICommonData`), from the `use` statements of each file in `f90src/Plant_bgc/`:
 

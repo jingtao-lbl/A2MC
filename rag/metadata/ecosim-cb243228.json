@@ -2,26 +2,98 @@
   "metadata_schema_version": 1,
   "profile_name": "ecosim-cb243228",
   "adapter": "ecosim",
-  "built_at": "2026-10-16T21:48:40.923725+00:00",
+  "built_at": "2026-12-01T12:15:11.907365+00:00",
   "model_commit_built": "cb2432285b3b31a40461fc1ab7cb74a3f5ed94e1",
-  "kb_commit": "0340d71b1058e41cbcf303b3dff30c42a4277fe1",
+  "kb_commit": "32f5f8c9843857b50788125248c5389ad364abe5",
   "patches": [
-    "0340d71b1058e41cbcf303b3dff30c42a4277fe1"
+    "0340d71b1058e41cbcf303b3dff30c42a4277fe1",
+    "9136415cc5dffdcd6cde0d32c5ab287e047bef81",
+    "32f5f8c9843857b50788125248c5389ad364abe5"
   ],
   "wiki_subdir": "ecosim-codebase-wiki-cb243228",
   "param_file": "docs/ecosim-knowledge-base/param_surfaces_cb243228/ecosim_pftpar_20260915.nc",
   "param_files_extra": [
     "docs/ecosim-knowledge-base/param_surfaces_cb243228/MicrobePars.20260211.nc",
     "docs/ecosim-knowledge-base/param_surfaces_cb243228/biocrust_hillslope_grid_20261001.nc",
-    "Offline/EcoSIM_sample_files/input/MicrobePars_SB1_b1_SPOSC_base.nc",
-    "Offline/EcoSIM_sample_files/input/ds_input__pft_test__ex1__evolved_api2dea74d9.nc"
+    "docs/ecosim-knowledge-base/param_surfaces_cb243228/MicrobePars_SB1_b1_SPOSC_base.nc",
+    "docs/ecosim-knowledge-base/param_surfaces_cb243228/ds_input__pft_test__ex1__evolved_api2dea74d9.nc"
   ],
   "output_cdl": "ecosim_output_info_cb243228.cdl",
   "curated_yaml": "models/ecosim/curated_seed.yaml",
   "curated_yaml_status": "v0.1-ai-draft-pending-PI-review",
+  "index_update": {
+    "mode": "proportional",
+    "added": 6,
+    "text_changed": 232,
+    "metadata_changed": 0,
+    "deleted": 0,
+    "unchanged": 2924,
+    "duplicate_ids_skipped": 0
+  },
   "stats": {
-    "chunk_count": 3138,
+    "chunk_count": 3162,
     "graph_nodes": 1028,
-    "graph_edges": 1474
-  }
+    "graph_edges": 1476
+  },
+  "build_history": [
+    {
+      "built_at": "2026-10-29T04:29:00.268399+00:00",
+      "kb_commit": "32f5f8c9843857b50788125248c5389ad364abe5",
+      "index": "proportional",
+      "reason": "first proportional update: the re-anchored CO2_SEMIS_FLX_col source pointer (v2.586) reaches the index",
+      "patch_summary": "the canopy water-potential floor: default-off switch bound_canopy_psi floors the canopy water potential update at PSIHY (UptakesMod.F90), adopted by EcoSIM_Lusignan R2 from experiment cycle 6",
+      "added": {
+        "nodes": 0,
+        "edges": 0,
+        "chunk_sources": 0
+      },
+      "changed": {
+        "nodes": 0,
+        "edges": 0,
+        "chunk_sources": 1
+      },
+      "retired": {
+        "nodes": 0,
+        "edges": 0,
+        "chunk_sources": 0
+      },
+      "added_items": {}
+    },
+    {
+      "built_at": "2026-12-01T12:15:11.907365+00:00",
+      "kb_commit": "32f5f8c9843857b50788125248c5389ad364abe5",
+      "index": "proportional",
+      "reason": null,
+      "patch_summary": "the canopy water-potential floor: default-off switch bound_canopy_psi floors the canopy water potential update at PSIHY (UptakesMod.F90), adopted by EcoSIM_Lusignan R2 from experiment cycle 6",
+      "added": {
+        "nodes": 0,
+        "edges": 2,
+        "chunk_sources": 0
+      },
+      "changed": {
+        "nodes": 1,
+        "edges": 0,
+        "chunk_sources": 2
+      },
+      "retired": {
+        "nodes": 0,
+        "edges": 0,
+        "chunk_sources": 0
+      },
+      "added_items": {
+        "edges": [
+          [
+            "parameter:INTYP",
+            "affects",
+            "output:RootNodule_C_pft"
+          ],
+          [
+            "parameter:INTYP",
+            "affects",
+            "output:Root_N_FIX_col"
+          ]
+        ]
+      }
+    }
+  ]
 }

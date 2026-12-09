@@ -5,7 +5,7 @@ Promote a reusable diagnostic/analysis script to the permanent library.
 TWO SOURCES (online-proposes / offline-disposes):
   - ONLINE  — the orchestrator writes generated scripts to phases/phase3_diagnosis/generated/;
               promote by filename with --script (listed by --list).
-  - OFFLINE — the interactive agent writes scripts to use_cases/{site}/memory/phase_results/{stem}/;
+  - OFFLINE — the interactive agent writes scripts to use_cases/<Model>_<Case>/memory/phase_results/{stem}/;
               promote by path with --source <path> (the file lives outside generated/).
 
 TWO DESTINATIONS (--dest, default phase3_diagnosis):
@@ -398,7 +398,7 @@ Examples:
                         help="Script filename to promote from the online generated/ dir")
     parser.add_argument("--source", type=str,
                         help="Path to a script to promote from anywhere (e.g. an offline "
-                             "use_cases/{site}/memory/phase_results/{stem}/ script)")
+                             "use_cases/<Model>_<Case>/memory/phase_results/{stem}/ script)")
     parser.add_argument("--dest", type=str, default="phase3_diagnosis",
                         choices=list(DEST_DIRS),
                         help="Destination library: phase3_diagnosis (diagnostic test/tool, default) "

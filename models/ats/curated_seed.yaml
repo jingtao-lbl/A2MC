@@ -1,0 +1,3467 @@
+# =============================================================================
+# ATS Curated Relationships YAML -- v0.3 (GraphRAG Layer 2)
+# =============================================================================
+#
+# Model:   ATS (github.com/amanzi/ats), commit 88356cde, built inside Amanzi 0fabde95e
+# Profile: ats-88356cde
+# Deck:    docs/ats-knowledge-base/example_deck_88356cde/w1_hydrology_only.xml, the hydrology-only
+#          derivation of the Hubbard Brook Watershed 1 deck (Shaheen et al. preprint, Zenodo
+#          doi 10.5281/zenodo.18793099, CC-BY 4.0)
+#
+# STATUS: v0.3 AI-DRAFT, source-verified at 88356cde, NOT YET PI-REVIEWED.
+#   v0.3 (2026-11-06) keys each parameter by its NAME, the deck leaf without its bracketed unit
+#   (or, for an evaluator's constant `value`, the evaluator's field), and lists the deck addresses
+#   that are instances of it under `instances`, one per region, as the PFLOTRAN seed does: what
+#   is known about a parameter is true of every instance, and each instance is still a separate
+#   calibration knob. v0.2 keyed one entry per address, which made the graph carry four nodes for
+#   one van Genuchten n. The unit is not part of the name: the graph node carries it in `units`.
+#   v0.1 (the retired ATS feature branch, 2026-08-01) was keyed to the Oak Harbor deck, whose
+#   addresses do not occur in this deck, and carried thermal and freezing mechanisms this
+#   hydrology-only deck does not run. It was read as draft input, not copied.
+#
+# Citations: [src: <path>:NNN] is ATS source at 88356cde, checked by
+#   tools/check_ats_seed_citations.py; [deck] is the example deck. Every address in
+#   that deck appears exactly once, as an instance of one parameter: 153 addresses,
+#   93 parameters, 85 named by a mechanism and 8 marked `inert: true` (read
+#   by nothing that reaches the physics at this commit). Each has a `role`: calibratable (the deck
+#   parser's judgment), model constant, structural, numerical, initial or boundary condition, or
+#   run control. [amanzi: <path>:NNN] cites Amanzi 0fabde95e, the framework ATS is built in.
+#
+# Links (2026-11-06, per parameter, as EcoSIM's seed does). A parameter's `affects` names the
+#   fields it reaches DIRECTLY, through the evaluator chain at a fixed state, and INDIRECTLY: the
+#   storage and flow outputs (water content, saturation, ponded depth, the surface-subsurface
+#   exchange, runoff, snow water content) it changes through the state of its own process, plus
+#   the one route from one evapotranspiration flux to another that the deck states, canopy
+#   evaporation drying the canopy and so raising the transpiration share. Other routes from one
+#   evapotranspiration flux to another through a shared state are second order and not listed.
+#   Total transpiration is the potential rate rescaled over the column, so soil water reaches it
+#   only when every rooted cell is wilted; that route is recorded on the rooting and stomatal
+#   parameters that define it. Two storage rules hold for every parameter. Water content and
+#   liquid saturation are one subsurface state (water content is computed from porosity and
+#   saturation, richards_water_content_evaluator.cc:56), so a parameter that reaches either
+#   reaches both. Every water store drains through the coupled surface water balance, whose
+#   residual is the surface-subsurface exchange (mpc_coupled_water.cc:164), to the outlet, so a
+#   parameter that reaches a store (subsurface, ponded, surface, snow or canopy water) reaches
+#   runoff, surface-water_flux. The outputs block lists each parameter as a direct or an indirect
+#   driver. `related_to` pairs parameters that act in one formula, stated from both ends;
+#   `code_location` is where ATS reads the parameter.
+# =============================================================================
+categories:
+  water_retention:
+    full_name: water retention
+    description: Water retention per material layer
+    mechanisms:
+    - Van_Genuchten_Water_Retention
+    key_outputs:
+    - saturation_liquid
+    - surface-surface_subsurface_flux
+    - surface-transpiration
+    - surface-water_flux
+    - water_content
+    _source: ai-draft, source-verified at 88356cde
+  permeability:
+    full_name: permeability
+    description: Intrinsic permeability per layer, multiplied in Richards flow by the relative permeability
+      of the retention curve; together they set how fast water drains vertically and laterally through
+      each layer and so the timing of storm and base flow at the outlet.
+    mechanisms:
+    - Intrinsic_And_Relative_Permeability
+    key_outputs:
+    - surface-surface_subsurface_flux
+    - surface-water_flux
+    - water_content
+    _source: ai-draft, source-verified at 88356cde
+  porosity:
+    full_name: porosity
+    description: Porosity per layer, made pressure-dependent by a pore compressibility
+    mechanisms:
+    - Porosity_And_Compressibility
+    key_outputs:
+    - saturation_liquid
+    - surface-water_flux
+    - water_content
+    _source: ai-draft, source-verified at 88356cde
+  surface_flow:
+    full_name: surface flow
+    description: Overland flow by a diffusion-wave Manning law
+    mechanisms:
+    - Overland_Flow_Manning
+    key_outputs:
+    - surface-ponded_depth
+    - surface-water_content
+    - surface-water_flux
+    _source: ai-draft, source-verified at 88356cde
+  evapotranspiration:
+    full_name: evapotranspiration
+    description: Potential evaporation and transpiration from net radiation by Priestley-Taylor, one alpha
+      per flux; Bare-soil evaporation is throttled by a soil resistance that grows as the top cell dries,
+      over a dessicated-zone thickness given per soil type (Sakaguchi and Zeng).
+    mechanisms:
+    - Priestley_Taylor_Evapotranspiration
+    - Soil_Resistance_To_Evaporation
+    key_outputs:
+    - canopy-evaporation
+    - snow-evaporation
+    - surface-evaporation
+    - surface-total_evapotranspiration
+    - surface-transpiration
+    - surface-water_flux
+    - water_content
+    _source: ai-draft, source-verified at 88356cde
+  plant_hydraulics:
+    full_name: plant hydraulics
+    description: Transpiration is distributed over depth by a rooting profile and limited by a wilting
+      factor between two stomatal capillary pressures
+    mechanisms:
+    - Rooting_Profile_And_Wilting
+    key_outputs:
+    - surface-total_evapotranspiration
+    - surface-transpiration
+    - water_content
+    _source: ai-draft, source-verified at 88356cde
+  radiation:
+    full_name: radiation
+    description: Net radiation at the ground and in the canopy, from the albedos and the bare-ground emissivity
+      and Beer's-law absorption by leaf area
+    mechanisms:
+    - Surface_And_Canopy_Radiation
+    - Incident_Shortwave_On_Slopes
+    key_outputs:
+    - canopy-evaporation
+    - snow-evaporation
+    - surface-evaporation
+    - surface-transpiration
+    _source: ai-draft, source-verified at 88356cde
+  snow:
+    full_name: snow
+    description: Degree-day snowmelt above 0 C, and the snow depth over which the ground passes from bare
+      to fully snow-covered
+    mechanisms:
+    - Snow_Melt_And_Cover
+    - Snow_Water_Balance
+    key_outputs:
+    - snow-melt
+    - snow-water_content
+    - surface-water_flux
+    _source: ai-draft, source-verified at 88356cde
+  canopy_water:
+    full_name: canopy water
+    description: Rain and snow intercepted by the canopy, its evaporation and its drainage to the ground,
+      integrated by the canopy_water process kernel.
+    mechanisms:
+    - Canopy_Water_Balance
+    key_outputs:
+    - canopy-water_content
+    - canopy-evaporation
+    _source: ai-draft, source-verified at 88356cde
+  water_sources:
+    full_name: water sources
+    description: 'The source terms the deck assembles for the overland flow and for Richards: what evaporation
+      and transpiration take from the surface and the soil.'
+    mechanisms:
+    - Surface_And_Subsurface_Water_Sources
+    key_outputs:
+    - surface-water_source
+    - water_source
+    _source: ai-draft, source-verified at 88356cde
+  fluid_property:
+    full_name: fluid properties and reference pressure
+    description: Liquid water's densities and viscosity, and the atmospheric pressure capillary pressure
+      and ponded depth are measured from.
+    mechanisms:
+    - Liquid_Properties_And_Reference_Pressure
+    key_outputs:
+    - water_content
+    - water_flux
+    _source: ai-draft, source-verified at 88356cde
+  prescribed_temperature:
+    full_name: prescribed temperatures
+    description: Temperatures this hydrology-only deck prescribes from the air temperature instead of
+      solving an energy equation.
+    mechanisms:
+    - Prescribed_Temperatures
+    key_outputs:
+    - snow-melt
+    - canopy-radiation_balance
+    _source: ai-draft, source-verified at 88356cde
+  phenology:
+    full_name: phenology
+    description: When the vegetation transpires.
+    mechanisms:
+    - Leaf_On_Period
+    key_outputs:
+    - surface-transpiration
+    _source: ai-draft, source-verified at 88356cde
+  initial_and_boundary_conditions:
+    full_name: initial and boundary conditions
+    description: What the process kernels start from, and the outlet boundary water leaves through.
+    mechanisms:
+    - Initial_State
+    - Outlet_Seepage_Face
+    key_outputs:
+    - surface-water_flux
+    - snow-water_content
+    _source: ai-draft, source-verified at 88356cde
+  numerics:
+    full_name: numerics
+    description: The time integration and linear solvers of each process kernel. They decide whether and
+      how fast a step converges, not the physics of a converged step.
+    mechanisms:
+    - Time_Integration_canopy_water
+    - Time_Integration_snow
+    - Time_Integration_surface_subsurface_water
+    key_outputs: []
+    _source: ai-draft, source-verified at 88356cde
+  run_control:
+    full_name: run control
+    description: The simulated period, the largest step and how often observations are written.
+    mechanisms:
+    - Run_Control
+    key_outputs: []
+    _source: ai-draft, source-verified at 88356cde
+mechanisms:
+  Van_Genuchten_Water_Retention:
+    description: 'Water retention per material layer: capillary pressure against saturation (van Genuchten),
+      with Mualem relative permeability built on the same curve. It sets how much water each layer holds
+      at a given pressure, so it controls the split of rain and melt between infiltration and runoff,
+      the drainage recession, and the moisture that gates root uptake and soil evaporation.'
+    code_reference: '[src: src/pks/flow/constitutive_relations/wrm/wrm_van_genuchten.hh:65] class WRMVanGenuchten;
+      alpha and residual saturation read at [src: src/pks/flow/constitutive_relations/wrm/wrm_van_genuchten.cc:165]
+      and [src: src/pks/flow/constitutive_relations/wrm/wrm_van_genuchten.cc:180]'
+    doc_reference: 05_constitutive_relations/water_retention.md
+    parameters:
+    - van Genuchten alpha
+    - van Genuchten n
+    - residual saturation
+    - smoothing interval width
+    affects:
+    - water_content
+    - saturation_liquid
+    - surface-water_flux
+    - surface-surface_subsurface_flux
+    - surface-transpiration
+    notes: One WRM block per layer (O_soil, B_soil, till, bedrock) in this deck, so each leaf is one parameter
+      with four instances, one per layer, each a separate calibration knob addressed by its deck path
+      (the parameter's `instances`). In the example deck O_soil, B_soil and till share alpha 1.64e-4 Pa^-1,
+      n 1.597 and residual saturation 0.144, and bedrock has alpha 1.95e-5, n 3.0, residual 0.01 [deck].
+      n and m are one degree of freedom (m = 1 - 1/n); this deck sets n. 'smoothing interval width' sits
+      in the same blocks and is numerical smoothing, not a property, so it is not a calibration parameter.
+    _source: ai-draft, source-verified at 88356cde
+  Intrinsic_And_Relative_Permeability:
+    description: Intrinsic permeability per layer, multiplied in Richards flow by the relative permeability
+      of the retention curve; together they set how fast water drains vertically and laterally through
+      each layer and so the timing of storm and base flow at the outlet.
+    code_reference: '[src: src/pks/flow/richards_pk.cc:88] Richards reads its conductivity key (default
+      relative_permeability); the floor ''minimum rel perm cutoff'' at [src: src/pks/flow/constitutive_relations/wrm/rel_perm_evaluator.cc:98]'
+    doc_reference: 02_flow_energy/richards_pk.md
+    parameters:
+    - permeability
+    - minimum rel perm cutoff
+    - surface-relative_permeability
+    - permeability rescaling
+    affects:
+    - water_content
+    - surface-water_flux
+    - surface-surface_subsurface_flux
+    notes: 'Example deck: 1.26e-11 m^2 in O_soil and B_soil, 2.08e-12 in till, 1e-16 in bedrock [deck]:
+      four orders of magnitude between soil and bedrock, so sample in log space. ''minimum rel perm cutoff''
+      is a numerical floor on relative permeability, 0 here (rel_perm_evaluator.hh:40, ''Provides a lower
+      bound on rel perm''); hold it fixed. ''surface-relative_permeability'' is a surface-domain constant,
+      1.0 here; hold it fixed unless the coupling it scales is the question.'
+    _source: ai-draft, source-verified at 88356cde
+  Porosity_And_Compressibility:
+    description: 'Porosity per layer, made pressure-dependent by a pore compressibility: how much water
+      each layer stores at saturation, and so the storage the hydrograph''s recession drains.'
+    code_reference: 'the deck''s factory key "compressible porosity" is registered at [src: src/pks/flow/constitutive_relations/porosity/compressible_porosity_evaluator_reg.hh:22]
+      and builds CompressiblePorosityModel, which reads ''pore compressibility [Pa^-1]'' at [src: src/pks/flow/constitutive_relations/porosity/compressible_porosity_model.hh:105]
+      and adds it to the base porosity above atmospheric pressure at [src: src/pks/flow/constitutive_relations/porosity/compressible_porosity_model.hh:68];
+      water content multiplies porosity in [src: src/pks/flow/constitutive_relations/water_content/richards_water_content_evaluator.cc:52]'
+    doc_reference: 05_constitutive_relations/parameter_keys.md
+    parameters:
+    - base_porosity
+    - pore compressibility
+    affects:
+    - water_content
+    - saturation_liquid
+    - surface-water_flux
+    notes: 'Example deck: 0.398 in O_soil and B_soil, 0.15 in till, 0.01 in bedrock [deck]; pore compressibility
+      1e-7 Pa^-1. ''surface-porosity'' is 1.0, the porosity of ponded water, and no evaluator this hydrology-only
+      deck runs reads it: it is declared inert.'
+    _source: ai-draft, source-verified at 88356cde
+  Overland_Flow_Manning:
+    description: 'Overland flow by a diffusion-wave Manning law: the Manning coefficient sets surface
+      roughness, and the Manning exponent the depth dependence of the conductivity, so together they set
+      how fast ponded water reaches the outlet.'
+    code_reference: '[src: src/pks/flow/constitutive_relations/overland_conductivity/overland_conductivity_evaluator.cc:44]
+      reads the coefficient key (default manning_coefficient); ''Manning exponent'' at [src: src/pks/flow/constitutive_relations/overland_conductivity/manning_conductivity_model.cc:23]
+      (default 2/3), the model the evaluator builds from its sublist'
+    doc_reference: 02_flow_energy/surface_flow.md
+    parameters:
+    - surface-manning_coefficient
+    - Manning exponent
+    - slope regularization epsilon
+    affects:
+    - surface-water_flux
+    - surface-ponded_depth
+    - surface-water_content
+    notes: 'Example deck: Manning coefficient 0.15, exponent 0.66 [deck]. The land-cover leaf ''Manning''s
+      n'' is a different parameter and is inert here: LandCover.cc:89 reads it, and no evaluator requests
+      mannings_n at this commit.'
+    _source: ai-draft, source-verified at 88356cde
+  Priestley_Taylor_Evapotranspiration:
+    description: 'Potential evaporation and transpiration from net radiation by Priestley-Taylor, one
+      alpha per flux: snow sublimation, bare-ground evaporation, canopy interception evaporation and transpiration.
+      The water the canopy and soil return to the atmosphere before it can reach the outlet.'
+    code_reference: '[src: src/pks/surface_balance/constitutive_relations/land_cover/pet_priestley_taylor_evaluator.cc:137]
+      chooses the alpha by evaporation type; the four alphas read at [src: src/pks/surface_balance/constitutive_relations/land_cover/LandCover.cc:72]'
+    doc_reference: 03_bgc_transport_deform/surface_balance.md
+    parameters:
+    - Priestley-Taylor alpha of snow
+    - Priestley-Taylor alpha of bare ground
+    - Priestley-Taylor alpha of canopy
+    - Priestley-Taylor alpha of transpiration
+    - snow-evaporation limiter dof
+    - snow-evaporation limiter number of dofs
+    - surface-potential_evaporation limiter dof
+    - surface-potential_evaporation limiter number of dofs
+    affects:
+    - canopy-evaporation
+    - snow-evaporation
+    - surface-evaporation
+    - surface-transpiration
+    - surface-total_evapotranspiration
+    - surface-water_flux
+    notes: 'Example deck: 1.26 for snow, bare ground and canopy; 1.06 for transpiration [deck]. Evaporation
+      and transpiration remove water before it reaches the outlet, so these alphas move the annual runoff
+      ratio directly.'
+    _source: ai-draft, source-verified at 88356cde
+  Soil_Resistance_To_Evaporation:
+    description: Bare-soil evaporation is throttled by a soil resistance that grows as the top cell dries,
+      over a dessicated-zone thickness given per soil type (Sakaguchi and Zeng).
+    code_reference: '[src: src/pks/flow/constitutive_relations/sources/soil_resistance_sakagucki_zeng_model.hh:69]
+      reads ''dessicated zone thickness [m]''; the resistance at [src: src/pks/flow/constitutive_relations/sources/soil_resistance_sakagucki_zeng_model.hh:43]'
+    doc_reference: 05_constitutive_relations/parameter_keys.md
+    parameters:
+    - dessicated zone thickness
+    affects:
+    - surface-evaporation
+    - surface-total_evapotranspiration
+    - water_content
+    notes: Read from each layer's WRM block, 0.001 m in all four here [deck]; only the layer at the surface
+      acts on evaporation. The wiki has no page on this model (a gap to fill), so the source line is the
+      reference.
+    _source: ai-draft, source-verified at 88356cde
+  Rooting_Profile_And_Wilting:
+    description: 'Transpiration is distributed over depth by a rooting profile and limited by a wilting
+      factor between two stomatal capillary pressures: which layers supply transpiration, and how dry
+      they may get before it stops.'
+    code_reference: '[src: src/pks/surface_balance/constitutive_relations/land_cover/LandCover.cc:61]
+      rooting depth and profile; stomatal pressures at [src: src/pks/surface_balance/constitutive_relations/land_cover/LandCover.cc:66]'
+    doc_reference: 03_bgc_transport_deform/surface_balance.md
+    parameters:
+    - rooting depth max
+    - rooting profile alpha
+    - rooting profile beta
+    - capillary pressure at fully closed stomata
+    - capillary pressure at fully open stomata
+    affects:
+    - surface-transpiration
+    - surface-total_evapotranspiration
+    - water_content
+    notes: 'Example deck: rooting depth 0.5 m, profile alpha 7 and beta 2; stomata fully open at 1.5e5
+      Pa and closed at 3e5 Pa [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  Surface_And_Canopy_Radiation:
+    description: 'Net radiation at the ground and in the canopy, from the albedos and the bare-ground
+      emissivity and Beer''s-law absorption by leaf area: the energy Priestley-Taylor turns into potential
+      evapotranspiration.'
+    code_reference: '[src: src/pks/surface_balance/constitutive_relations/land_cover/radiation_balance_evaluator.cc:144]
+      Beer''s-law canopy absorptivity; ground albedo and emissivity read at [src: src/pks/surface_balance/constitutive_relations/land_cover/LandCover.cc:78]'
+    doc_reference: 03_bgc_transport_deform/surface_balance.md
+    parameters:
+    - albedo of bare ground
+    - emissivity of bare ground
+    - albedo of canopy
+    - Beer's law extinction coefficient, shortwave
+    - Beer's law extinction coefficient, longwave
+    - surface-unfrozen_fraction
+    affects:
+    - canopy-evaporation
+    - surface-evaporation
+    - surface-transpiration
+    - snow-evaporation
+    notes: 'Albedo and emissivity are read by readZeroOneLandCoverParameter, so values outside [0, 1]
+      are refused at read time (LandCover.cc:78). The wiki does not describe Beer''s law, so the source
+      line is the reference for it. ''emissivity of canopy'' is inert in this deck: no source line at
+      this commit reads that parameter name.'
+    _source: ai-draft, source-verified at 88356cde
+  Snow_Melt_And_Cover:
+    description: 'Degree-day snowmelt above 0 C, and the snow depth over which the ground passes from
+      bare to fully snow-covered: the timing of the spring melt peak at the outlet.'
+    code_reference: '[src: src/pks/surface_balance/constitutive_relations/land_cover/snow_meltrate_evaluator.cc:22]
+      ''snow melt rate [mm day^-1 C^-1]'' (default 2.74), melt = rate (T - 273.15) at [src: src/pks/surface_balance/constitutive_relations/land_cover/snow_meltrate_evaluator.cc:72];
+      the transition depth in [src: src/pks/surface_balance/constitutive_relations/land_cover/area_fractions_twocomponent_evaluator.cc:60]'
+    doc_reference: 03_bgc_transport_deform/surface_balance.md
+    parameters:
+    - snow melt rate
+    - snow transition depth
+    affects:
+    - snow-water_content
+    - snow-melt
+    - surface-water_flux
+    notes: 'Example deck: melt rate 2.74 mm/day/C, transition depth 0.02 m [deck]. The melt rate sets
+      when the snowpack''s water reaches the soil and the outlet.'
+    _source: ai-draft, source-verified at 88356cde
+  Canopy_Water_Balance:
+    description: The canopy_water process kernel integrates the canopy's water from a source the deck
+      builds as interception minus evaporation minus drainage; the wet fraction it implies limits canopy
+      evaporation and leaves the rest of the canopy's energy to transpiration.
+    code_reference: 'the general surface balance reads its source key [src: src/pks/surface_balance/surface_balance_base.cc:42];
+      the additive source''s coefficients [src: src/constitutive_relations/generic_evaluators/AdditiveEvaluator.cc:34];
+      the wet fraction [src: src/pks/surface_balance/constitutive_relations/land_cover/drainage_evaluator.cc:85]'
+    doc_reference: 03_bgc_transport_deform/surface_balance.md
+    parameters:
+    - canopy-drainage coefficient
+    - canopy-evaporation coefficient
+    affects:
+    - canopy-water_content
+    - canopy-water_source
+    notes: ''
+    _source: ai-draft, source-verified at 88356cde
+  Snow_Water_Balance:
+    description: The snow process kernel integrates snow depth; water equivalent is depth times density
+      times a unit factor, and the snowpack's source is throughfall minus sublimation minus melt.
+    code_reference: 'the water equivalent''s factor [src: src/constitutive_relations/generic_evaluators/MultiplicativeEvaluator.cc:41];
+      the additive source''s coefficients [src: src/constitutive_relations/generic_evaluators/AdditiveEvaluator.cc:34]'
+    doc_reference: 03_bgc_transport_deform/surface_balance.md
+    parameters:
+    - snow-density
+    - snow-evaporation coefficient
+    - snow-melt coefficient
+    - snow-water_equivalent coefficient
+    affects:
+    - snow-water_content
+    - snow-water_equivalent
+    - snow-water_source
+    - snow-melt
+    notes: ''
+    _source: ai-draft, source-verified at 88356cde
+  Surface_And_Subsurface_Water_Sources:
+    description: The deck assembles the overland flow's source (throughfall and melt minus bare-ground
+      evaporation) and Richards' source (minus transpiration) with additive evaluators; the overland flow
+      turns its source from m s^-1 into mol.
+    code_reference: 'the additive coefficients [src: src/constitutive_relations/generic_evaluators/AdditiveEvaluator.cc:34];
+      the source molar density [src: src/pks/flow/overland_pressure_pk.cc:376]'
+    doc_reference: 05_constitutive_relations/generic_evaluators.md
+    parameters:
+    - surface-evaporation coefficient
+    - surface-source_molar_density
+    - transpiration coefficient
+    affects:
+    - surface-water_source
+    - water_source
+    - surface-ponded_depth
+    - water_content
+    notes: ''
+    _source: ai-draft, source-verified at 88356cde
+  Liquid_Properties_And_Reference_Pressure:
+    description: Liquid water's densities and viscosity enter water content, the relative permeability
+      field and the overland conductivity; atmospheric pressure is the reference capillary pressure, compressible
+      porosity and ponded depth are measured from.
+    code_reference: 'Richards'' mass density [src: src/pks/flow/richards_pk.cc:85]; the relative permeability''s
+      density and viscosity [src: src/pks/flow/constitutive_relations/wrm/rel_perm_evaluator.cc:52]; capillary
+      pressure p_atm - p [src: src/pks/flow/constitutive_relations/wrm/pc_liq_atm.hh:28]'
+    doc_reference: 05_constitutive_relations/eos.md
+    parameters:
+    - atmospheric_pressure initial condition
+    - mass_density_liquid
+    - molar_density_liquid
+    - surface-mass_density_liquid
+    - surface-molar_density_liquid
+    - viscosity_liquid
+    affects:
+    - water_content
+    - relative_permeability
+    - water_flux
+    - surface-ponded_depth
+    - surface-overland_conductivity
+    - capillary_pressure_gas_liq
+    notes: ''
+    _source: ai-draft, source-verified at 88356cde
+  Prescribed_Temperatures:
+    description: With no energy equation, the deck sets the expected snow temperature and the canopy temperature
+      as the air temperature plus a shift, caps the snow temperature at the freezing point, and lags the
+      ground surface temperature one day behind the air temperature. These drive the degree-day melt and
+      the longwave terms of the radiation balance.
+    code_reference: 'the additive shift [src: src/constitutive_relations/generic_evaluators/AdditiveEvaluator.cc:43];
+      the melt reads the expected temperature [src: src/pks/surface_balance/constitutive_relations/land_cover/snow_meltrate_evaluator.cc:39];
+      longwave emission by temperature [src: src/pks/surface_balance/constitutive_relations/land_cover/radiation_balance_evaluator.cc:160]'
+    doc_reference: 05_constitutive_relations/generic_evaluators.md
+    parameters:
+    - canopy-temperature constant shift
+    - snow-expected_temperature constant shift
+    - snow-temperature shift
+    - snow-temperature y0
+    - surface-temperature y0
+    affects:
+    - snow-melt
+    - snow-evaporation
+    - canopy-radiation_balance
+    - surface-potential_evaporation
+    notes: ''
+    _source: ai-draft, source-verified at 88356cde
+  Incident_Shortwave_On_Slopes:
+    description: Incoming shortwave is corrected for each cell's slope and aspect at the site latitude
+      before the radiation balance splits it between canopy and ground. The wiki does not describe this
+      evaluator yet.
+    code_reference: 'the latitude [src: src/pks/surface_balance/constitutive_relations/land_cover/incident_shortwave_radiation_model.cc:35]
+      and the slope-aspect radiation [src: src/pks/surface_balance/constitutive_relations/land_cover/incident_shortwave_radiation_model.cc:73]'
+    doc_reference: 03_bgc_transport_deform/surface_balance.md
+    parameters:
+    - latitude
+    affects:
+    - surface-incident_shortwave_radiation
+    - canopy-radiation_balance
+    notes: ''
+    _source: ai-draft, source-verified at 88356cde
+  Leaf_On_Period:
+    description: Transpiration is drawn only between the leaf-on and leaf-off days.
+    code_reference: 'the period test [src: src/pks/surface_balance/constitutive_relations/land_cover/transpiration_distribution_evaluator.cc:114];
+      the two days [src: src/pks/surface_balance/constitutive_relations/land_cover/LandCover.cc:70]'
+    doc_reference: 05_constitutive_relations/parameter_keys.md
+    parameters:
+    - leaf off time
+    - leaf on time
+    affects:
+    - transpiration
+    - surface-transpiration
+    - surface-total_evapotranspiration
+    - water_content
+    - saturation_liquid
+    - surface-water_flux
+    notes: 'All transpiration is gated by the leaf-on period [src: src/pks/surface_balance/constitutive_relations/land_cover/transpiration_distribution_evaluator.cc:114]:
+      outside it the columns transpire nothing, so the two days set how much of the year the canopy draws
+      the soil down, and through it the seasonal outlet discharge. A negative value of either key makes
+      the land cover evergreen [src: src/pks/surface_balance/constitutive_relations/land_cover/transpiration_distribution_evaluator.cc:194].
+      The time of year is the simulation time modulo the ''year duration'', default 1 noleap year [src: src/pks/surface_balance/constitutive_relations/land_cover/transpiration_distribution_evaluator.cc:74],
+      counted from time 0, not from the start time. Example deck: -1.0 for both, evergreen [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  Initial_State:
+    description: What the canopy_water and snow process kernels start from.
+    code_reference: 'each kernel reads its initial conditions [amanzi: src/pks/PK_Physical_Default.cc:102]'
+    doc_reference: 04_pk_base_mpc/pk_base_classes.md
+    parameters:
+    - canopy_water initial condition
+    - snow initial condition
+    affects:
+    - canopy-water_content
+    - snow-water_content
+    notes: ''
+    _source: ai-draft, source-verified at 88356cde
+  Outlet_Seepage_Face:
+    description: Ponded water leaves the domain through a seepage-face boundary on the overland flow at
+      the outlet, at the head the boundary sets; the outflow through it is the discharge a case scores.
+    code_reference: 'the seepage-face boundary [src: src/pks/flow/flow_bc_factory.hh:378]'
+    doc_reference: 04_pk_base_mpc/bc_factory.md
+    parameters:
+    - overland_flow seepage face head
+    affects:
+    - surface-water_flux
+    - surface-ponded_depth
+    notes: ''
+    _source: ai-draft, source-verified at 88356cde
+  Run_Control:
+    description: The cycle driver's simulated period and largest step, and the observation files' write
+      interval.
+    code_reference: 'the start, end and largest step [src: src/executables/coordinator.cc:484]'
+    doc_reference: 07_executables_elm_ats_api/coordinator.md
+    parameters:
+    - end time
+    - max timestep size
+    - start time
+    - write interval
+    affects: []
+    notes: ''
+    _source: ai-draft, source-verified at 88356cde
+  Time_Integration_canopy_water:
+    description: 'The canopy_water process kernel''s backward-Euler time integrator: a nonlinear Krylov
+      solver with backtracking and the ''smarter'' timestep controller. These decide whether a step converges
+      and how large it is.'
+    code_reference: 'the nonlinear solver''s settings [amanzi: src/solvers/SolverNKA_BT_ATS.hh:221]; the
+      timestep controller''s [amanzi: src/time_integration/TimestepControllerSmarter.cc:71]'
+    doc_reference: 04_pk_base_mpc/pk_base_classes.md
+    parameters:
+    - backtrack factor
+    - backtrack tolerance
+    - count before increasing increase factor
+    - diverged tolerance
+    - growth wait after fail
+    - initial timestep
+    - limit iterations
+    - max iterations
+    - max timestep
+    - min iterations
+    - min timestep
+    - nka lag iterations
+    - nonlinear tolerance
+    - timestep increase factor
+    - timestep reduction factor
+    affects: []
+    notes: ''
+    _source: ai-draft, source-verified at 88356cde
+  Time_Integration_snow:
+    description: 'The snow process kernel''s backward-Euler time integrator: a nonlinear Krylov solver
+      with backtracking and the ''smarter'' timestep controller. These decide whether a step converges
+      and how large it is.'
+    code_reference: 'the nonlinear solver''s settings [amanzi: src/solvers/SolverNKA_BT_ATS.hh:221]; the
+      timestep controller''s [amanzi: src/time_integration/TimestepControllerSmarter.cc:71]'
+    doc_reference: 04_pk_base_mpc/pk_base_classes.md
+    parameters:
+    - backtrack factor
+    - backtrack tolerance
+    - count before increasing increase factor
+    - diverged tolerance
+    - growth wait after fail
+    - initial timestep
+    - limit iterations
+    - max iterations
+    - max timestep
+    - min iterations
+    - min timestep
+    - nka lag iterations
+    - nonlinear tolerance
+    - timestep increase factor
+    - timestep reduction factor
+    affects: []
+    notes: ''
+    _source: ai-draft, source-verified at 88356cde
+  Time_Integration_surface_subsurface_water:
+    description: 'The surface_subsurface_water process kernel''s backward-Euler time integrator: a nonlinear
+      Krylov solver with backtracking and the ''smarter'' timestep controller. It also holds the GMRES
+      linear solver with the BoomerAMG preconditioner, and the coupler''s cap on the surface pressure
+      predictor. These decide whether a step converges and how large it is.'
+    code_reference: 'the nonlinear solver''s settings [amanzi: src/solvers/SolverNKA_BT_ATS.hh:221]; the
+      timestep controller''s [amanzi: src/time_integration/TimestepControllerSmarter.cc:71]'
+    doc_reference: 04_pk_base_mpc/pk_base_classes.md
+    parameters:
+    - backtrack factor
+    - backtrack tolerance
+    - boomer amg tolerance
+    - cap over atmospheric
+    - count before increasing increase factor
+    - diverged tolerance
+    - error tolerance
+    - growth wait after fail
+    - initial timestep
+    - limit iterations
+    - max iterations
+    - max timestep
+    - min iterations
+    - min timestep
+    - nka lag iterations
+    - nonlinear tolerance
+    - smoother sweeps
+    - strong threshold
+    - timestep increase factor
+    - timestep reduction factor
+    affects: []
+    notes: ''
+    _source: ai-draft, source-verified at 88356cde
+outputs:
+  surface-water_flux:
+    description: Water flux across surface faces. Integrated over the external sides and time it is the
+      deck's 'net runoff' observation, the scored W1 discharge.
+    direct_drivers:
+    - surface-manning_coefficient
+    - Manning exponent
+    - overland_flow seepage face head
+    indirect_drivers:
+    - van Genuchten alpha
+    - van Genuchten n
+    - residual saturation
+    - base_porosity
+    - pore compressibility
+    - permeability
+    - minimum rel perm cutoff
+    - surface-relative_permeability
+    - Priestley-Taylor alpha of snow
+    - Priestley-Taylor alpha of bare ground
+    - Priestley-Taylor alpha of canopy
+    - Priestley-Taylor alpha of transpiration
+    - snow melt rate
+    - snow transition depth
+    - slope regularization epsilon
+    - snow initial condition
+    - snow-density
+    - snow-expected_temperature constant shift
+    - snow-water_equivalent coefficient
+    - surface-evaporation coefficient
+    - surface-mass_density_liquid
+    - surface-molar_density_liquid
+    - dessicated zone thickness
+    - rooting depth max
+    - rooting profile alpha
+    - rooting profile beta
+    - capillary pressure at fully closed stomata
+    - capillary pressure at fully open stomata
+    - albedo of bare ground
+    - emissivity of bare ground
+    - albedo of canopy
+    - Beer's law extinction coefficient, shortwave
+    - Beer's law extinction coefficient, longwave
+    - atmospheric_pressure initial condition
+    - canopy-drainage coefficient
+    - canopy-evaporation coefficient
+    - canopy-temperature constant shift
+    - canopy_water initial condition
+    - latitude
+    - leaf off time
+    - leaf on time
+    - mass_density_liquid
+    - molar_density_liquid
+    - smoothing interval width
+    - snow-evaporation coefficient
+    - snow-melt coefficient
+    - snow-temperature shift
+    - snow-temperature y0
+    - surface-source_molar_density
+    - surface-temperature y0
+    - transpiration coefficient
+    - viscosity_liquid
+    diagnostic_value: 'The scored target: compare as a daily series (KGE), with the annual totals and
+      the seasonal shares as checks on the water balance.'
+    _source: ai-draft, source-verified at 88356cde
+  water_content:
+    description: Subsurface water content, mol, integrated over the domain.
+    direct_drivers:
+    - van Genuchten alpha
+    - van Genuchten n
+    - residual saturation
+    - base_porosity
+    - pore compressibility
+    - molar_density_liquid
+    indirect_drivers:
+    - dessicated zone thickness
+    - permeability
+    - minimum rel perm cutoff
+    - surface-relative_permeability
+    - Priestley-Taylor alpha of bare ground
+    - Priestley-Taylor alpha of transpiration
+    - rooting depth max
+    - rooting profile alpha
+    - rooting profile beta
+    - capillary pressure at fully closed stomata
+    - capillary pressure at fully open stomata
+    - albedo of bare ground
+    - emissivity of bare ground
+    - albedo of canopy
+    - Beer's law extinction coefficient, shortwave
+    - Beer's law extinction coefficient, longwave
+    - snow melt rate
+    - atmospheric_pressure initial condition
+    - canopy-temperature constant shift
+    - latitude
+    - leaf off time
+    - leaf on time
+    - mass_density_liquid
+    - smoothing interval width
+    - surface-evaporation coefficient
+    - surface-temperature y0
+    - transpiration coefficient
+    - viscosity_liquid
+    diagnostic_value: 'Storage: its seasonal swing and recession should match the hydrograph''s.'
+    _source: ai-draft, source-verified at 88356cde
+  saturation_liquid:
+    description: Liquid saturation per cell; mapped by layer in the paper's figures.
+    direct_drivers:
+    - van Genuchten alpha
+    - van Genuchten n
+    - residual saturation
+    - smoothing interval width
+    indirect_drivers:
+    - dessicated zone thickness
+    - base_porosity
+    - pore compressibility
+    - permeability
+    - Priestley-Taylor alpha of bare ground
+    - Priestley-Taylor alpha of transpiration
+    - rooting depth max
+    - rooting profile alpha
+    - rooting profile beta
+    - capillary pressure at fully closed stomata
+    - capillary pressure at fully open stomata
+    - atmospheric_pressure initial condition
+    - leaf off time
+    - leaf on time
+    - mass_density_liquid
+    - molar_density_liquid
+    - transpiration coefficient
+    - viscosity_liquid
+    - snow melt rate
+    - surface-relative_permeability
+    - minimum rel perm cutoff
+    - albedo of bare ground
+    - emissivity of bare ground
+    - albedo of canopy
+    - Beer's law extinction coefficient, shortwave
+    - Beer's law extinction coefficient, longwave
+    - canopy-temperature constant shift
+    - latitude
+    - surface-evaporation coefficient
+    - surface-temperature y0
+    diagnostic_value: Shows where storage lies; a uniformly saturated bedrock is a sign of too low a bedrock
+      permeability.
+    _source: ai-draft, source-verified at 88356cde
+  surface-surface_subsurface_flux:
+    description: Exchange between the surface and subsurface domains.
+    direct_drivers: []
+    indirect_drivers:
+    - van Genuchten alpha
+    - van Genuchten n
+    - residual saturation
+    - base_porosity
+    - permeability
+    - minimum rel perm cutoff
+    - surface-relative_permeability
+    - surface-manning_coefficient
+    - Manning exponent
+    diagnostic_value: 'Infiltration against exfiltration: the runoff mechanism.'
+    _source: ai-draft, source-verified at 88356cde
+  surface-ponded_depth:
+    description: Ponded water depth on the surface.
+    direct_drivers:
+    - atmospheric_pressure initial condition
+    - surface-mass_density_liquid
+    indirect_drivers:
+    - surface-manning_coefficient
+    - Manning exponent
+    - overland_flow seepage face head
+    - surface-evaporation coefficient
+    - surface-source_molar_density
+    diagnostic_value: Overland-flow activity.
+    _source: ai-draft, source-verified at 88356cde
+  surface-water_content:
+    description: Surface water content.
+    direct_drivers: []
+    indirect_drivers:
+    - surface-manning_coefficient
+    - Manning exponent
+    - overland_flow seepage face head
+    - surface-source_molar_density
+    diagnostic_value: Surface storage.
+    _source: ai-draft, source-verified at 88356cde
+  surface-transpiration:
+    description: Transpiration summed over the column.
+    direct_drivers:
+    - Priestley-Taylor alpha of transpiration
+    - albedo of bare ground
+    - emissivity of bare ground
+    - albedo of canopy
+    - Beer's law extinction coefficient, shortwave
+    - Beer's law extinction coefficient, longwave
+    - canopy-temperature constant shift
+    - latitude
+    - leaf off time
+    - leaf on time
+    indirect_drivers:
+    - Priestley-Taylor alpha of canopy
+    - rooting depth max
+    - rooting profile alpha
+    - rooting profile beta
+    - capillary pressure at fully closed stomata
+    - capillary pressure at fully open stomata
+    diagnostic_value: The growing-season ET term.
+    _source: ai-draft, source-verified at 88356cde
+  surface-evaporation:
+    description: Bare-ground evaporation after soil resistance.
+    direct_drivers:
+    - van Genuchten alpha
+    - van Genuchten n
+    - residual saturation
+    - dessicated zone thickness
+    - base_porosity
+    - Priestley-Taylor alpha of bare ground
+    - albedo of bare ground
+    - emissivity of bare ground
+    - Beer's law extinction coefficient, shortwave
+    - Beer's law extinction coefficient, longwave
+    - snow transition depth
+    - latitude
+    - surface-temperature y0
+    indirect_drivers:
+    - surface-potential_evaporation limiter dof
+    - surface-potential_evaporation limiter number of dofs
+    - surface-unfrozen_fraction
+    diagnostic_value: Supply-limited when the top dries.
+    _source: ai-draft, source-verified at 88356cde
+  canopy-evaporation:
+    description: Evaporation of intercepted water from the canopy.
+    direct_drivers:
+    - Priestley-Taylor alpha of canopy
+    - albedo of bare ground
+    - emissivity of bare ground
+    - albedo of canopy
+    - Beer's law extinction coefficient, shortwave
+    - Beer's law extinction coefficient, longwave
+    - canopy-temperature constant shift
+    - latitude
+    indirect_drivers: []
+    diagnostic_value: Wet-canopy losses.
+    _source: ai-draft, source-verified at 88356cde
+  snow-evaporation:
+    description: Sublimation from the snowpack.
+    direct_drivers:
+    - Priestley-Taylor alpha of snow
+    - Beer's law extinction coefficient, shortwave
+    - Beer's law extinction coefficient, longwave
+    - snow transition depth
+    - latitude
+    - snow-evaporation limiter dof
+    - snow-evaporation limiter number of dofs
+    - snow-expected_temperature constant shift
+    - snow-temperature shift
+    - snow-temperature y0
+    indirect_drivers: []
+    diagnostic_value: Winter loss.
+    _source: ai-draft, source-verified at 88356cde
+  surface-total_evapotranspiration:
+    description: Sum of canopy, snow and surface evaporation and transpiration.
+    direct_drivers:
+    - van Genuchten alpha
+    - van Genuchten n
+    - residual saturation
+    - dessicated zone thickness
+    - base_porosity
+    - Priestley-Taylor alpha of snow
+    - Priestley-Taylor alpha of bare ground
+    - Priestley-Taylor alpha of canopy
+    - Priestley-Taylor alpha of transpiration
+    - albedo of bare ground
+    - emissivity of bare ground
+    - albedo of canopy
+    - Beer's law extinction coefficient, shortwave
+    - Beer's law extinction coefficient, longwave
+    - snow transition depth
+    - canopy-temperature constant shift
+    - latitude
+    - leaf off time
+    - leaf on time
+    indirect_drivers:
+    - rooting depth max
+    - rooting profile alpha
+    - rooting profile beta
+    - capillary pressure at fully closed stomata
+    - capillary pressure at fully open stomata
+    diagnostic_value: The annual ET total closes the water balance with runoff.
+    _source: ai-draft, source-verified at 88356cde
+  snow-water_content:
+    description: Snow water content.
+    direct_drivers:
+    - snow initial condition
+    - snow-density
+    - snow-water_equivalent coefficient
+    indirect_drivers:
+    - Priestley-Taylor alpha of snow
+    - Beer's law extinction coefficient, shortwave
+    - Beer's law extinction coefficient, longwave
+    - snow melt rate
+    - snow transition depth
+    - latitude
+    - snow-evaporation coefficient
+    - snow-expected_temperature constant shift
+    - snow-melt coefficient
+    - snow-temperature shift
+    - snow-temperature y0
+    diagnostic_value: Snowpack build-up and melt timing.
+    _source: ai-draft, source-verified at 88356cde
+  snow-melt:
+    description: Snowmelt rate.
+    direct_drivers:
+    - snow melt rate
+    - snow transition depth
+    - snow-density
+    - snow-expected_temperature constant shift
+    - snow-water_equivalent coefficient
+    indirect_drivers:
+    - snow initial condition
+    diagnostic_value: Melt timing; drives the spring peak.
+    _source: ai-draft, source-verified at 88356cde
+  relative_permeability:
+    description: Relative permeability of each cell and boundary face, from the retention curve's Mualem
+      form floored by the cutoff and, on the top faces, the surface field. The vis field carries the rescaled
+      k_r times molar density over viscosity, not k_r alone.
+    direct_drivers:
+    - van Genuchten alpha
+    - van Genuchten n
+    - residual saturation
+    - minimum rel perm cutoff
+    - surface-relative_permeability
+    - molar_density_liquid
+    - permeability rescaling
+    - smoothing interval width
+    - viscosity_liquid
+    indirect_drivers: []
+    diagnostic_value: An intermediate field, between a parameter and the scored outputs; it says which
+      step of the chain a parameter acts on.
+    _source: ai-draft, source-verified at 88356cde
+  water_flux:
+    description: The subsurface Darcy flux on faces, absolute permeability times relative permeability
+      times the pressure gradient.
+    direct_drivers:
+    - van Genuchten alpha
+    - van Genuchten n
+    - residual saturation
+    - permeability
+    - minimum rel perm cutoff
+    - surface-relative_permeability
+    - mass_density_liquid
+    - molar_density_liquid
+    - viscosity_liquid
+    indirect_drivers: []
+    diagnostic_value: An intermediate field, between a parameter and the scored outputs; it says which
+      step of the chain a parameter acts on.
+    _source: ai-draft, source-verified at 88356cde
+  porosity:
+    description: 'Porosity of each cell: the base porosity plus the compressible growth above atmospheric
+      pressure.'
+    direct_drivers:
+    - base_porosity
+    - pore compressibility
+    - atmospheric_pressure initial condition
+    indirect_drivers: []
+    diagnostic_value: An intermediate field, between a parameter and the scored outputs; it says which
+      step of the chain a parameter acts on.
+    _source: ai-draft, source-verified at 88356cde
+  surface-soil_resistance:
+    description: The Sakagucki-Zeng soil resistance to evaporation of each surface cell, from its top
+      subsurface cell's gas saturation, porosity and retention parameters.
+    direct_drivers:
+    - van Genuchten alpha
+    - van Genuchten n
+    - residual saturation
+    - dessicated zone thickness
+    - base_porosity
+    indirect_drivers: []
+    diagnostic_value: An intermediate field, between a parameter and the scored outputs; it says which
+      step of the chain a parameter acts on.
+    _source: ai-draft, source-verified at 88356cde
+  surface-overland_conductivity:
+    description: The Manning overland conductivity of each surface cell, from ponded depth, slope, the
+      Manning coefficient and the Manning exponent.
+    direct_drivers:
+    - surface-manning_coefficient
+    - Manning exponent
+    - slope regularization epsilon
+    - surface-molar_density_liquid
+    indirect_drivers: []
+    diagnostic_value: An intermediate field, between a parameter and the scored outputs; it says which
+      step of the chain a parameter acts on.
+    _source: ai-draft, source-verified at 88356cde
+  root_fraction:
+    description: The fraction of each column's roots in each cell, from the land cover's rooting profile.
+    direct_drivers:
+    - rooting depth max
+    - rooting profile alpha
+    - rooting profile beta
+    indirect_drivers: []
+    diagnostic_value: An intermediate field, between a parameter and the scored outputs; it says which
+      step of the chain a parameter acts on.
+    _source: ai-draft, source-verified at 88356cde
+  plant_wilting_factor:
+    description: The plant wilting factor of each cell, 1 below the open-stomata capillary pressure, 0
+      above the closed-stomata one.
+    direct_drivers:
+    - capillary pressure at fully closed stomata
+    - capillary pressure at fully open stomata
+    - atmospheric_pressure initial condition
+    indirect_drivers: []
+    diagnostic_value: An intermediate field, between a parameter and the scored outputs; it says which
+      step of the chain a parameter acts on.
+    _source: ai-draft, source-verified at 88356cde
+  transpiration:
+    description: 'Transpiration drawn from each subsurface cell: the column''s potential transpiration
+      distributed by root fraction times wilting factor.'
+    direct_drivers:
+    - Priestley-Taylor alpha of transpiration
+    - rooting depth max
+    - rooting profile alpha
+    - rooting profile beta
+    - capillary pressure at fully closed stomata
+    - capillary pressure at fully open stomata
+    - albedo of bare ground
+    - emissivity of bare ground
+    - albedo of canopy
+    - Beer's law extinction coefficient, shortwave
+    - Beer's law extinction coefficient, longwave
+    - canopy-temperature constant shift
+    - latitude
+    - leaf off time
+    - leaf on time
+    indirect_drivers: []
+    diagnostic_value: An intermediate field, between a parameter and the scored outputs; it says which
+      step of the chain a parameter acts on.
+    _source: ai-draft, source-verified at 88356cde
+  surface-albedos:
+    description: The ground (or water) and snow shortwave albedos of each surface cell.
+    direct_drivers:
+    - albedo of bare ground
+    - surface-unfrozen_fraction
+    indirect_drivers: []
+    diagnostic_value: An intermediate field, between a parameter and the scored outputs; it says which
+      step of the chain a parameter acts on.
+    _source: ai-draft, source-verified at 88356cde
+  canopy-radiation_balance:
+    description: Net radiation of the canopy; the same evaluator writes the ground's and the snow's net
+      radiation.
+    direct_drivers:
+    - albedo of bare ground
+    - emissivity of bare ground
+    - albedo of canopy
+    - Beer's law extinction coefficient, shortwave
+    - Beer's law extinction coefficient, longwave
+    - snow transition depth
+    - canopy-temperature constant shift
+    - latitude
+    - snow-expected_temperature constant shift
+    - snow-temperature shift
+    - snow-temperature y0
+    - surface-temperature y0
+    - surface-unfrozen_fraction
+    indirect_drivers: []
+    diagnostic_value: An intermediate field, between a parameter and the scored outputs; it says which
+      step of the chain a parameter acts on.
+    _source: ai-draft, source-verified at 88356cde
+  surface-area_fractions:
+    description: The snow-free and snow-covered area fractions of each surface cell.
+    direct_drivers:
+    - snow transition depth
+    indirect_drivers: []
+    diagnostic_value: An intermediate field, between a parameter and the scored outputs; it says which
+      step of the chain a parameter acts on.
+    _source: ai-draft, source-verified at 88356cde
+  surface-potential_evaporation:
+    description: Bare-ground potential evaporation, Priestley-Taylor with the bare-ground alpha, limited
+      to the snow-free area.
+    direct_drivers:
+    - Priestley-Taylor alpha of bare ground
+    - albedo of bare ground
+    - emissivity of bare ground
+    - Beer's law extinction coefficient, shortwave
+    - Beer's law extinction coefficient, longwave
+    - snow transition depth
+    - latitude
+    - surface-potential_evaporation limiter dof
+    - surface-potential_evaporation limiter number of dofs
+    - surface-temperature y0
+    - surface-unfrozen_fraction
+    indirect_drivers: []
+    diagnostic_value: An intermediate field, between a parameter and the scored outputs; it says which
+      step of the chain a parameter acts on.
+    _source: ai-draft, source-verified at 88356cde
+  canopy-potential_transpiration:
+    description: Potential transpiration, Priestley-Taylor with the transpiration alpha on the canopy's
+      net radiation, times one minus the canopy wet fraction.
+    direct_drivers:
+    - Priestley-Taylor alpha of transpiration
+    - albedo of bare ground
+    - emissivity of bare ground
+    - albedo of canopy
+    - Beer's law extinction coefficient, shortwave
+    - Beer's law extinction coefficient, longwave
+    - canopy-temperature constant shift
+    - latitude
+    indirect_drivers: []
+    diagnostic_value: An intermediate field, between a parameter and the scored outputs; it says which
+      step of the chain a parameter acts on.
+    _source: ai-draft, source-verified at 88356cde
+  canopy-water_content:
+    description: Water held on the canopy, the canopy_water process kernel's conserved quantity.
+    direct_drivers:
+    - canopy_water initial condition
+    indirect_drivers:
+    - canopy-drainage coefficient
+    - canopy-evaporation coefficient
+    diagnostic_value: An intermediate field of the water and energy budgets the deck assembles.
+    _source: ai-draft, source-verified at 88356cde
+  canopy-water_source:
+    description: 'The canopy''s water source in mol: interception minus evaporation minus drainage.'
+    direct_drivers:
+    - canopy-drainage coefficient
+    - canopy-evaporation coefficient
+    - surface-molar_density_liquid
+    indirect_drivers: []
+    diagnostic_value: An intermediate field of the water and energy budgets the deck assembles.
+    _source: ai-draft, source-verified at 88356cde
+  snow-water_source:
+    description: 'The snowpack''s water source in mol: throughfall minus sublimation minus melt.'
+    direct_drivers:
+    - snow-evaporation coefficient
+    - snow-melt coefficient
+    - surface-molar_density_liquid
+    indirect_drivers: []
+    diagnostic_value: An intermediate field of the water and energy budgets the deck assembles.
+    _source: ai-draft, source-verified at 88356cde
+  snow-water_equivalent:
+    description: Snow water equivalent, snow depth times density times a unit factor.
+    direct_drivers:
+    - snow-density
+    - snow-water_equivalent coefficient
+    indirect_drivers: []
+    diagnostic_value: An intermediate field of the water and energy budgets the deck assembles.
+    _source: ai-draft, source-verified at 88356cde
+  surface-water_source:
+    description: 'The overland flow''s water source: throughfall and melt minus bare-ground evaporation.'
+    direct_drivers:
+    - surface-evaporation coefficient
+    - surface-source_molar_density
+    indirect_drivers: []
+    diagnostic_value: An intermediate field of the water and energy budgets the deck assembles.
+    _source: ai-draft, source-verified at 88356cde
+  water_source:
+    description: 'Richards'' water source: minus transpiration.'
+    direct_drivers:
+    - transpiration coefficient
+    indirect_drivers: []
+    diagnostic_value: An intermediate field of the water and energy budgets the deck assembles.
+    _source: ai-draft, source-verified at 88356cde
+  capillary_pressure_gas_liq:
+    description: Capillary pressure, atmospheric pressure minus the liquid pressure.
+    direct_drivers:
+    - atmospheric_pressure initial condition
+    indirect_drivers: []
+    diagnostic_value: An intermediate field of the water and energy budgets the deck assembles.
+    _source: ai-draft, source-verified at 88356cde
+  surface-incident_shortwave_radiation:
+    description: Shortwave reaching each surface cell, corrected for its slope and aspect.
+    direct_drivers:
+    - latitude
+    indirect_drivers: []
+    diagnostic_value: An intermediate field of the water and energy budgets the deck assembles.
+    _source: ai-draft, source-verified at 88356cde
+parameters:
+  snow melt rate:
+    category: snow
+    role: calibratable
+    controls:
+    - Snow_Melt_And_Cover
+    affects:
+    - snow-melt
+    - snow-water_content
+    - surface-water_flux
+    - water_content
+    - saturation_liquid
+    related_to:
+    - snow transition depth
+    - snow-expected_temperature constant shift
+    code_location: '[src: src/pks/surface_balance/constitutive_relations/land_cover/snow_meltrate_evaluator.cc:22]'
+    instances:
+    - address: state/evaluators/snow-melt/snow melt rate [mm day^-1 C^-1]
+      region: snow-melt
+      default: 2.74
+    calibration_notes: 'Degree-day melt: melt is this rate times the expected snow temperature above 273.15
+      K [src: src/pks/surface_balance/constitutive_relations/land_cover/snow_meltrate_evaluator.cc:72],
+      read in mm per day per degree and converted to m s^-1 [src: src/pks/surface_balance/constitutive_relations/land_cover/snow_meltrate_evaluator.cc:23].
+      Below the snow transition depth the melt is scaled by the snow water equivalent''s fraction of it
+      [src: src/pks/surface_balance/constitutive_relations/land_cover/snow_meltrate_evaluator.cc:75].
+      It times the spring melt pulse at the outlet. Example deck: 2.74, the default [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  surface-manning_coefficient:
+    category: surface_flow
+    role: calibratable
+    controls:
+    - Overland_Flow_Manning
+    affects:
+    - surface-overland_conductivity
+    - surface-water_flux
+    - surface-ponded_depth
+    - surface-water_content
+    - surface-surface_subsurface_flux
+    related_to:
+    - Manning exponent
+    code_location: '[src: src/pks/flow/constitutive_relations/overland_conductivity/overland_conductivity_evaluator.cc:44]'
+    instances:
+    - address: state/evaluators/surface-manning_coefficient/value
+      region: surface-manning_coefficient
+      default: 0.15
+    calibration_notes: 'Manning''s roughness, a constant field the overland conductivity reads by key
+      [src: src/pks/flow/constitutive_relations/overland_conductivity/overland_conductivity_evaluator.cc:44].
+      Conductivity is depth times depth to the Manning exponent, divided by the coefficient times the
+      square root of the slope [src: src/pks/flow/constitutive_relations/overland_conductivity/manning_conductivity_model.cc:32];
+      a larger coefficient slows overland flow and delays and flattens the storm peak at the outlet. Example
+      deck: 0.15 [deck]. This field, not the land-cover key Manning''s n, sets the roughness.'
+    _source: ai-draft, source-verified at 88356cde
+  base_porosity:
+    category: porosity
+    role: calibratable
+    controls:
+    - Porosity_And_Compressibility
+    affects:
+    - porosity
+    - water_content
+    - surface-soil_resistance
+    - surface-evaporation
+    - surface-total_evapotranspiration
+    - saturation_liquid
+    - surface-surface_subsurface_flux
+    - surface-water_flux
+    related_to:
+    - pore compressibility
+    - dessicated zone thickness
+    code_location: '[src: src/pks/flow/constitutive_relations/porosity/compressible_porosity_evaluator.cc:29]'
+    instances:
+    - address: state/evaluators/base_porosity/function/till/function/function-constant/value
+      region: till
+      default: 0.15
+    - address: state/evaluators/base_porosity/function/bedrock/function/function-constant/value
+      region: bedrock
+      default: 0.01
+    - address: state/evaluators/base_porosity/function/O_soil/function/function-constant/value
+      region: O_soil
+      default: 0.398168144
+    - address: state/evaluators/base_porosity/function/B_soil/function/function-constant/value
+      region: B_soil
+      default: 0.398168144
+    calibration_notes: 'Porosity at atmospheric pressure, one per soil layer, the field the compressible
+      porosity evaluator starts from [src: src/pks/flow/constitutive_relations/porosity/compressible_porosity_evaluator.cc:29].
+      Water content is cell volume times molar density times porosity times saturation [src: src/pks/flow/constitutive_relations/water_content/richards_water_content_model.cc:43],
+      so porosity sets storage directly; the top layer''s porosity also enters the soil resistance as
+      porosity squared [src: src/pks/flow/constitutive_relations/sources/soil_resistance_sakagucki_zeng_model.hh:42].
+      Example deck: 0.398 in O_soil and B_soil, 0.15 in till, 0.01 in bedrock [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  pore compressibility:
+    category: porosity
+    role: calibratable
+    controls:
+    - Porosity_And_Compressibility
+    affects:
+    - porosity
+    - water_content
+    - saturation_liquid
+    - surface-water_flux
+    related_to:
+    - base_porosity
+    code_location: '[src: src/pks/flow/constitutive_relations/porosity/compressible_porosity_model.hh:105]'
+    instances:
+    - address: state/evaluators/porosity/compressible porosity model parameters/computational domain/pore
+        compressibility [Pa^-1]
+      region: computational domain
+      default: 1.0e-07
+    calibration_notes: 'Elastic growth of porosity with pressure above atmospheric: quadratic up to the
+      inflection point, 1000 Pa by default, and linear after [src: src/pks/flow/constitutive_relations/porosity/compressible_porosity_model.hh:68],
+      read with no default [src: src/pks/flow/constitutive_relations/porosity/compressible_porosity_model.hh:105].
+      It acts only in cells above atmospheric pressure, the saturated zone, where it adds storage. Example
+      deck: 1e-7 Pa^-1 for the whole domain [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  surface-porosity:
+    category: porosity
+    role: calibratable
+    inert: true
+    instances:
+    - address: state/evaluators/surface-porosity/value
+      region: surface-porosity
+      default: 1.0
+    calibration_notes: Set to 1.0 in the example deck, the porosity of ponded water, and read by no evaluator
+      this deck runs. Its readers are the surface energy, deformation and CLM surface-balance code, and
+      the hydrology-only deck runs the general surface balance, Richards and overland flow only (its PK
+      list) [deck]. Hold it fixed.
+    _source: ai-draft, source-verified at 88356cde
+  permeability:
+    category: permeability
+    role: calibratable
+    controls:
+    - Intrinsic_And_Relative_Permeability
+    affects:
+    - water_flux
+    - water_content
+    - saturation_liquid
+    - surface-surface_subsurface_flux
+    - surface-water_flux
+    related_to:
+    - van Genuchten alpha
+    - van Genuchten n
+    - minimum rel perm cutoff
+    - surface-relative_permeability
+    - permeability rescaling
+    code_location: '[src: src/pks/flow/richards_pk.cc:87]'
+    instances:
+    - address: state/evaluators/permeability/function/till/function/function-constant/value
+      region: till
+      default: 2.08e-12
+    - address: state/evaluators/permeability/function/bedrock/function/function-constant/value
+      region: bedrock
+      default: 1.0e-16
+    - address: state/evaluators/permeability/function/O_soil/function/function-constant/value
+      region: O_soil
+      default: 1.26106852788732e-11
+    - address: state/evaluators/permeability/function/B_soil/function/function-constant/value
+      region: B_soil
+      default: 1.26106852788732e-11
+    calibration_notes: 'Intrinsic permeability, one per soil layer, read by Richards as its absolute permeability
+      [src: src/pks/flow/richards_pk.cc:87]; the Darcy flux scales with it times the relative permeability,
+      so it sets how fast each layer drains and how storm water reaches the outlet. Richards multiplies
+      it by a rescaling factor, 1e7 by default, for conditioning [src: src/pks/flow/richards_pk.cc:113].
+      Example deck: 1.26e-11 m^2 in O_soil and B_soil, 2.08e-12 in till, 1e-16 in bedrock [deck]: five
+      orders of magnitude, so sample in log space.'
+    _source: ai-draft, source-verified at 88356cde
+  surface-relative_permeability:
+    category: permeability
+    role: calibratable
+    controls:
+    - Intrinsic_And_Relative_Permeability
+    affects:
+    - relative_permeability
+    - water_flux
+    - surface-surface_subsurface_flux
+    - water_content
+    - surface-water_flux
+    - saturation_liquid
+    related_to:
+    - permeability
+    - minimum rel perm cutoff
+    code_location: '[src: src/pks/flow/constitutive_relations/wrm/rel_perm_evaluator.cc:90]'
+    instances:
+    - address: state/evaluators/surface-relative_permeability/value
+      region: surface-relative_permeability
+      default: 1.0
+    calibration_notes: 'With use surface rel perm set, as in the example deck, the relative permeability
+      on the subsurface''s top faces is taken from this surface field rather than from the retention curve
+      [src: src/pks/flow/constitutive_relations/wrm/rel_perm_evaluator.cc:212], so it scales the conductance
+      between ponded water and the soil, and with it infiltration. A constant 1.0 in the example deck
+      [deck]. Hold it fixed unless that exchange is the question.'
+    _source: ai-draft, source-verified at 88356cde
+  Manning exponent:
+    category: surface_flow
+    role: calibratable
+    controls:
+    - Overland_Flow_Manning
+    affects:
+    - surface-overland_conductivity
+    - surface-water_flux
+    - surface-ponded_depth
+    - surface-water_content
+    - surface-surface_subsurface_flux
+    related_to:
+    - surface-manning_coefficient
+    - slope regularization epsilon
+    code_location: '[src: src/pks/flow/constitutive_relations/overland_conductivity/manning_conductivity_model.cc:23]'
+    instances:
+    - address: state/evaluators/surface-overland_conductivity/overland conductivity model/Manning exponent
+      region: overland conductivity model
+      default: 0.66
+    calibration_notes: 'Exponent on ponded depth in the Manning conductivity, read from the overland conductivity
+      evaluator''s model sublist, default 2/3 [src: src/pks/flow/constitutive_relations/overland_conductivity/manning_conductivity_model.cc:23];
+      conductivity grows as depth to one plus the exponent [src: src/pks/flow/constitutive_relations/overland_conductivity/manning_conductivity_model.cc:32].
+      The upwinding operator reads a key of the same name only for its elevation-stabilized Manning scheme
+      [src: src/operators/upwinding/UpwindFluxFactory.cc:95], which this deck does not use. Example deck:
+      0.66 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  minimum rel perm cutoff:
+    category: permeability
+    role: calibratable
+    controls:
+    - Intrinsic_And_Relative_Permeability
+    affects:
+    - relative_permeability
+    - water_flux
+    - water_content
+    - surface-surface_subsurface_flux
+    - surface-water_flux
+    - saturation_liquid
+    related_to:
+    - permeability
+    - surface-relative_permeability
+    code_location: '[src: src/pks/flow/constitutive_relations/wrm/rel_perm_evaluator.cc:98]'
+    instances:
+    - address: state/evaluators/relative_permeability/minimum rel perm cutoff
+      region: relative_permeability
+      default: 0.0
+    calibration_notes: 'A floor on the relative permeability in cells [src: src/pks/flow/constitutive_relations/wrm/rel_perm_evaluator.cc:152]
+      and on boundary faces [src: src/pks/flow/constitutive_relations/wrm/rel_perm_evaluator.cc:190],
+      default 0. A numerical safeguard against zero conductivity, not a soil property; the example deck
+      sets 0, so it is inactive [deck]. Hold it fixed.'
+    _source: ai-draft, source-verified at 88356cde
+  van Genuchten n:
+    category: water_retention
+    role: calibratable
+    controls:
+    - Van_Genuchten_Water_Retention
+    affects:
+    - saturation_liquid
+    - relative_permeability
+    - water_flux
+    - water_content
+    - surface-soil_resistance
+    - surface-evaporation
+    - surface-total_evapotranspiration
+    - surface-surface_subsurface_flux
+    - surface-water_flux
+    related_to:
+    - van Genuchten alpha
+    - residual saturation
+    - dessicated zone thickness
+    - permeability
+    - smoothing interval width
+    code_location: '[src: src/pks/flow/constitutive_relations/wrm/wrm_van_genuchten.cc:214]'
+    instances:
+    - address: state/model parameters/WRM parameters/till/van Genuchten n [-]
+      region: till
+      default: 1.597377552
+    - address: state/model parameters/WRM parameters/bedrock/van Genuchten n [-]
+      region: bedrock
+      default: 3.0
+    - address: state/model parameters/WRM parameters/O_soil/van Genuchten n [-]
+      region: O_soil
+      default: 1.597377552
+    - address: state/model parameters/WRM parameters/B_soil/van Genuchten n [-]
+      region: B_soil
+      default: 1.597377552
+    calibration_notes: 'Shape of the van Genuchten curve, one per soil layer, with m = 1 - 1/n for the
+      Mualem form [src: src/pks/flow/constitutive_relations/wrm/wrm_van_genuchten.cc:216]; a larger n
+      gives a narrower pore-size distribution and a sharper drainage front. The soil resistance to evaporation
+      takes its exponent b from n as well [src: src/pks/flow/constitutive_relations/sources/soil_resistance_sakagucki_zeng_model.hh:79],
+      so for the top layer n also sets bare-ground evaporation. Example deck: 1.597 in O_soil, B_soil
+      and till, 3.0 in bedrock [deck]. n and m are one degree of freedom; this deck sets n.'
+    _source: ai-draft, source-verified at 88356cde
+  van Genuchten alpha:
+    category: water_retention
+    role: calibratable
+    controls:
+    - Van_Genuchten_Water_Retention
+    affects:
+    - saturation_liquid
+    - relative_permeability
+    - water_flux
+    - water_content
+    - surface-soil_resistance
+    - surface-evaporation
+    - surface-total_evapotranspiration
+    - surface-surface_subsurface_flux
+    - surface-water_flux
+    related_to:
+    - van Genuchten n
+    - residual saturation
+    - permeability
+    code_location: '[src: src/pks/flow/constitutive_relations/wrm/wrm_van_genuchten.cc:201]'
+    instances:
+    - address: state/model parameters/WRM parameters/till/van Genuchten alpha [Pa^-1]
+      region: till
+      default: 0.000164227
+    - address: state/model parameters/WRM parameters/bedrock/van Genuchten alpha [Pa^-1]
+      region: bedrock
+      default: 1.9492479409593e-05
+    - address: state/model parameters/WRM parameters/O_soil/van Genuchten alpha [Pa^-1]
+      region: O_soil
+      default: 0.000164227
+    - address: state/model parameters/WRM parameters/B_soil/van Genuchten alpha [Pa^-1]
+      region: B_soil
+      default: 0.000164227
+    calibration_notes: 'Inverse air-entry pressure of the van Genuchten curve, one per soil layer. Saturation
+      is (1 + (alpha pc)^n)^-m (1 - sr) + sr [src: src/pks/flow/constitutive_relations/wrm/wrm_van_genuchten.cc:92],
+      and the same curve gives the Mualem relative permeability, floored by the cutoff [src: src/pks/flow/constitutive_relations/wrm/rel_perm_evaluator.cc:152],
+      so alpha sets storage and conductivity together; a larger alpha drains a layer at a lower capillary
+      pressure. Gas saturation from the same curve enters the soil resistance to evaporation [src: src/pks/flow/constitutive_relations/sources/soil_resistance_sakagucki_zeng_evaluator.cc:79].
+      It reaches transpiration only through the pressure state, since the wilting factor reads capillary
+      pressure, not saturation [src: src/pks/surface_balance/constitutive_relations/land_cover/plant_wilting_factor_model.cc:26].
+      Example deck: 1.64e-4 Pa^-1 in O_soil, B_soil and till, 1.95e-5 in bedrock [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  residual saturation:
+    category: water_retention
+    role: calibratable
+    controls:
+    - Van_Genuchten_Water_Retention
+    affects:
+    - saturation_liquid
+    - relative_permeability
+    - water_flux
+    - water_content
+    - surface-soil_resistance
+    - surface-evaporation
+    - surface-total_evapotranspiration
+    - surface-surface_subsurface_flux
+    - surface-water_flux
+    related_to:
+    - van Genuchten alpha
+    - van Genuchten n
+    - dessicated zone thickness
+    code_location: '[src: src/pks/flow/constitutive_relations/wrm/wrm_van_genuchten.cc:202]'
+    instances:
+    - address: state/model parameters/WRM parameters/till/residual saturation [-]
+      region: till
+      default: 0.143825508305963
+    - address: state/model parameters/WRM parameters/bedrock/residual saturation [-]
+      region: bedrock
+      default: 0.01
+    - address: state/model parameters/WRM parameters/O_soil/residual saturation [-]
+      region: O_soil
+      default: 0.143825508305963
+    - address: state/model parameters/WRM parameters/B_soil/residual saturation [-]
+      region: B_soil
+      default: 0.143825508305963
+    calibration_notes: 'The liquid saturation the curve tends to at high capillary pressure, one per soil
+      layer [src: src/pks/flow/constitutive_relations/wrm/wrm_van_genuchten.cc:92]. It also sits in the
+      soil resistance''s vapour-diffusion term, (1 - sr)^(2 + 3b) [src: src/pks/flow/constitutive_relations/sources/soil_resistance_sakagucki_zeng_model.hh:42].
+      ATS reads it as a SATURATION; a published volumetric residual water content theta_r becomes one
+      only after dividing by porosity, so a value carried over from a retention fit needs that conversion.
+      Example deck: 0.144 in O_soil, B_soil and till, 0.01 in bedrock [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  dessicated zone thickness:
+    category: evapotranspiration
+    role: calibratable
+    controls:
+    - Soil_Resistance_To_Evaporation
+    affects:
+    - surface-soil_resistance
+    - surface-evaporation
+    - surface-total_evapotranspiration
+    - water_content
+    - saturation_liquid
+    - surface-water_flux
+    related_to:
+    - residual saturation
+    - van Genuchten n
+    - base_porosity
+    - Priestley-Taylor alpha of bare ground
+    code_location: '[src: src/pks/flow/constitutive_relations/sources/soil_resistance_sakagucki_zeng_model.hh:69]'
+    instances:
+    - address: state/model parameters/WRM parameters/till/dessicated zone thickness [m]
+      region: till
+      default: 0.001
+    - address: state/model parameters/WRM parameters/bedrock/dessicated zone thickness [m]
+      region: bedrock
+      default: 0.001
+    - address: state/model parameters/WRM parameters/O_soil/dessicated zone thickness [m]
+      region: O_soil
+      default: 0.001
+    - address: state/model parameters/WRM parameters/B_soil/dessicated zone thickness [m]
+      region: B_soil
+      default: 0.001
+    calibration_notes: 'Thickness of the dry surface layer in the Sakagucki-Zeng soil resistance, read
+      from each soil layer''s WRM block, default 0.1 m [src: src/pks/flow/constitutive_relations/sources/soil_resistance_sakagucki_zeng_model.hh:69].
+      The resistance is proportional to it [src: src/pks/flow/constitutive_relations/sources/soil_resistance_sakagucki_zeng_model.hh:43],
+      and bare-ground evaporation is the potential rate divided by one plus the resistance [src: src/pks/surface_balance/constitutive_relations/land_cover/evaporation_downregulation_evaluator.cc:57].
+      The resistance is computed with the model of each column''s top cell [src: src/pks/flow/constitutive_relations/sources/soil_resistance_sakagucki_zeng_evaluator.cc:77],
+      so only the instance of the top soil layer changes evaporation; the deeper instances are read and
+      unused. Example deck: 0.001 m in every layer [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  rooting depth max:
+    category: plant_hydraulics
+    role: calibratable
+    controls:
+    - Rooting_Profile_And_Wilting
+    affects:
+    - root_fraction
+    - transpiration
+    - water_content
+    - saturation_liquid
+    - surface-transpiration
+    - surface-total_evapotranspiration
+    - surface-water_flux
+    related_to:
+    - rooting profile alpha
+    - rooting profile beta
+    code_location: '[src: src/pks/surface_balance/constitutive_relations/land_cover/LandCover.cc:61]'
+    instances:
+    - address: state/model parameters/land cover types/surface/rooting depth max [m]
+      region: surface
+      default: 0.5
+    calibration_notes: 'No roots below this depth: the root fraction is zero in deeper cells [src: src/pks/surface_balance/constitutive_relations/land_cover/rooting_depth_fraction_evaluator.cc:91].
+      Roots decide where transpiration draws water, not how much: each column''s transpiration is rescaled
+      to the potential total [src: src/pks/surface_balance/constitutive_relations/land_cover/transpiration_distribution_evaluator.cc:128],
+      so the total changes only when every rooted cell is past the closed-stomata pressure and the column
+      draws nothing. Example deck: 0.5 m [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  rooting profile alpha:
+    category: plant_hydraulics
+    role: calibratable
+    controls:
+    - Rooting_Profile_And_Wilting
+    affects:
+    - root_fraction
+    - transpiration
+    - water_content
+    - saturation_liquid
+    - surface-transpiration
+    - surface-total_evapotranspiration
+    - surface-water_flux
+    related_to:
+    - rooting depth max
+    - rooting profile beta
+    code_location: '[src: src/pks/surface_balance/constitutive_relations/land_cover/LandCover.cc:62]'
+    instances:
+    - address: state/model parameters/land cover types/surface/rooting profile alpha [-]
+      region: surface
+      default: 7.0
+    calibration_notes: 'First decay rate of the CLM 4.5 root profile, whose integral is -0.5 (exp(-alpha
+      z) + exp(-beta z)) [src: src/pks/surface_balance/constitutive_relations/land_cover/rooting_depth_fraction_evaluator.cc:36];
+      a larger alpha puts more roots near the surface. Like the other rooting parameters it shapes where
+      transpiration draws water, not how much [src: src/pks/surface_balance/constitutive_relations/land_cover/transpiration_distribution_evaluator.cc:128].
+      Example deck: 7.0 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  rooting profile beta:
+    category: plant_hydraulics
+    role: calibratable
+    controls:
+    - Rooting_Profile_And_Wilting
+    affects:
+    - root_fraction
+    - transpiration
+    - water_content
+    - saturation_liquid
+    - surface-transpiration
+    - surface-total_evapotranspiration
+    - surface-water_flux
+    related_to:
+    - rooting depth max
+    - rooting profile alpha
+    code_location: '[src: src/pks/surface_balance/constitutive_relations/land_cover/LandCover.cc:63]'
+    instances:
+    - address: state/model parameters/land cover types/surface/rooting profile beta [-]
+      region: surface
+      default: 2.0
+    calibration_notes: 'Second decay rate of the same root profile [src: src/pks/surface_balance/constitutive_relations/land_cover/rooting_depth_fraction_evaluator.cc:36],
+      read with no range guard, unlike the other rooting keys [src: src/pks/surface_balance/constitutive_relations/land_cover/LandCover.cc:63].
+      It shapes the deeper part of the root distribution, and so where transpiration draws water, not
+      how much [src: src/pks/surface_balance/constitutive_relations/land_cover/transpiration_distribution_evaluator.cc:128].
+      Example deck: 2.0 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  capillary pressure at fully closed stomata:
+    category: plant_hydraulics
+    role: calibratable
+    controls:
+    - Rooting_Profile_And_Wilting
+    affects:
+    - plant_wilting_factor
+    - transpiration
+    - surface-transpiration
+    - surface-total_evapotranspiration
+    - water_content
+    - saturation_liquid
+    - surface-water_flux
+    related_to:
+    - capillary pressure at fully open stomata
+    code_location: '[src: src/pks/surface_balance/constitutive_relations/land_cover/LandCover.cc:64]'
+    instances:
+    - address: state/model parameters/land cover types/surface/capillary pressure at fully closed stomata
+        [Pa]
+      region: surface
+      default: 300000.0
+    calibration_notes: 'Above this capillary pressure a cell''s wilting factor is 0; below the open-stomata
+      pressure it is 1, and linear between [src: src/pks/surface_balance/constitutive_relations/land_cover/plant_wilting_factor_model.cc:26].
+      The factor weights where transpiration is drawn in the column [src: src/pks/surface_balance/constitutive_relations/land_cover/transpiration_distribution_evaluator.cc:123],
+      and it stops transpiration only when every rooted cell is past this pressure. Example deck: 3e5
+      Pa [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  capillary pressure at fully open stomata:
+    category: plant_hydraulics
+    role: calibratable
+    controls:
+    - Rooting_Profile_And_Wilting
+    affects:
+    - plant_wilting_factor
+    - transpiration
+    - surface-transpiration
+    - surface-total_evapotranspiration
+    - water_content
+    - saturation_liquid
+    - surface-water_flux
+    related_to:
+    - capillary pressure at fully closed stomata
+    code_location: '[src: src/pks/surface_balance/constitutive_relations/land_cover/LandCover.cc:66]'
+    instances:
+    - address: state/model parameters/land cover types/surface/capillary pressure at fully open stomata
+        [Pa]
+      region: surface
+      default: 150000.0
+    calibration_notes: 'Below this capillary pressure a cell''s wilting factor is 1, the start of the
+      linear ramp to the closed-stomata pressure [src: src/pks/surface_balance/constitutive_relations/land_cover/plant_wilting_factor_model.cc:28].
+      A higher value lets roots draw from drier soil at full weight, which shifts uptake toward the dry
+      upper layers [src: src/pks/surface_balance/constitutive_relations/land_cover/transpiration_distribution_evaluator.cc:123].
+      Example deck: 1.5e5 Pa [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  Priestley-Taylor alpha of snow:
+    category: evapotranspiration
+    role: calibratable
+    controls:
+    - Priestley_Taylor_Evapotranspiration
+    affects:
+    - snow-evaporation
+    - surface-total_evapotranspiration
+    - snow-water_content
+    - surface-water_flux
+    related_to:
+    - Priestley-Taylor alpha of bare ground
+    code_location: '[src: src/pks/surface_balance/constitutive_relations/land_cover/LandCover.cc:72]'
+    instances:
+    - address: state/model parameters/land cover types/surface/Priestley-Taylor alpha of snow [-]
+      region: surface
+      default: 1.26
+    calibration_notes: 'Scales snow sublimation. The deck''s snow-evaporation instance picks this alpha
+      [src: src/pks/surface_balance/constitutive_relations/land_cover/pet_priestley_taylor_evaluator.cc:137],
+      the flux is linear in it [src: src/pks/surface_balance/constitutive_relations/land_cover/pet_priestley_taylor_evaluator.cc:161],
+      and it is limited to the snow-covered area fraction [deck]. Sublimation leaves the snowpack, so
+      it lowers snow water content and the melt that follows. It and the bare-ground alpha act on complementary
+      area fractions. Example deck: 1.26 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  Priestley-Taylor alpha of bare ground:
+    category: evapotranspiration
+    role: calibratable
+    controls:
+    - Priestley_Taylor_Evapotranspiration
+    affects:
+    - surface-potential_evaporation
+    - surface-evaporation
+    - surface-total_evapotranspiration
+    - water_content
+    - saturation_liquid
+    - surface-water_flux
+    related_to:
+    - Priestley-Taylor alpha of snow
+    - dessicated zone thickness
+    code_location: '[src: src/pks/surface_balance/constitutive_relations/land_cover/LandCover.cc:74]'
+    instances:
+    - address: state/model parameters/land cover types/surface/Priestley-Taylor alpha of bare ground [-]
+      region: surface
+      default: 1.26
+    calibration_notes: 'Scales bare-ground potential evaporation, the deck''s surface-potential_evaporation,
+      limited to the snow-free area fraction [deck] [src: src/pks/surface_balance/constitutive_relations/land_cover/pet_priestley_taylor_evaluator.cc:140].
+      Actual evaporation is that divided by one plus the soil resistance [src: src/pks/surface_balance/constitutive_relations/land_cover/evaporation_downregulation_evaluator.cc:57],
+      so this alpha and the dessicated zone thickness trade off against one another. Example deck: 1.26
+      [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  Priestley-Taylor alpha of canopy:
+    category: evapotranspiration
+    role: calibratable
+    controls:
+    - Priestley_Taylor_Evapotranspiration
+    affects:
+    - canopy-evaporation
+    - surface-total_evapotranspiration
+    - surface-transpiration
+    - surface-water_flux
+    related_to:
+    - Priestley-Taylor alpha of transpiration
+    code_location: '[src: src/pks/surface_balance/constitutive_relations/land_cover/LandCover.cc:73]'
+    instances:
+    - address: state/model parameters/land cover types/surface/Priestley-Taylor alpha of canopy [-]
+      region: surface
+      default: 1.26
+    calibration_notes: 'Scales evaporation of water intercepted on the canopy [src: src/pks/surface_balance/constitutive_relations/land_cover/pet_priestley_taylor_evaluator.cc:142].
+      The deck limits it by the canopy''s wet fraction, and transpiration takes one minus that fraction
+      of the same canopy net radiation [deck], so the two canopy alphas split one energy budget. Evaporating
+      the intercepted water dries the canopy, and the wet fraction is canopy water over its capacity [src:
+      src/pks/surface_balance/constitutive_relations/land_cover/drainage_evaluator.cc:85], so a larger
+      canopy alpha leaves a larger share to transpiration; what the canopy does not evaporate drains to
+      the ground. Example deck: 1.26 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  Priestley-Taylor alpha of transpiration:
+    category: evapotranspiration
+    role: calibratable
+    controls:
+    - Priestley_Taylor_Evapotranspiration
+    affects:
+    - canopy-potential_transpiration
+    - transpiration
+    - surface-transpiration
+    - surface-total_evapotranspiration
+    - water_content
+    - saturation_liquid
+    - surface-water_flux
+    related_to:
+    - Priestley-Taylor alpha of canopy
+    code_location: '[src: src/pks/surface_balance/constitutive_relations/land_cover/LandCover.cc:76]'
+    instances:
+    - address: state/model parameters/land cover types/surface/Priestley-Taylor alpha of transpiration
+        [-]
+      region: surface
+      default: 1.06
+    calibration_notes: 'Scales potential transpiration [src: src/pks/surface_balance/constitutive_relations/land_cover/pet_priestley_taylor_evaluator.cc:144],
+      and it is the parameter that sets total transpiration: the root fraction and wilting factor only
+      distribute that total down each column, which is rescaled to it [src: src/pks/surface_balance/constitutive_relations/land_cover/transpiration_distribution_evaluator.cc:128].
+      Example deck: 1.06, against 1.26 for the other three alphas [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  Manning's n:
+    category: surface_flow
+    role: calibratable
+    inert: true
+    instances:
+    - address: state/model parameters/land cover types/surface/Manning's n [?]
+      default: 0.1
+    calibration_notes: 'INERT in this deck: LandCover.cc:89 reads it; no evaluator requests mannings_n
+      at this commit, so the value never reaches the flow.'
+    _source: ai-draft, source-verified at 88356cde
+  albedo of bare ground:
+    category: radiation
+    role: calibratable
+    controls:
+    - Surface_And_Canopy_Radiation
+    affects:
+    - surface-albedos
+    - surface-potential_evaporation
+    - surface-evaporation
+    - canopy-radiation_balance
+    - canopy-evaporation
+    - canopy-potential_transpiration
+    - transpiration
+    - surface-transpiration
+    - surface-total_evapotranspiration
+    - water_content
+    - saturation_liquid
+    - surface-water_flux
+    related_to:
+    - emissivity of bare ground
+    - Beer's law extinction coefficient, shortwave
+    - surface-unfrozen_fraction
+    code_location: '[src: src/pks/surface_balance/constitutive_relations/land_cover/LandCover.cc:78]'
+    instances:
+    - address: state/model parameters/land cover types/surface/albedo of bare ground [-]
+      region: surface
+      default: 0.4
+    calibration_notes: 'Shortwave albedo of snow-free ground, blended toward the water albedo as ponded
+      depth approaches 0.1 m [src: src/pks/surface_balance/constitutive_relations/land_cover/albedo_twocomponent_evaluator.cc:104].
+      It sets the ground''s net shortwave [src: src/pks/surface_balance/constitutive_relations/land_cover/radiation_balance_evaluator.cc:170]
+      and, through reflection into the canopy, part of the canopy''s [src: src/pks/surface_balance/constitutive_relations/land_cover/radiation_balance_evaluator.cc:152];
+      the Priestley-Taylor fluxes scale with those net radiations. Guarded to [0, 1] when read. Example
+      deck: 0.4 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  emissivity of bare ground:
+    category: radiation
+    role: calibratable
+    controls:
+    - Surface_And_Canopy_Radiation
+    affects:
+    - surface-potential_evaporation
+    - surface-evaporation
+    - canopy-radiation_balance
+    - canopy-evaporation
+    - canopy-potential_transpiration
+    - transpiration
+    - surface-transpiration
+    - surface-total_evapotranspiration
+    - water_content
+    - saturation_liquid
+    - surface-water_flux
+    related_to:
+    - albedo of bare ground
+    - Beer's law extinction coefficient, longwave
+    - surface-unfrozen_fraction
+    code_location: '[src: src/pks/surface_balance/constitutive_relations/land_cover/LandCover.cc:79]'
+    instances:
+    - address: state/model parameters/land cover types/surface/emissivity of bare ground [-]
+      region: surface
+      default: 0.98
+    calibration_notes: 'Longwave emissivity of snow-free ground, blended toward water''s as ponded depth
+      approaches 0.02 m [src: src/pks/surface_balance/constitutive_relations/land_cover/albedo_twocomponent_evaluator.cc:113].
+      It sets the ground''s outgoing and reflected longwave [src: src/pks/surface_balance/constitutive_relations/land_cover/radiation_balance_evaluator.cc:166],
+      which enter both the ground''s net radiation and the canopy''s [src: src/pks/surface_balance/constitutive_relations/land_cover/radiation_balance_evaluator.cc:174].
+      Guarded to [0, 1] when read. Example deck: 0.98 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  albedo of canopy:
+    category: radiation
+    role: calibratable
+    controls:
+    - Surface_And_Canopy_Radiation
+    affects:
+    - canopy-radiation_balance
+    - canopy-evaporation
+    - canopy-potential_transpiration
+    - transpiration
+    - surface-transpiration
+    - surface-total_evapotranspiration
+    - water_content
+    - saturation_liquid
+    - surface-water_flux
+    related_to:
+    - Beer's law extinction coefficient, shortwave
+    code_location: '[src: src/pks/surface_balance/constitutive_relations/land_cover/LandCover.cc:80]'
+    instances:
+    - address: state/model parameters/land cover types/surface/albedo of canopy [-]
+      region: surface
+      default: 0.2
+    calibration_notes: 'Shortwave albedo of the canopy, which keeps one minus it of the shortwave it intercepts
+      [src: src/pks/surface_balance/constitutive_relations/land_cover/radiation_balance_evaluator.cc:173];
+      it sets the canopy net radiation that canopy evaporation and transpiration scale with [deck]. Guarded
+      to [0, 1] when read. Example deck: 0.2 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  emissivity of canopy:
+    category: radiation
+    role: calibratable
+    inert: true
+    instances:
+    - address: state/model parameters/land cover types/surface/emissivity of canopy [-]
+      default: 0.95
+    calibration_notes: 'INERT in this deck: no source line at this commit reads this parameter name.'
+    _source: ai-draft, source-verified at 88356cde
+  Beer's law extinction coefficient, shortwave:
+    category: radiation
+    role: calibratable
+    controls:
+    - Surface_And_Canopy_Radiation
+    affects:
+    - canopy-radiation_balance
+    - canopy-evaporation
+    - canopy-potential_transpiration
+    - transpiration
+    - surface-transpiration
+    - surface-potential_evaporation
+    - surface-evaporation
+    - snow-evaporation
+    - surface-total_evapotranspiration
+    - water_content
+    - snow-water_content
+    - saturation_liquid
+    - surface-water_flux
+    related_to:
+    - albedo of canopy
+    - albedo of bare ground
+    - Beer's law extinction coefficient, longwave
+    code_location: '[src: src/pks/surface_balance/constitutive_relations/land_cover/LandCover.cc:81]'
+    instances:
+    - address: state/model parameters/land cover types/surface/Beer's law extinction coefficient, shortwave
+        [-]
+      region: surface
+      default: 0.6
+    calibration_notes: 'The canopy''s shortwave absorptivity follows Beer''s law in leaf area index with
+      this coefficient [src: src/pks/surface_balance/constitutive_relations/land_cover/radiation_balance_evaluator.cc:144];
+      what the canopy absorbs the ground and snow do not receive [src: src/pks/surface_balance/constitutive_relations/land_cover/radiation_balance_evaluator.cc:149],
+      so it moves energy, and evapotranspiration, between canopy and surface. Example deck: 0.6 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  Beer's law extinction coefficient, longwave:
+    category: radiation
+    role: calibratable
+    controls:
+    - Surface_And_Canopy_Radiation
+    affects:
+    - canopy-radiation_balance
+    - canopy-evaporation
+    - canopy-potential_transpiration
+    - transpiration
+    - surface-transpiration
+    - surface-potential_evaporation
+    - surface-evaporation
+    - snow-evaporation
+    - surface-total_evapotranspiration
+    - water_content
+    - snow-water_content
+    - saturation_liquid
+    - surface-water_flux
+    related_to:
+    - emissivity of bare ground
+    - Beer's law extinction coefficient, shortwave
+    code_location: '[src: src/pks/surface_balance/constitutive_relations/land_cover/LandCover.cc:83]'
+    instances:
+    - address: state/model parameters/land cover types/surface/Beer's law extinction coefficient, longwave
+        [-]
+      region: surface
+      default: 5.0
+    calibration_notes: 'The canopy''s longwave absorptivity and emissivity follow Beer''s law in leaf
+      area index with this coefficient [src: src/pks/surface_balance/constitutive_relations/land_cover/radiation_balance_evaluator.cc:145];
+      it sets the longwave the canopy intercepts and emits down to the ground and snow [src: src/pks/surface_balance/constitutive_relations/land_cover/radiation_balance_evaluator.cc:157].
+      Example deck: 5.0 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  snow transition depth:
+    category: snow
+    role: calibratable
+    controls:
+    - Snow_Melt_And_Cover
+    affects:
+    - surface-area_fractions
+    - snow-melt
+    - snow-evaporation
+    - surface-potential_evaporation
+    - surface-evaporation
+    - canopy-radiation_balance
+    - surface-total_evapotranspiration
+    - snow-water_content
+    - surface-water_flux
+    related_to:
+    - snow melt rate
+    - snow-density
+    code_location: '[src: src/pks/surface_balance/constitutive_relations/land_cover/LandCover.cc:85]'
+    instances:
+    - address: state/model parameters/land cover types/surface/snow transition depth [m]
+      region: surface
+      default: 0.02
+    calibration_notes: 'The snow depth at which a cell counts as fully snow-covered; below it the snow
+      area fraction is depth over this value [src: src/pks/surface_balance/constitutive_relations/land_cover/area_fractions_twocomponent_evaluator.cc:65],
+      and the melt is scaled the same way [src: src/pks/surface_balance/constitutive_relations/land_cover/snow_meltrate_evaluator.cc:75].
+      The area fractions limit snow sublimation and bare-ground evaporation [deck] and weight the ground
+      and snow terms of the canopy''s radiation [src: src/pks/surface_balance/constitutive_relations/land_cover/radiation_balance_evaluator.cc:175].
+      Example deck: 0.02 m [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  atmospheric_pressure initial condition:
+    category: fluid_property
+    role: initial or boundary condition
+    controls:
+    - Liquid_Properties_And_Reference_Pressure
+    affects:
+    - capillary_pressure_gas_liq
+    - porosity
+    - plant_wilting_factor
+    - surface-ponded_depth
+    - water_content
+    - saturation_liquid
+    - surface-water_flux
+    related_to:
+    - mass_density_liquid
+    code_location: '[src: src/pks/flow/constitutive_relations/wrm/pc_liquid_evaluator.cc:50]'
+    instances:
+    - address: state/initial conditions/atmospheric_pressure/value
+      region: atmospheric_pressure
+      default: 101325.0
+    calibration_notes: 'The atmospheric pressure, set as a state initial condition and read as a constant.
+      Capillary pressure is it minus the liquid pressure [src: src/pks/flow/constitutive_relations/wrm/pc_liq_atm.hh:28],
+      read at [src: src/pks/flow/constitutive_relations/wrm/pc_liquid_evaluator.cc:50]; porosity grows
+      with pressure above it [src: src/pks/flow/constitutive_relations/porosity/compressible_porosity_model.hh:66];
+      ponded depth is measured from it [src: src/pks/flow/constitutive_relations/elevation/height_evaluator.cc:83].
+      A reference, not a property: hold it at its physical value. Example deck: 101325.0 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  canopy-drainage coefficient:
+    category: canopy_water
+    role: structural
+    controls:
+    - Canopy_Water_Balance
+    affects:
+    - canopy-water_source
+    - canopy-water_content
+    - surface-water_flux
+    related_to:
+    - canopy-evaporation coefficient
+    code_location: '[src: src/constitutive_relations/generic_evaluators/AdditiveEvaluator.cc:34]'
+    instances:
+    - address: state/evaluators/canopy-water_source_meters/canopy-drainage coefficient
+      region: canopy-water_source_meters
+      default: -1.0
+    calibration_notes: 'The weight of canopy drainage in the canopy''s water source: the additive evaluator
+      reads one coefficient per summed term [src: src/constitutive_relations/generic_evaluators/AdditiveEvaluator.cc:34],
+      and -1 makes drainage a loss from the canopy. A sign, not a property: changing it breaks the canopy''s
+      water balance. Hold it fixed. Example deck: -1.0 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  canopy-evaporation coefficient:
+    category: canopy_water
+    role: structural
+    controls:
+    - Canopy_Water_Balance
+    affects:
+    - canopy-water_source
+    - canopy-water_content
+    - surface-water_flux
+    related_to:
+    - canopy-drainage coefficient
+    code_location: '[src: src/constitutive_relations/generic_evaluators/AdditiveEvaluator.cc:34]'
+    instances:
+    - address: state/evaluators/canopy-water_source_meters/canopy-evaporation coefficient
+      region: canopy-water_source_meters
+      default: -1.0
+    calibration_notes: 'The weight of canopy evaporation in the canopy''s water source [src: src/constitutive_relations/generic_evaluators/AdditiveEvaluator.cc:34];
+      -1 makes evaporation a loss. A sign, not a property. Hold it fixed. Example deck: -1.0 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  canopy-temperature constant shift:
+    category: prescribed_temperature
+    role: model constant
+    controls:
+    - Prescribed_Temperatures
+    affects:
+    - canopy-radiation_balance
+    - canopy-evaporation
+    - canopy-potential_transpiration
+    - transpiration
+    - surface-transpiration
+    - surface-total_evapotranspiration
+    - water_content
+    - saturation_liquid
+    - surface-water_flux
+    related_to: []
+    code_location: '[src: src/constitutive_relations/generic_evaluators/AdditiveEvaluator.cc:43]'
+    instances:
+    - address: state/evaluators/canopy-temperature/constant shift
+      region: canopy-temperature
+      default: -1.5
+    calibration_notes: 'The canopy temperature is the air temperature plus this shift [src: src/constitutive_relations/generic_evaluators/AdditiveEvaluator.cc:43];
+      it sets the canopy''s longwave emission [src: src/pks/surface_balance/constitutive_relations/land_cover/radiation_balance_evaluator.cc:162],
+      and with it the canopy net radiation that canopy evaporation and transpiration scale with. Example
+      deck: -1.5 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  canopy_water initial condition:
+    category: initial_and_boundary_conditions
+    role: initial or boundary condition
+    controls:
+    - Initial_State
+    affects:
+    - canopy-water_content
+    - surface-water_flux
+    related_to:
+    - snow initial condition
+    code_location: '[amanzi: src/pks/PK_Physical_Default.cc:102]'
+    instances:
+    - address: PKs/canopy_water/initial conditions/value
+      region: initial conditions
+      default: 0.0
+    calibration_notes: 'The canopy water equivalent the canopy_water process kernel starts from, read
+      from its initial conditions [amanzi: src/pks/PK_Physical_Default.cc:102]. It matters only for the
+      first days of a run. Example deck: 0.0 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  latitude:
+    category: radiation
+    role: model constant
+    controls:
+    - Incident_Shortwave_On_Slopes
+    affects:
+    - surface-incident_shortwave_radiation
+    - canopy-radiation_balance
+    - canopy-evaporation
+    - canopy-potential_transpiration
+    - transpiration
+    - surface-transpiration
+    - surface-potential_evaporation
+    - surface-evaporation
+    - snow-evaporation
+    - surface-total_evapotranspiration
+    - snow-water_content
+    - water_content
+    - saturation_liquid
+    - surface-water_flux
+    related_to: []
+    code_location: '[src: src/pks/surface_balance/constitutive_relations/land_cover/incident_shortwave_radiation_model.cc:35]'
+    instances:
+    - address: state/evaluators/surface-incident_shortwave_radiation/incident shortwave radiation parameters/latitude
+        [degrees]
+      region: incident shortwave radiation parameters
+      default: 44.0
+    calibration_notes: 'The site latitude, which with each cell''s slope and aspect sets the shortwave
+      a cell receives [src: src/pks/surface_balance/constitutive_relations/land_cover/incident_shortwave_radiation_model.cc:73],
+      read at [src: src/pks/surface_balance/constitutive_relations/land_cover/incident_shortwave_radiation_model.cc:35]
+      and refused outside -90 to 90. All the Priestley-Taylor fluxes scale with the net radiation it feeds.
+      A site fact: hold it at the site''s value. Example deck: 44.0 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  leaf off time:
+    category: phenology
+    role: model constant
+    controls:
+    - Leaf_On_Period
+    affects:
+    - transpiration
+    - surface-transpiration
+    - surface-total_evapotranspiration
+    - water_content
+    - saturation_liquid
+    - surface-water_flux
+    related_to:
+    - leaf on time
+    code_location: '[src: src/pks/surface_balance/constitutive_relations/land_cover/LandCover.cc:71]'
+    instances:
+    - address: state/model parameters/land cover types/surface/leaf off time [doy]
+      region: surface
+      default: -1.0
+    calibration_notes: 'The day of year transpiration stops [src: src/pks/surface_balance/constitutive_relations/land_cover/transpiration_distribution_evaluator.cc:114],
+      read at [src: src/pks/surface_balance/constitutive_relations/land_cover/LandCover.cc:71]. Example
+      deck: -1.0 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  leaf on time:
+    category: phenology
+    role: model constant
+    controls:
+    - Leaf_On_Period
+    affects:
+    - transpiration
+    - surface-transpiration
+    - surface-total_evapotranspiration
+    - water_content
+    - saturation_liquid
+    - surface-water_flux
+    related_to:
+    - leaf off time
+    code_location: '[src: src/pks/surface_balance/constitutive_relations/land_cover/LandCover.cc:70]'
+    instances:
+    - address: state/model parameters/land cover types/surface/leaf on time [doy]
+      region: surface
+      default: -1.0
+    calibration_notes: 'The day of year transpiration starts: it is drawn only inside the leaf-on period
+      [src: src/pks/surface_balance/constitutive_relations/land_cover/transpiration_distribution_evaluator.cc:114],
+      read at [src: src/pks/surface_balance/constitutive_relations/land_cover/LandCover.cc:70]. A value
+      of -1 makes the land cover evergreen [src: src/pks/surface_balance/constitutive_relations/land_cover/LandCover.hh:58].
+      Example deck: -1.0 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  mass_density_liquid:
+    category: fluid_property
+    role: model constant
+    controls:
+    - Liquid_Properties_And_Reference_Pressure
+    affects:
+    - water_flux
+    - water_content
+    - saturation_liquid
+    - surface-water_flux
+    related_to:
+    - molar_density_liquid
+    - viscosity_liquid
+    - atmospheric_pressure initial condition
+    code_location: '[src: src/pks/flow/richards_pk.cc:85]'
+    instances:
+    - address: state/evaluators/mass_density_liquid/value
+      region: mass_density_liquid
+      default: 1000.0
+    calibration_notes: 'Liquid water''s mass density, which Richards uses in the gravity term of the Darcy
+      flux [src: src/pks/flow/richards_pk.cc:85]. A physical constant here. Example deck: 1000.0 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  molar_density_liquid:
+    category: fluid_property
+    role: model constant
+    controls:
+    - Liquid_Properties_And_Reference_Pressure
+    affects:
+    - water_content
+    - relative_permeability
+    - water_flux
+    - saturation_liquid
+    - surface-water_flux
+    related_to:
+    - mass_density_liquid
+    - viscosity_liquid
+    code_location: '[src: src/pks/flow/constitutive_relations/water_content/richards_water_content_evaluator.cc:60]'
+    instances:
+    - address: state/evaluators/molar_density_liquid/value
+      region: molar_density_liquid
+      default: 55500.0
+    calibration_notes: 'Liquid water''s molar density: water content is in moles, cell volume times it
+      times porosity times saturation [src: src/pks/flow/constitutive_relations/water_content/richards_water_content_evaluator.cc:60],
+      and the relative permeability field carries it over viscosity [src: src/pks/flow/constitutive_relations/wrm/rel_perm_evaluator.cc:52].
+      A physical constant here. Example deck: 55500.0 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  overland_flow seepage face head:
+    category: initial_and_boundary_conditions
+    role: initial or boundary condition
+    controls:
+    - Outlet_Seepage_Face
+    affects:
+    - surface-water_flux
+    - surface-ponded_depth
+    - surface-water_content
+    related_to: []
+    code_location: '[src: src/pks/flow/flow_bc_factory.hh:378]'
+    instances:
+    - address: PKs/overland_flow/boundary conditions/seepage face head/surface/boundary head/function-constant/value
+      region: surface
+      default: 0.0
+    calibration_notes: 'The head of the seepage-face boundary on the overland flow, where water leaves
+      the domain at the outlet: the boundary is built from the head function [src: src/pks/flow/flow_bc_factory.hh:378].
+      It sets the water level that outflow is measured against, and so the outlet discharge the case scores.
+      Example deck: 0.0 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  permeability rescaling:
+    category: permeability
+    role: numerical
+    controls:
+    - Intrinsic_And_Relative_Permeability
+    affects:
+    - relative_permeability
+    related_to:
+    - permeability
+    code_location: '[src: src/pks/flow/richards_pk.cc:113]'
+    instances:
+    - address: PKs/flow/permeability rescaling
+      region: flow
+      default: 10000000.0
+    calibration_notes: 'A factor Richards multiplies absolute permeability by and divides the conductivity
+      by, for conditioning, default 1e7 [src: src/pks/flow/richards_pk.cc:113]; it is passed to both evaluators
+      [src: src/pks/flow/richards_pk.cc:115], so fluxes do not change, but the relative permeability field
+      written for visualization carries it. Hold it fixed. Example deck: 10000000.0 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  slope regularization epsilon:
+    category: surface_flow
+    role: numerical
+    controls:
+    - Overland_Flow_Manning
+    affects:
+    - surface-overland_conductivity
+    - surface-water_flux
+    related_to:
+    - Manning exponent
+    code_location: '[src: src/pks/flow/constitutive_relations/overland_conductivity/manning_conductivity_model.cc:22]'
+    instances:
+    - address: state/evaluators/surface-overland_conductivity/overland conductivity model/slope regularization
+        epsilon
+      region: overland conductivity model
+      default: 0.01
+    calibration_notes: 'The smallest slope the Manning conductivity uses, so a flat cell does not divide
+      by zero [src: src/pks/flow/constitutive_relations/overland_conductivity/manning_conductivity_model.cc:31];
+      read at [src: src/pks/flow/constitutive_relations/overland_conductivity/manning_conductivity_model.cc:22].
+      A numerical floor that matters only on flat cells. Hold it fixed. Example deck: 0.01 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  smoothing interval width:
+    category: water_retention
+    role: numerical
+    controls:
+    - Van_Genuchten_Water_Retention
+    affects:
+    - saturation_liquid
+    - relative_permeability
+    - water_content
+    - surface-water_flux
+    related_to:
+    - van Genuchten n
+    code_location: '[src: src/pks/flow/constitutive_relations/wrm/wrm_van_genuchten.cc:222]'
+    instances:
+    - address: state/model parameters/WRM parameters/till/smoothing interval width [saturation]
+      region: till
+      default: 0.0
+    - address: state/model parameters/WRM parameters/bedrock/smoothing interval width [saturation]
+      region: bedrock
+      default: 0.0
+    - address: state/model parameters/WRM parameters/O_soil/smoothing interval width [saturation]
+      region: O_soil
+      default: 0.01
+    - address: state/model parameters/WRM parameters/B_soil/smoothing interval width [saturation]
+      region: B_soil
+      default: 0.01
+    calibration_notes: 'The saturation interval below full saturation over which the van Genuchten curve
+      is smoothed, one per soil layer, read as smoothing interval width [saturation] [src: src/pks/flow/constitutive_relations/wrm/wrm_van_genuchten.cc:222].
+      A numerical regularization near saturation, not a soil property. Hold it fixed. Example deck: 0.0
+      in till, 0.0 in bedrock, 0.01 in O_soil, 0.01 in B_soil [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  snow initial condition:
+    category: initial_and_boundary_conditions
+    role: initial or boundary condition
+    controls:
+    - Initial_State
+    affects:
+    - snow-water_content
+    - snow-melt
+    - surface-water_flux
+    related_to:
+    - canopy_water initial condition
+    code_location: '[amanzi: src/pks/PK_Physical_Default.cc:102]'
+    instances:
+    - address: PKs/snow/initial conditions/value
+      region: initial conditions
+      default: 0.0
+    calibration_notes: 'The snow depth the snow process kernel starts from [amanzi: src/pks/PK_Physical_Default.cc:102].
+      A run that starts in winter carries it into the first melt. Example deck: 0.0 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  snow-density:
+    category: snow
+    role: model constant
+    controls:
+    - Snow_Water_Balance
+    affects:
+    - snow-water_equivalent
+    - snow-water_content
+    - snow-melt
+    - surface-water_flux
+    related_to:
+    - snow-water_equivalent coefficient
+    - snow transition depth
+    code_location: the deck's snow-density evaluator, an independent constant [deck]
+    instances:
+    - address: state/evaluators/snow-density/value
+      region: snow-density
+      default: 150.0
+    calibration_notes: 'The snowpack''s bulk density, a constant here. It turns snow depth into water
+      equivalent [src: src/constitutive_relations/generic_evaluators/MultiplicativeEvaluator.cc:41], so
+      it sets how much water a given depth holds and how fast the melt scaling at the transition depth
+      falls off [src: src/pks/surface_balance/constitutive_relations/land_cover/snow_meltrate_evaluator.cc:75];
+      the snow area fraction uses depth, not water equivalent, so the two respond differently to it. Example
+      deck: 150.0 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  snow-evaporation coefficient:
+    category: snow
+    role: structural
+    controls:
+    - Snow_Water_Balance
+    affects:
+    - snow-water_source
+    - snow-water_content
+    - surface-water_flux
+    related_to:
+    - snow-melt coefficient
+    code_location: '[src: src/constitutive_relations/generic_evaluators/AdditiveEvaluator.cc:34]'
+    instances:
+    - address: state/evaluators/snow-water_source_meters/snow-evaporation coefficient
+      region: snow-water_source_meters
+      default: -1.0
+    calibration_notes: 'The weight of sublimation in the snowpack''s water source [src: src/constitutive_relations/generic_evaluators/AdditiveEvaluator.cc:34];
+      -1 makes it a loss. A sign. Hold it fixed. Example deck: -1.0 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  snow-evaporation limiter dof:
+    category: evapotranspiration
+    role: structural
+    controls:
+    - Priestley_Taylor_Evapotranspiration
+    affects:
+    - snow-evaporation
+    related_to:
+    - snow-evaporation limiter number of dofs
+    code_location: '[src: src/pks/surface_balance/constitutive_relations/land_cover/pet_priestley_taylor_evaluator.cc:105]'
+    instances:
+    - address: state/evaluators/snow-evaporation/limiter dof
+      region: snow-evaporation
+      default: 1
+    calibration_notes: 'Which component of the area fractions limits snow sublimation [src: src/pks/surface_balance/constitutive_relations/land_cover/pet_priestley_taylor_evaluator.cc:105]:
+      1, the snow-covered fraction. An index, not a property. Hold it fixed. Example deck: 1 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  snow-evaporation limiter number of dofs:
+    category: evapotranspiration
+    role: structural
+    controls:
+    - Priestley_Taylor_Evapotranspiration
+    affects:
+    - snow-evaporation
+    related_to:
+    - snow-evaporation limiter dof
+    code_location: '[src: src/pks/surface_balance/constitutive_relations/land_cover/pet_priestley_taylor_evaluator.cc:104]'
+    instances:
+    - address: state/evaluators/snow-evaporation/limiter number of dofs
+      region: snow-evaporation
+      default: 2
+    calibration_notes: 'How many components the limiting field has [src: src/pks/surface_balance/constitutive_relations/land_cover/pet_priestley_taylor_evaluator.cc:104]:
+      2, snow-free and snow-covered. An index. Hold it fixed. Example deck: 2 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  snow-expected_temperature constant shift:
+    category: prescribed_temperature
+    role: model constant
+    controls:
+    - Prescribed_Temperatures
+    affects:
+    - snow-melt
+    - snow-evaporation
+    - canopy-radiation_balance
+    - snow-water_content
+    - surface-water_flux
+    related_to:
+    - snow-temperature shift
+    - snow melt rate
+    code_location: '[src: src/constitutive_relations/generic_evaluators/AdditiveEvaluator.cc:43]'
+    instances:
+    - address: state/evaluators/snow-expected_temperature/constant shift
+      region: snow-expected_temperature
+      default: 0.5
+    calibration_notes: 'This deck solves no energy equation, so the expected snow temperature is the air
+      temperature plus this shift [src: src/constitutive_relations/generic_evaluators/AdditiveEvaluator.cc:43].
+      The degree-day melt reads the expected temperature [src: src/pks/surface_balance/constitutive_relations/land_cover/snow_meltrate_evaluator.cc:39],
+      so the shift moves the melt season directly; through the snow temperature it also sets the snowpack''s
+      longwave emission [src: src/pks/surface_balance/constitutive_relations/land_cover/radiation_balance_evaluator.cc:161].
+      Example deck: 0.5 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  snow-melt coefficient:
+    category: snow
+    role: structural
+    controls:
+    - Snow_Water_Balance
+    affects:
+    - snow-water_source
+    - snow-water_content
+    - surface-water_flux
+    related_to:
+    - snow-evaporation coefficient
+    code_location: '[src: src/constitutive_relations/generic_evaluators/AdditiveEvaluator.cc:34]'
+    instances:
+    - address: state/evaluators/snow-water_source_meters/snow-melt coefficient
+      region: snow-water_source_meters
+      default: -1.0
+    calibration_notes: 'The weight of melt in the snowpack''s water source [src: src/constitutive_relations/generic_evaluators/AdditiveEvaluator.cc:34];
+      -1 makes melt leave the snowpack. A sign. Hold it fixed. Example deck: -1.0 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  snow-temperature shift:
+    category: prescribed_temperature
+    role: structural
+    controls:
+    - Prescribed_Temperatures
+    affects:
+    - snow-evaporation
+    - canopy-radiation_balance
+    - snow-water_content
+    - surface-water_flux
+    related_to:
+    - snow-temperature y0
+    - snow-expected_temperature constant shift
+    code_location: '[amanzi: src/functions/FunctionFactory.cc:532]'
+    instances:
+    - address: state/evaluators/snow-temperature/function/function2/shift
+      region: function2
+      default: 273.15
+    calibration_notes: 'With snow-temperature y0 it makes the snow temperature the expected temperature
+      capped at 273.15 K: the inner function is negative(T - shift) [amanzi: src/functions/FunctionStandardMath.cc:83],
+      the outer adds y0 back. Both are 273.15, the freezing point; together they keep snow at or below
+      0 C. Hold it fixed. Example deck: 273.15 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  snow-temperature y0:
+    category: prescribed_temperature
+    role: structural
+    controls:
+    - Prescribed_Temperatures
+    affects:
+    - snow-evaporation
+    - canopy-radiation_balance
+    - snow-water_content
+    - surface-water_flux
+    related_to:
+    - snow-temperature shift
+    code_location: '[amanzi: src/functions/FunctionFactory.cc:347]'
+    instances:
+    - address: state/evaluators/snow-temperature/function/function1/y0
+      region: function1
+      default: 273.15
+    calibration_notes: 'The intercept of the linear function that adds the freezing point back after the
+      cap (see snow-temperature shift), read at [amanzi: src/functions/FunctionFactory.cc:347]. 273.15
+      K. Hold it fixed. Example deck: 273.15 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  snow-water_equivalent coefficient:
+    category: snow
+    role: structural
+    controls:
+    - Snow_Water_Balance
+    affects:
+    - snow-water_equivalent
+    - snow-water_content
+    - snow-melt
+    - surface-water_flux
+    related_to:
+    - snow-density
+    code_location: '[src: src/constitutive_relations/generic_evaluators/MultiplicativeEvaluator.cc:41]'
+    instances:
+    - address: state/evaluators/snow-water_equivalent/coefficient
+      region: snow-water_equivalent
+      default: 0.001
+    calibration_notes: 'The constant factor in snow water equivalent, snow depth times snow density times
+      this coefficient [src: src/constitutive_relations/generic_evaluators/MultiplicativeEvaluator.cc:41];
+      0.001 converts kg m^-3 times m to m of water. A unit conversion. Hold it fixed. Example deck: 0.001
+      [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  surface-evaporation coefficient:
+    category: water_sources
+    role: structural
+    controls:
+    - Surface_And_Subsurface_Water_Sources
+    affects:
+    - surface-water_source
+    - surface-ponded_depth
+    - water_content
+    - surface-water_flux
+    - saturation_liquid
+    related_to:
+    - transpiration coefficient
+    code_location: '[src: src/constitutive_relations/generic_evaluators/AdditiveEvaluator.cc:34]'
+    instances:
+    - address: state/evaluators/surface-water_source/surface-evaporation coefficient
+      region: surface-water_source
+      default: -1.0
+    calibration_notes: 'The weight of bare-ground evaporation in the surface water source the overland
+      flow takes [src: src/constitutive_relations/generic_evaluators/AdditiveEvaluator.cc:34]; -1 makes
+      it a loss. A sign. Hold it fixed. Example deck: -1.0 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  surface-mass_density_liquid:
+    category: fluid_property
+    role: model constant
+    controls:
+    - Liquid_Properties_And_Reference_Pressure
+    affects:
+    - surface-ponded_depth
+    - surface-water_flux
+    related_to:
+    - surface-molar_density_liquid
+    code_location: '[src: src/pks/flow/overland_pressure_pk.cc:89]'
+    instances:
+    - address: state/evaluators/surface-mass_density_liquid/value
+      region: surface-mass_density_liquid
+      default: 1000.0
+    calibration_notes: 'Ponded water''s mass density, which the overland flow uses to turn surface pressure
+      into ponded depth [src: src/pks/flow/overland_pressure_pk.cc:89]. A physical constant here. Example
+      deck: 1000.0 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  surface-molar_density_liquid:
+    category: fluid_property
+    role: model constant
+    controls:
+    - Liquid_Properties_And_Reference_Pressure
+    affects:
+    - surface-overland_conductivity
+    - canopy-water_source
+    - snow-water_source
+    - surface-water_flux
+    related_to:
+    - surface-mass_density_liquid
+    - surface-source_molar_density
+    code_location: '[src: src/pks/flow/constitutive_relations/overland_conductivity/overland_conductivity_evaluator.cc:55]'
+    instances:
+    - address: state/evaluators/surface-molar_density_liquid/value
+      region: surface-molar_density_liquid
+      default: 55500.0
+    calibration_notes: 'Ponded water''s molar density, read by the overland conductivity [src: src/pks/flow/constitutive_relations/overland_conductivity/overland_conductivity_evaluator.cc:55]
+      and used by the deck to turn the canopy''s and the snowpack''s water sources from m s^-1 into mol
+      [deck]. A physical constant here. Example deck: 55500.0 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  surface-potential_evaporation limiter dof:
+    category: evapotranspiration
+    role: structural
+    controls:
+    - Priestley_Taylor_Evapotranspiration
+    affects:
+    - surface-potential_evaporation
+    - surface-evaporation
+    related_to:
+    - surface-potential_evaporation limiter number of dofs
+    code_location: '[src: src/pks/surface_balance/constitutive_relations/land_cover/pet_priestley_taylor_evaluator.cc:105]'
+    instances:
+    - address: state/evaluators/surface-potential_evaporation/limiter dof
+      region: surface-potential_evaporation
+      default: 0
+    calibration_notes: 'Which component of the area fractions limits bare-ground evaporation [src: src/pks/surface_balance/constitutive_relations/land_cover/pet_priestley_taylor_evaluator.cc:105]:
+      0, the snow-free fraction. An index. Hold it fixed. Example deck: 0 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  surface-potential_evaporation limiter number of dofs:
+    category: evapotranspiration
+    role: structural
+    controls:
+    - Priestley_Taylor_Evapotranspiration
+    affects:
+    - surface-potential_evaporation
+    - surface-evaporation
+    related_to:
+    - surface-potential_evaporation limiter dof
+    code_location: '[src: src/pks/surface_balance/constitutive_relations/land_cover/pet_priestley_taylor_evaluator.cc:104]'
+    instances:
+    - address: state/evaluators/surface-potential_evaporation/limiter number of dofs
+      region: surface-potential_evaporation
+      default: 2
+    calibration_notes: 'How many components the limiting field has [src: src/pks/surface_balance/constitutive_relations/land_cover/pet_priestley_taylor_evaluator.cc:104]:
+      2. An index. Hold it fixed. Example deck: 2 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  surface-source_molar_density:
+    category: water_sources
+    role: model constant
+    controls:
+    - Surface_And_Subsurface_Water_Sources
+    affects:
+    - surface-water_source
+    - surface-water_content
+    - surface-ponded_depth
+    - surface-water_flux
+    related_to:
+    - surface-molar_density_liquid
+    code_location: '[src: src/pks/flow/overland_pressure_pk.cc:376]'
+    instances:
+    - address: state/evaluators/surface-source_molar_density/value
+      region: surface-source_molar_density
+      default: 55500.0
+    calibration_notes: 'The molar density the overland flow turns its water source in m s^-1 into mol
+      with [src: src/pks/flow/overland_pressure_pk.cc:376]. A physical constant here. Example deck: 55500.0
+      [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  surface-temperature y0:
+    category: prescribed_temperature
+    role: structural
+    controls:
+    - Prescribed_Temperatures
+    affects:
+    - surface-potential_evaporation
+    - surface-evaporation
+    - canopy-radiation_balance
+    - water_content
+    - saturation_liquid
+    - surface-water_flux
+    related_to: []
+    code_location: '[amanzi: src/functions/FunctionFactory.cc:347]'
+    instances:
+    - address: state/evaluators/surface-temperature/function/domain/function/function-composition/function2/function-linear/y0
+      region: function-linear
+      default: 0.0
+    calibration_notes: 'The deck sets the ground surface temperature to the air-temperature record one
+      day earlier, through a linear function of time with x0 = 86400 s whose intercept this is [amanzi:
+      src/functions/FunctionFactory.cc:347]: a time offset in seconds added to that lag, not a temperature.
+      The surface temperature sets the ground''s longwave emission and the bare-ground Priestley-Taylor
+      flux [deck]. Example deck: 0.0 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  surface-unfrozen_fraction:
+    category: radiation
+    role: model constant
+    controls:
+    - Surface_And_Canopy_Radiation
+    affects:
+    - surface-albedos
+    - surface-potential_evaporation
+    - canopy-radiation_balance
+    - surface-evaporation
+    related_to:
+    - albedo of bare ground
+    - emissivity of bare ground
+    code_location: '[src: src/pks/surface_balance/constitutive_relations/land_cover/albedo_twocomponent_evaluator.cc:99]'
+    instances:
+    - address: state/evaluators/surface-unfrozen_fraction/value
+      region: surface-unfrozen_fraction
+      default: 1.0
+    calibration_notes: 'The unfrozen fraction of ponded water, a constant here. It blends the water and
+      ice albedo [src: src/pks/surface_balance/constitutive_relations/land_cover/albedo_twocomponent_evaluator.cc:99]
+      and emissivity [src: src/pks/surface_balance/constitutive_relations/land_cover/albedo_twocomponent_evaluator.cc:107]
+      of ponded cells; 1 means all liquid, as a hydrology-only deck assumes. Example deck: 1.0 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  temperature:
+    category: prescribed_temperature
+    role: model constant
+    inert: true
+    instances:
+    - address: state/evaluators/temperature/function/till/function/function-constant/value
+      region: till
+      default: 7.5
+    - address: state/evaluators/temperature/function/bedrock/function/function-constant/value
+      region: bedrock
+      default: 7.5
+    calibration_notes: 'The subsurface temperature, set per soil layer, and read by no evaluator this
+      hydrology-only deck builds: nothing in its evaluator list requests it and no observation writes
+      it [deck]; the energy and freeze-thaw evaluators that would read it are not in this deck. Inert
+      here. Example deck: 7.5 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  transpiration coefficient:
+    category: water_sources
+    role: structural
+    controls:
+    - Surface_And_Subsurface_Water_Sources
+    affects:
+    - water_source
+    - water_content
+    - saturation_liquid
+    - surface-water_flux
+    related_to:
+    - surface-evaporation coefficient
+    code_location: '[src: src/constitutive_relations/generic_evaluators/AdditiveEvaluator.cc:34]'
+    instances:
+    - address: state/evaluators/water_source/transpiration coefficient
+      region: water_source
+      default: -1.0
+    calibration_notes: 'The weight of transpiration in the subsurface water source Richards takes [src:
+      src/constitutive_relations/generic_evaluators/AdditiveEvaluator.cc:34]; -1 makes root uptake a sink.
+      A sign. Hold it fixed. Example deck: -1.0 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  viscosity_liquid:
+    category: fluid_property
+    role: model constant
+    controls:
+    - Liquid_Properties_And_Reference_Pressure
+    affects:
+    - relative_permeability
+    - water_flux
+    - water_content
+    - saturation_liquid
+    - surface-water_flux
+    related_to:
+    - mass_density_liquid
+    - molar_density_liquid
+    code_location: '[src: src/pks/flow/constitutive_relations/wrm/rel_perm_evaluator.cc:55]'
+    instances:
+    - address: state/evaluators/viscosity_liquid/value
+      region: viscosity_liquid
+      default: 0.00089
+    calibration_notes: 'Liquid water''s dynamic viscosity; the relative permeability field is divided
+      by it [src: src/pks/flow/constitutive_relations/wrm/rel_perm_evaluator.cc:55], so it scales every
+      Darcy flux. A physical constant here. Example deck: 0.00089 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  backtrack factor:
+    category: numerics
+    role: numerical
+    controls:
+    - Time_Integration_canopy_water
+    - Time_Integration_snow
+    - Time_Integration_surface_subsurface_water
+    affects: []
+    related_to: []
+    code_location: '[amanzi: src/solvers/SolverNKA_BT_ATS.hh:241]'
+    instances:
+    - address: PKs/canopy_water/time integrator/nka_bt_ats parameters/backtrack factor
+      region: nka_bt_ats parameters
+      default: 0.5
+    - address: PKs/snow/time integrator/nka_bt_ats parameters/backtrack factor
+      region: nka_bt_ats parameters
+      default: 0.5
+    - address: PKs/surface_subsurface_water/time integrator/nka_bt_ats parameters/backtrack factor
+      region: nka_bt_ats parameters
+      default: 0.5
+    calibration_notes: 'A solver setting of the canopy_water, snow, surface_subsurface_water process kernels:
+      the step-length reduction applied at each backtrack, default 0.5, read at [amanzi: src/solvers/SolverNKA_BT_ATS.hh:241].
+      It changes whether and how fast a step converges, not the physics of a converged step. Example deck:
+      0.5 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  backtrack lag:
+    category: numerics
+    role: numerical
+    inert: true
+    instances:
+    - address: PKs/canopy_water/time integrator/nka_bt_ats parameters/backtrack lag
+      region: nka_bt_ats parameters
+      default: 0
+    - address: PKs/snow/time integrator/nka_bt_ats parameters/backtrack lag
+      region: nka_bt_ats parameters
+      default: 0
+    - address: PKs/surface_subsurface_water/time integrator/nka_bt_ats parameters/backtrack lag
+      region: nka_bt_ats parameters
+      default: 0
+    calibration_notes: 'A solver setting of the canopy_water, snow, surface_subsurface_water process kernels.
+      The solver reads ''backtrack lag iterations'' [amanzi: src/solvers/SolverNKA_BT_ATS.hh:239], so
+      this key is read by nothing and the default, 0, applies (the deck also sets 0). Example deck: 0
+      [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  backtrack tolerance:
+    category: numerics
+    role: numerical
+    controls:
+    - Time_Integration_canopy_water
+    - Time_Integration_snow
+    - Time_Integration_surface_subsurface_water
+    affects: []
+    related_to: []
+    code_location: '[amanzi: src/solvers/SolverNKA_BT_ATS.hh:243]'
+    instances:
+    - address: PKs/canopy_water/time integrator/nka_bt_ats parameters/backtrack tolerance
+      region: nka_bt_ats parameters
+      default: 0.0001
+    - address: PKs/snow/time integrator/nka_bt_ats parameters/backtrack tolerance
+      region: nka_bt_ats parameters
+      default: 0.0001
+    - address: PKs/surface_subsurface_water/time integrator/nka_bt_ats parameters/backtrack tolerance
+      region: nka_bt_ats parameters
+      default: 0.0001
+    calibration_notes: 'A solver setting of the canopy_water, snow, surface_subsurface_water process kernels:
+      the residual growth that triggers a backtrack, default 0, read at [amanzi: src/solvers/SolverNKA_BT_ATS.hh:243].
+      It changes whether and how fast a step converges, not the physics of a converged step. Example deck:
+      0.0001 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  boomer amg tolerance:
+    category: numerics
+    role: numerical
+    controls:
+    - Time_Integration_surface_subsurface_water
+    affects: []
+    related_to: []
+    code_location: '[amanzi: src/solvers/PreconditionerHypre.cc:127]'
+    instances:
+    - address: PKs/surface_subsurface_water/inverse/boomer amg parameters/tolerance
+      region: boomer amg parameters
+      default: 0.0
+    calibration_notes: 'A solver setting of the surface_subsurface_water process kernel: the BoomerAMG
+      preconditioner''s convergence tolerance, read at [amanzi: src/solvers/PreconditionerHypre.cc:127].
+      It changes whether and how fast a step converges, not the physics of a converged step. Example deck:
+      0.0 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  cap over atmospheric:
+    category: numerics
+    role: numerical
+    controls:
+    - Time_Integration_surface_subsurface_water
+    affects: []
+    related_to: []
+    code_location: '[src: src/pks/mpc/mpc_delegate_water.cc:73]'
+    instances:
+    - address: PKs/surface_subsurface_water/water delegate/cap over atmospheric
+      region: water delegate
+      default: 0.001
+    calibration_notes: 'A solver setting of the surface_subsurface_water process kernel: how far above
+      atmospheric the coupler lets the surface pressure predictor go, default 100 Pa, read at [src: src/pks/mpc/mpc_delegate_water.cc:73].
+      It changes whether and how fast a step converges, not the physics of a converged step. Example deck:
+      0.001 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  count before increasing increase factor:
+    category: numerics
+    role: numerical
+    controls:
+    - Time_Integration_canopy_water
+    - Time_Integration_snow
+    - Time_Integration_surface_subsurface_water
+    affects: []
+    related_to: []
+    code_location: '[amanzi: src/time_integration/TimestepControllerSmarter.cc:87]'
+    instances:
+    - address: PKs/canopy_water/time integrator/timestep controller smarter parameters/count before increasing
+        increase factor
+      region: timestep controller smarter parameters
+      default: 2
+    - address: PKs/snow/time integrator/timestep controller smarter parameters/count before increasing
+        increase factor
+      region: timestep controller smarter parameters
+      default: 2
+    - address: PKs/surface_subsurface_water/time integrator/timestep controller smarter parameters/count
+        before increasing increase factor
+      region: timestep controller smarter parameters
+      default: 2
+    calibration_notes: 'A solver setting of the canopy_water, snow, surface_subsurface_water process kernels:
+      the fast steps in a row before the increase factor itself grows, read at [amanzi: src/time_integration/TimestepControllerSmarter.cc:87].
+      It changes whether and how fast a step converges, not the physics of a converged step. Example deck:
+      2 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  cycle iterations:
+    category: numerics
+    role: numerical
+    inert: true
+    instances:
+    - address: PKs/surface_subsurface_water/inverse/boomer amg parameters/cycle iterations
+      region: boomer amg parameters
+      default: 1
+    calibration_notes: 'A solver setting of the surface_subsurface_water process kernel. BoomerAMG reads
+      ''cycle applications'' [amanzi: src/solvers/PreconditionerHypre.cc:128], default 5, so this key
+      is read by nothing: the deck''s 1 is not applied and every preconditioner call runs 5 cycles. Example
+      deck: 1 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  diverged tolerance:
+    category: numerics
+    role: numerical
+    controls:
+    - Time_Integration_canopy_water
+    - Time_Integration_snow
+    - Time_Integration_surface_subsurface_water
+    affects: []
+    related_to: []
+    code_location: '[amanzi: src/solvers/SolverNKA_BT_ATS.hh:222]'
+    instances:
+    - address: PKs/canopy_water/time integrator/nka_bt_ats parameters/diverged tolerance
+      region: nka_bt_ats parameters
+      default: 1000000.0
+    - address: PKs/snow/time integrator/nka_bt_ats parameters/diverged tolerance
+      region: nka_bt_ats parameters
+      default: 1000000.0
+    - address: PKs/surface_subsurface_water/time integrator/nka_bt_ats parameters/diverged tolerance
+      region: nka_bt_ats parameters
+      default: 1000000.0
+    calibration_notes: 'A solver setting of the canopy_water, snow, surface_subsurface_water process kernels:
+      the residual above which a nonlinear solve is declared diverged, default 1e10, read at [amanzi:
+      src/solvers/SolverNKA_BT_ATS.hh:222]. It changes whether and how fast a step converges, not the
+      physics of a converged step. Example deck: 1000000.0 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  end time:
+    category: run_control
+    role: run control
+    controls:
+    - Run_Control
+    affects: []
+    related_to: []
+    code_location: '[src: src/executables/coordinator.cc:495]'
+    instances:
+    - address: cycle driver/end time
+      region: cycle driver
+      default: 2190.0
+    calibration_notes: 'The cycle driver''s or the observations'' setting: the simulation''s end time,
+      in the deck''s end-time units, read at [src: src/executables/coordinator.cc:495]. Not a model property.
+      Example deck: 2190.0 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  error tolerance:
+    category: numerics
+    role: numerical
+    controls:
+    - Time_Integration_surface_subsurface_water
+    affects: []
+    related_to: []
+    code_location: '[amanzi: src/solvers/InverseIterativeMethod.hh:147]'
+    instances:
+    - address: PKs/surface_subsurface_water/inverse/gmres parameters/error tolerance
+      region: gmres parameters
+      default: 1.0e-06
+    calibration_notes: 'A solver setting of the surface_subsurface_water process kernel: the GMRES linear
+      solver''s convergence tolerance, read at [amanzi: src/solvers/InverseIterativeMethod.hh:147]. It
+      changes whether and how fast a step converges, not the physics of a converged step. Example deck:
+      1e-06 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  growth wait after fail:
+    category: numerics
+    role: numerical
+    controls:
+    - Time_Integration_canopy_water
+    - Time_Integration_snow
+    - Time_Integration_surface_subsurface_water
+    affects: []
+    related_to: []
+    code_location: '[amanzi: src/time_integration/TimestepControllerSmarter.cc:85]'
+    instances:
+    - address: PKs/canopy_water/time integrator/timestep controller smarter parameters/growth wait after
+        fail
+      region: timestep controller smarter parameters
+      default: 2
+    - address: PKs/snow/time integrator/timestep controller smarter parameters/growth wait after fail
+      region: timestep controller smarter parameters
+      default: 2
+    - address: PKs/surface_subsurface_water/time integrator/timestep controller smarter parameters/growth
+        wait after fail
+      region: timestep controller smarter parameters
+      default: 2
+    calibration_notes: 'A solver setting of the canopy_water, snow, surface_subsurface_water process kernels:
+      the steps to wait after a failure before growing the timestep again, read at [amanzi: src/time_integration/TimestepControllerSmarter.cc:85].
+      It changes whether and how fast a step converges, not the physics of a converged step. Example deck:
+      2 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  initial timestep:
+    category: numerics
+    role: numerical
+    controls:
+    - Time_Integration_canopy_water
+    - Time_Integration_snow
+    - Time_Integration_surface_subsurface_water
+    affects: []
+    related_to: []
+    code_location: '[amanzi: src/time_integration/TimestepControllerRecoverable.cc:24]'
+    instances:
+    - address: PKs/canopy_water/time integrator/timestep controller smarter parameters/initial timestep
+        [s]
+      region: timestep controller smarter parameters
+      default: 1.0
+    - address: PKs/snow/time integrator/timestep controller smarter parameters/initial timestep [s]
+      region: timestep controller smarter parameters
+      default: 1.0
+    - address: PKs/surface_subsurface_water/time integrator/timestep controller smarter parameters/initial
+        timestep [s]
+      region: timestep controller smarter parameters
+      default: 1.0
+    calibration_notes: 'A solver setting of the canopy_water, snow, surface_subsurface_water process kernels:
+      the first timestep, read by the recoverable controller the smarter one extends [amanzi: src/time_integration/TimestepControllerSmarter.hh:52],
+      read at [amanzi: src/time_integration/TimestepControllerRecoverable.cc:24]. It changes whether and
+      how fast a step converges, not the physics of a converged step. Example deck: 1.0 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  limit iterations:
+    category: numerics
+    role: numerical
+    controls:
+    - Time_Integration_canopy_water
+    - Time_Integration_snow
+    - Time_Integration_surface_subsurface_water
+    affects: []
+    related_to: []
+    code_location: '[amanzi: src/solvers/SolverNKA_BT_ATS.hh:223]'
+    instances:
+    - address: PKs/canopy_water/time integrator/nka_bt_ats parameters/limit iterations
+      region: nka_bt_ats parameters
+      default: 21
+    - address: PKs/snow/time integrator/nka_bt_ats parameters/limit iterations
+      region: nka_bt_ats parameters
+      default: 21
+    - address: PKs/surface_subsurface_water/time integrator/nka_bt_ats parameters/limit iterations
+      region: nka_bt_ats parameters
+      default: 21
+    calibration_notes: 'A solver setting of the canopy_water, snow, surface_subsurface_water process kernels:
+      the nonlinear iterations allowed before the step fails, default 20, read at [amanzi: src/solvers/SolverNKA_BT_ATS.hh:223].
+      It changes whether and how fast a step converges, not the physics of a converged step. Example deck:
+      21 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  max backtrack steps:
+    category: numerics
+    role: numerical
+    inert: true
+    instances:
+    - address: PKs/canopy_water/time integrator/nka_bt_ats parameters/max backtrack steps
+      region: nka_bt_ats parameters
+      default: 5
+    - address: PKs/snow/time integrator/nka_bt_ats parameters/max backtrack steps
+      region: nka_bt_ats parameters
+      default: 5
+    - address: PKs/surface_subsurface_water/time integrator/nka_bt_ats parameters/max backtrack steps
+      region: nka_bt_ats parameters
+      default: 5
+    calibration_notes: 'A solver setting of the canopy_water, snow, surface_subsurface_water process kernels.
+      No reader at this Amanzi commit: the backtracking solver''s constructor reads its other keys and
+      no step limit (its keys are read at SolverNKA_BT_ATS.hh lines 221 to 243), so this key changes nothing.
+      Example deck: 5 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  max iterations:
+    category: numerics
+    role: numerical
+    controls:
+    - Time_Integration_canopy_water
+    - Time_Integration_snow
+    - Time_Integration_surface_subsurface_water
+    affects: []
+    related_to: []
+    code_location: '[amanzi: src/time_integration/TimestepControllerSmarter.cc:71]'
+    instances:
+    - address: PKs/canopy_water/time integrator/timestep controller smarter parameters/max iterations
+      region: timestep controller smarter parameters
+      default: 18
+    - address: PKs/snow/time integrator/timestep controller smarter parameters/max iterations
+      region: timestep controller smarter parameters
+      default: 18
+    - address: PKs/surface_subsurface_water/time integrator/timestep controller smarter parameters/max
+        iterations
+      region: timestep controller smarter parameters
+      default: 18
+    calibration_notes: 'A solver setting of the canopy_water, snow, surface_subsurface_water process kernels:
+      the nonlinear iteration count above which the timestep controller cuts the next step, read at [amanzi:
+      src/time_integration/TimestepControllerSmarter.cc:71]. It changes whether and how fast a step converges,
+      not the physics of a converged step. Example deck: 18 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  max timestep:
+    category: numerics
+    role: numerical
+    controls:
+    - Time_Integration_canopy_water
+    - Time_Integration_snow
+    - Time_Integration_surface_subsurface_water
+    affects: []
+    related_to: []
+    code_location: '[amanzi: src/time_integration/TimestepControllerRecoverable.cc:31]'
+    instances:
+    - address: PKs/canopy_water/time integrator/timestep controller smarter parameters/max timestep
+      region: timestep controller smarter parameters
+      default: 86400.0
+    - address: PKs/snow/time integrator/timestep controller smarter parameters/max timestep
+      region: timestep controller smarter parameters
+      default: 86400.0
+    - address: PKs/surface_subsurface_water/time integrator/timestep controller smarter parameters/max
+        timestep
+      region: timestep controller smarter parameters
+      default: 86400.0
+    calibration_notes: 'A solver setting of the canopy_water, snow, surface_subsurface_water process kernels:
+      the largest timestep the controller allows, read at [amanzi: src/time_integration/TimestepControllerRecoverable.cc:31].
+      It changes whether and how fast a step converges, not the physics of a converged step. Example deck:
+      86400.0 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  max timestep size:
+    category: run_control
+    role: run control
+    controls:
+    - Run_Control
+    affects: []
+    related_to: []
+    code_location: '[src: src/executables/coordinator.cc:505]'
+    instances:
+    - address: cycle driver/max timestep size [s]
+      region: cycle driver
+      default: 86400.0
+    calibration_notes: 'The cycle driver''s or the observations'' setting: the largest step the cycle
+      driver lets any process kernel take, read at [src: src/executables/coordinator.cc:505]. Not a model
+      property. Example deck: 86400.0 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  maximum number of iteration:
+    category: numerics
+    role: numerical
+    inert: true
+    instances:
+    - address: PKs/surface_subsurface_water/inverse/gmres parameters/maximum number of iteration
+      region: gmres parameters
+      default: 80
+    calibration_notes: 'A solver setting of the surface_subsurface_water process kernel. GMRES reads ''maximum
+      number of iterations'' [amanzi: src/solvers/InverseIterativeMethod.hh:148], plural, default 100,
+      so this key is read by nothing: the deck''s 80 is not applied. Example deck: 80 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  min iterations:
+    category: numerics
+    role: numerical
+    controls:
+    - Time_Integration_canopy_water
+    - Time_Integration_snow
+    - Time_Integration_surface_subsurface_water
+    affects: []
+    related_to: []
+    code_location: '[amanzi: src/time_integration/TimestepControllerSmarter.cc:72]'
+    instances:
+    - address: PKs/canopy_water/time integrator/timestep controller smarter parameters/min iterations
+      region: timestep controller smarter parameters
+      default: 10
+    - address: PKs/snow/time integrator/timestep controller smarter parameters/min iterations
+      region: timestep controller smarter parameters
+      default: 10
+    - address: PKs/surface_subsurface_water/time integrator/timestep controller smarter parameters/min
+        iterations
+      region: timestep controller smarter parameters
+      default: 10
+    calibration_notes: 'A solver setting of the canopy_water, snow, surface_subsurface_water process kernels:
+      the iteration count below which the timestep controller lets the next step grow, read at [amanzi:
+      src/time_integration/TimestepControllerSmarter.cc:72]. It changes whether and how fast a step converges,
+      not the physics of a converged step. Example deck: 10 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  min timestep:
+    category: numerics
+    role: numerical
+    controls:
+    - Time_Integration_canopy_water
+    - Time_Integration_snow
+    - Time_Integration_surface_subsurface_water
+    affects: []
+    related_to: []
+    code_location: '[amanzi: src/time_integration/TimestepControllerRecoverable.cc:39]'
+    instances:
+    - address: PKs/canopy_water/time integrator/timestep controller smarter parameters/min timestep
+      region: timestep controller smarter parameters
+      default: 1.0e-10
+    - address: PKs/snow/time integrator/timestep controller smarter parameters/min timestep
+      region: timestep controller smarter parameters
+      default: 1.0e-10
+    - address: PKs/surface_subsurface_water/time integrator/timestep controller smarter parameters/min
+        timestep
+      region: timestep controller smarter parameters
+      default: 1.0e-10
+    calibration_notes: 'A solver setting of the canopy_water, snow, surface_subsurface_water process kernels:
+      the smallest timestep before the run fails, read at [amanzi: src/time_integration/TimestepControllerRecoverable.cc:39].
+      It changes whether and how fast a step converges, not the physics of a converged step. Example deck:
+      1e-10 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  nka lag iterations:
+    category: numerics
+    role: numerical
+    controls:
+    - Time_Integration_canopy_water
+    - Time_Integration_snow
+    - Time_Integration_surface_subsurface_water
+    affects: []
+    related_to: []
+    code_location: '[amanzi: src/solvers/SolverNKA_BT_ATS.hh:225]'
+    instances:
+    - address: PKs/canopy_water/time integrator/nka_bt_ats parameters/nka lag iterations
+      region: nka_bt_ats parameters
+      default: 2
+    - address: PKs/snow/time integrator/nka_bt_ats parameters/nka lag iterations
+      region: nka_bt_ats parameters
+      default: 2
+    - address: PKs/surface_subsurface_water/time integrator/nka_bt_ats parameters/nka lag iterations
+      region: nka_bt_ats parameters
+      default: 2
+    calibration_notes: 'A solver setting of the canopy_water, snow, surface_subsurface_water process kernels:
+      the iterations before the nonlinear Krylov acceleration starts, default 0, read at [amanzi: src/solvers/SolverNKA_BT_ATS.hh:225].
+      It changes whether and how fast a step converges, not the physics of a converged step. Example deck:
+      2 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  nonlinear tolerance:
+    category: numerics
+    role: numerical
+    controls:
+    - Time_Integration_canopy_water
+    - Time_Integration_snow
+    - Time_Integration_surface_subsurface_water
+    affects: []
+    related_to: []
+    code_location: '[amanzi: src/solvers/SolverNKA_BT_ATS.hh:221]'
+    instances:
+    - address: PKs/canopy_water/time integrator/nka_bt_ats parameters/nonlinear tolerance
+      region: nka_bt_ats parameters
+      default: 1.0e-06
+    - address: PKs/snow/time integrator/nka_bt_ats parameters/nonlinear tolerance
+      region: nka_bt_ats parameters
+      default: 1.0e-06
+    - address: PKs/surface_subsurface_water/time integrator/nka_bt_ats parameters/nonlinear tolerance
+      region: nka_bt_ats parameters
+      default: 1.0e-06
+    calibration_notes: 'A solver setting of the canopy_water, snow, surface_subsurface_water process kernels:
+      the convergence tolerance on the nonlinear residual of each step, default 1e-6, read at [amanzi:
+      src/solvers/SolverNKA_BT_ATS.hh:221]. It changes whether and how fast a step converges, not the
+      physics of a converged step. Example deck: 1e-06 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  smoother sweeps:
+    category: numerics
+    role: numerical
+    controls:
+    - Time_Integration_surface_subsurface_water
+    affects: []
+    related_to: []
+    code_location: '[amanzi: src/solvers/PreconditionerHypre.cc:132]'
+    instances:
+    - address: PKs/surface_subsurface_water/inverse/boomer amg parameters/smoother sweeps
+      region: boomer amg parameters
+      default: 1
+    calibration_notes: 'A solver setting of the surface_subsurface_water process kernel: BoomerAMG''s
+      smoother sweeps per level, read at [amanzi: src/solvers/PreconditionerHypre.cc:132]. It changes
+      whether and how fast a step converges, not the physics of a converged step. Example deck: 1 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  start time:
+    category: run_control
+    role: run control
+    controls:
+    - Run_Control
+    affects: []
+    related_to: []
+    code_location: '[src: src/executables/coordinator.cc:484]'
+    instances:
+    - address: cycle driver/start time
+      region: cycle driver
+      default: 0.0
+    calibration_notes: 'The cycle driver''s or the observations'' setting: the simulation''s start time,
+      read at [src: src/executables/coordinator.cc:484]. Not a model property. Example deck: 0.0 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  strong threshold:
+    category: numerics
+    role: numerical
+    controls:
+    - Time_Integration_surface_subsurface_water
+    affects: []
+    related_to: []
+    code_location: '[amanzi: src/solvers/PreconditionerHypre.cc:130]'
+    instances:
+    - address: PKs/surface_subsurface_water/inverse/boomer amg parameters/strong threshold
+      region: boomer amg parameters
+      default: 0.85
+    calibration_notes: 'A solver setting of the surface_subsurface_water process kernel: BoomerAMG''s
+      strength-of-connection threshold for coarsening, read at [amanzi: src/solvers/PreconditionerHypre.cc:130].
+      It changes whether and how fast a step converges, not the physics of a converged step. Example deck:
+      0.85 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  timestep increase factor:
+    category: numerics
+    role: numerical
+    controls:
+    - Time_Integration_canopy_water
+    - Time_Integration_snow
+    - Time_Integration_surface_subsurface_water
+    affects: []
+    related_to: []
+    code_location: '[amanzi: src/time_integration/TimestepControllerSmarter.cc:80]'
+    instances:
+    - address: PKs/canopy_water/time integrator/timestep controller smarter parameters/timestep increase
+        factor
+      region: timestep controller smarter parameters
+      default: 2.0
+    - address: PKs/snow/time integrator/timestep controller smarter parameters/timestep increase factor
+      region: timestep controller smarter parameters
+      default: 2.0
+    - address: PKs/surface_subsurface_water/time integrator/timestep controller smarter parameters/timestep
+        increase factor
+      region: timestep controller smarter parameters
+      default: 2.0
+    calibration_notes: 'A solver setting of the canopy_water, snow, surface_subsurface_water process kernels:
+      the factor a fast step grows by, read at [amanzi: src/time_integration/TimestepControllerSmarter.cc:80].
+      It changes whether and how fast a step converges, not the physics of a converged step. Example deck:
+      2.0 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  timestep reduction factor:
+    category: numerics
+    role: numerical
+    controls:
+    - Time_Integration_canopy_water
+    - Time_Integration_snow
+    - Time_Integration_surface_subsurface_water
+    affects: []
+    related_to: []
+    code_location: '[amanzi: src/time_integration/TimestepControllerSmarter.cc:76]'
+    instances:
+    - address: PKs/canopy_water/time integrator/timestep controller smarter parameters/timestep reduction
+        factor
+      region: timestep controller smarter parameters
+      default: 0.5
+    - address: PKs/snow/time integrator/timestep controller smarter parameters/timestep reduction factor
+      region: timestep controller smarter parameters
+      default: 0.5
+    - address: PKs/surface_subsurface_water/time integrator/timestep controller smarter parameters/timestep
+        reduction factor
+      region: timestep controller smarter parameters
+      default: 0.5
+    calibration_notes: 'A solver setting of the canopy_water, snow, surface_subsurface_water process kernels:
+      the factor a failed or slow step is cut by, read at [amanzi: src/time_integration/TimestepControllerSmarter.cc:76].
+      It changes whether and how fast a step converges, not the physics of a converged step. Example deck:
+      0.5 [deck].'
+    _source: ai-draft, source-verified at 88356cde
+  write interval:
+    category: run_control
+    role: run control
+    controls:
+    - Run_Control
+    affects: []
+    related_to: []
+    code_location: '[amanzi: src/state/UnstructuredObservations.cc:40]'
+    instances:
+    - address: observations/surface flux/write interval
+      region: surface flux
+      default: 1
+    - address: observations/surface ponded depth min/write interval
+      region: surface ponded depth min
+      default: 1
+    - address: observations/surface ponded depth max/write interval
+      region: surface ponded depth max
+      default: 1
+    - address: observations/temperatures/write interval
+      region: temperatures
+      default: 1
+    - address: observations/fluxes/write interval
+      region: fluxes
+      default: 1
+    calibration_notes: 'The cycle driver''s or the observations'' setting: how many steps apart an observation
+      file is written, read at [amanzi: src/state/UnstructuredObservations.cc:40]. Not a model property.
+      Example deck: 1 [deck].'
+    _source: ai-draft, source-verified at 88356cde

@@ -1,5 +1,5 @@
 ---
-**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `0340d71b` (see the wiki `index.md`, Patches applied)
+**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `32f5f8c9` (see the wiki `index.md`, Patches applied)
 **Scope:** `f90src/APIs/` (13 files), `f90src/APIData/` (14 files); callers in `drivers/ecosim/EcoSIMAPI.F90`, `f90src/Modelforc/Hour1Mod.F90`, `f90src/Main/InitEcoSIM.F90`, `f90src/Ecosim_mods/InitAllocMod.F90`
 **Last verified:** 2026-10-15
 ---
@@ -25,7 +25,7 @@ EcoSIM keeps its model state in grid-indexed module arrays (`../data_types/index
 
 ## Design rules, as verified at cb243228
 
-1. **Plant kernels work on the containers.** Twenty-three `f90src/Plant_bgc/` modules import `APIData` domain modules (`api_data.md`, "Who uses it"). Only three imports from `f90src/Ecosim_datatype/` remain in `f90src/Plant_bgc/`: `CanopyRadDataType` in `InitVegBGC` (`f90src/Plant_bgc/InitVegBGC.F90:14`), and the scalars `iYearCurrent` and `DazCurrYear` (`f90src/Plant_bgc/LitterFallMod.F90:227`, `f90src/Plant_bgc/PlantDisturbsMod.F90:7`). By contrast `f90src/APIs/` has 238 `use` lines of `Ecosim_datatype` modules.
+1. **Plant kernels work on the containers.** Twenty-three `f90src/Plant_bgc/` modules import `APIData` domain modules (`api_data.md`, "Who uses it"). Only three imports from `f90src/Ecosim_datatype/` remain in `f90src/Plant_bgc/`: `CanopyRadDataType` in `InitVegBGC` (`f90src/Plant_bgc/InitVegBGC.F90:14`), and the scalars `iYearCurrent` and `DazCurrYear` (`f90src/Plant_bgc/LitterFallMod.F90:229`, `f90src/Plant_bgc/PlantDisturbsMod.F90:7`). By contrast `f90src/APIs/` has 238 `use` lines of `Ecosim_datatype` modules.
 2. **Copies are hourly.** `PlantAPISend` and `PlantAPIRecv` run once per column per hour inside `PlantModel` (`f90src/APIs/PlantMod.F90:71`, `:97`); `MicAPISend` and `MicAPIRecv` once per soil layer per hour (`f90src/APIs/MicBGCAPI.F90:180-195`).
 3. **Traits are one way.** `SendPlantTraits` copies every per-PFT trait in each hour (`f90src/APIs/PlantAPI.F90:83-85`) and has no receive counterpart, so the containers' trait values cannot drift from the grid arrays for more than an hour.
 4. **Microbial parameters bypass the layer.** The microbial kernel modules import `NitroPars` and `MicBGCPars` directly (for example `f90src/Microbial_bgc/Box_Micmodel/AerobicBacteriaMod.F90:11`); the microbial API copies state and forcing, not parameters.
@@ -40,11 +40,11 @@ EcoSIM keeps its model state in grid-indexed module arrays (`../data_types/index
 | 3 | `PlantModel` | `drivers/ecosim/EcoSIMAPI.F90:73` | `plant_model .and. .not.ldo_radiation_test` (`:71`) |
 | 4 | `soluteModel` | `drivers/ecosim/EcoSIMAPI.F90:82` | `soichem_model` (`:80`) |
 
-`ldo_sp_mode` (prescribed phenology) switches `PlantModel` to the reduced `PlantAPI4Uptake` path and forces microbes and chemistry off (`drivers/ecosim/EcoSIMAPI.F90:307-312`). The ATS-coupled driver calls `PlantCanopyRadsModel` (`f90src/ATSUtils/ATSEcoSIMAdvanceMod.F90:296`) and, in prescribed-phenology mode, `PlantModel` (`:343`).
+`ldo_sp_mode` (prescribed phenology) switches `PlantModel` to the reduced `PlantAPI4Uptake` path and forces microbes and chemistry off (`drivers/ecosim/EcoSIMAPI.F90:309-314`). The ATS-coupled driver calls `PlantCanopyRadsModel` (`f90src/ATSUtils/ATSEcoSIMAdvanceMod.F90:296`) and, in prescribed-phenology mode, `PlantModel` (`:343`).
 
 ## One hour, one column, step by step
 
-1. `PrepHourlyWeather` sets the hour's weather and radiation (`drivers/ecosim/EcoSIMAPI.F90:518`).
+1. `PrepHourlyWeather` sets the hour's weather and radiation (`drivers/ecosim/EcoSIMAPI.F90:520`).
 2. `HOUR1` (`drivers/ecosim/EcoSIMAPI.F90:49`) calls `PlantCanopyRadsModel` (`f90src/Modelforc/Hour1Mod.F90:201`): `PlantAPICanMSend` → `CanopyConditionModel` → `PlantAPICanMRecv` (`f90src/APIs/PlantMod.F90:134-138`).
 3. `WATSUB` updates water and heat on the grid arrays without an API (`drivers/ecosim/EcoSIMAPI.F90:56`).
 4. `MicrobeModel` (`drivers/ecosim/EcoSIMAPI.F90:63`): for each soil layer, `MicAPISend` → `SoilBGCOneLayer` → `MicAPIRecv` (`f90src/APIs/MicBGCAPI.F90:180-195`).
@@ -52,7 +52,7 @@ EcoSIM keeps its model state in grid-indexed module arrays (`../data_types/index
 6. `soluteModel` (`drivers/ecosim/EcoSIMAPI.F90:82`): for each layer, `GeochemAPISend` → `GeoChemEquilibria` → `GeochemAPIRecv` (`f90src/APIs/GeochemAPI.F90:134-138`).
 7. Transport, erosion and `REDIST` (`drivers/ecosim/EcoSIMAPI.F90:91`, `:110`, `:117`) work on the grid arrays; `REDIST` produces the heterotrophic respiration, evapotranspiration and surface-flux accumulators (`f90src/Balances/RedistMod.F90:173`, `:234`, `:410`).
 8. `EndCheckBalances` closes the hourly balance bracket opened in `HOUR1` (`drivers/ecosim/EcoSIMAPI.F90:124`; opened at `f90src/Modelforc/Hour1Mod.F90:151`).
-9. `hist_update` reads the grid arrays that the receive routines and `REDIST` wrote (`drivers/ecosim/EcoSIMAPI.F90:526`).
+9. `hist_update` reads the grid arrays that the receive routines and `REDIST` wrote (`drivers/ecosim/EcoSIMAPI.F90:528`).
 
 Steps 2, 4, 5 and 6 are the only places where data cross the API boundary; everything else in the hour reads and writes the grid arrays directly. A value computed by a kernel therefore becomes visible to the rest of the model, and to the history tapes, only at the receive call that closes its step.
 

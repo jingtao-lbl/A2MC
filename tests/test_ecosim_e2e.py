@@ -67,9 +67,10 @@ def test_full_chain(tmp_path):
     samples = {"case_lo": dict(zip(names, lower)), "case_hi": dict(zip(names, upper))}
 
     cfg = {
+        "A2MC_EXEC_MODE": "hpc",
         "A2MC_OUTPUT_DIR": str(tmp_path / "runs"),
         "A2MC_DRY_RUN": "1",
-        "A2MC_ECOSIM_BINARY": "/does/not/need/to/exist/ecosim.f90.x",
+        "A2MC_MODEL_BINARY": "/does/not/need/to/exist/ecosim.f90.x",
     }
 
     case_dirs = []
@@ -112,15 +113,18 @@ def test_create_case_rejects_oversized_namelist(tmp_path):
     pfile.write_bytes(PFT_FILE.read_bytes())
 
     oversized_nml = tmp_path / "oversized.nml"
-    oversized_nml.write_text("&ecosim\n" + ("! padding line to blow the buffer\n" * 200) + "/\n")
-    cfg_big = {"A2MC_OUTPUT_DIR": str(tmp_path / "runs_big"),
+    # Every base namelist needs the pft_file_in line: create_case repoints it at the staged
+    # plant-parameter file and refuses a namelist without one, before the size check below.
+    oversized_nml.write_text("&ecosim\n    pft_file_in = 'base.nc'\n"
+                             + ("! padding line to blow the buffer\n" * 200) + "/\n")
+    cfg_big = {"A2MC_EXEC_MODE": "hpc", "A2MC_OUTPUT_DIR": str(tmp_path / "runs_big"),
                "A2MC_ECOSIM_BASE_NAMELIST": str(oversized_nml)}
     with pytest.raises(ValueError, match="namelist read buffer"):
         be.create_case("case_oversized", pfile, cfg_big)
 
     fine_nml = tmp_path / "fine.nml"
-    fine_nml.write_text("&ecosim\n    case_name = 'x'\n/\n")
-    cfg_fine = {"A2MC_OUTPUT_DIR": str(tmp_path / "runs_fine"),
+    fine_nml.write_text("&ecosim\n    case_name = 'x'\n    pft_file_in = 'base.nc'\n/\n")
+    cfg_fine = {"A2MC_EXEC_MODE": "hpc", "A2MC_OUTPUT_DIR": str(tmp_path / "runs_fine"),
                 "A2MC_ECOSIM_BASE_NAMELIST": str(fine_nml)}
     cd = be.create_case("case_fine", pfile, cfg_fine)
     assert (cd / "runfile.nml").exists()
@@ -231,7 +235,8 @@ def test_create_case_stages_and_repoints_tertiary(tmp_path):
     # A deep, realistic output root -- longer than a tmp_path -- so the repointed
     # micpar_file_in line is at least as long as a real ensemble case would produce.
     long_root = tmp_path / "R3_40Para_Sobol_20260813" / "BioCON_case0001_a_realistically_long_run_root"
-    cfg = {"A2MC_OUTPUT_DIR": str(long_root), "A2MC_ECOSIM_BASE_NAMELIST": str(base_nml)}
+    cfg = {"A2MC_EXEC_MODE": "hpc", "A2MC_OUTPUT_DIR": str(long_root),
+           "A2MC_ECOSIM_BASE_NAMELIST": str(base_nml)}
 
     cd = be.create_case("case1", pfile, cfg, tertiary_param_file=micpar)
     runfile = cd / "runfile.nml"
@@ -257,8 +262,10 @@ def test_create_case_tertiary_missing_var_raises(tmp_path):
     _make_micpar_fixture(micpar)
 
     nml = tmp_path / "no_micpar.nml"
-    nml.write_text("&ecosim\n    case_name = 'x'\n/\n")
-    cfg = {"A2MC_OUTPUT_DIR": str(tmp_path / "runs"), "A2MC_ECOSIM_BASE_NAMELIST": str(nml)}
+    # pft_file_in present (create_case refuses a namelist without it), micpar_file_in absent.
+    nml.write_text("&ecosim\n    case_name = 'x'\n    pft_file_in = 'base.nc'\n/\n")
+    cfg = {"A2MC_EXEC_MODE": "hpc", "A2MC_OUTPUT_DIR": str(tmp_path / "runs"),
+           "A2MC_ECOSIM_BASE_NAMELIST": str(nml)}
 
     with pytest.raises(KeyError, match="tertiary_param_file"):
         be.create_case("case_notertiary", pfile, cfg, tertiary_param_file=micpar)

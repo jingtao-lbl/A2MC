@@ -14,7 +14,7 @@
 #   sampling, RAG dir). This file carries ONLY those generic settings, so a non-CIME site can
 #   source it in place of a2mc_config.sh and keep the sacred source order:
 #       source a2mc_noncime_config.sh                              # machine (non-CIME)
-#       source use_cases/<site>/config/<site>_config.sh            # site + model
+#       source use_cases/<Model>_<Case>/config/<case>_config.sh            # site + model
 #   The site config owns A2MC_MODEL_PATH (this file deliberately does NOT set it).
 #
 # KEEP-IN-SYNC: the AI CONFIGURATION / ITERATION CONTROL / SAMPLING DEFAULTS blocks below
@@ -50,10 +50,33 @@ mkdir -p "${A2MC_ROOT}/tmp" 2>/dev/null && export TMPDIR="${A2MC_ROOT}/tmp"
 # ========================
 # PROJECT / MACHINE
 # ========================
-export A2MC_USER="${USER:-jingtao}"
+# The user's login username on this machine (on an HPC machine, their HPC username): detected and
+# confirmed at setup (a2mc-init Step 0) and recorded per clone in the gitignored .mach_user by
+# tools/whoami.py --set-mach-user; without a record, $USER, then the login account. The account, not
+# the person, whose name is A2MC_USER_NAME below. An explicit export in the shell still wins.
+if [ -z "${A2MC_MACH_USER:-}" ]; then
+    _a2mc_mach_user="$(python3 "${A2MC_ROOT}/tools/whoami.py" --mach-user || true)"
+    [ -n "${_a2mc_mach_user}" ] && export A2MC_MACH_USER="${_a2mc_mach_user}"
+    unset _a2mc_mach_user    # last statement, so an unresolved username does not make `source` fail
+fi
 export A2MC_MACHINE="${A2MC_MACHINE:-pm-cpu}"
 # NOTE: no A2MC_PROJECT / A2MC_E3SM_ROOT here — those are CIME/FATES-specific. HPC account for
 # a non-CIME model is set per-site (e.g. A2MC_HPC_ACCOUNT in the site config).
+#
+# Where this machine runs simulations, a fact about the machine: the agent asks the user at setup
+# (a2mc-init Step 0) and writes the answer here.
+#   hpc    a machine with a batch scheduler (Perlmutter): each case is submitted to it
+#   local  a workstation with no scheduler, such as a Mac: each case runs as a process here
+# The backends refuse it unset rather than guess, and refuse 'local' on a machine with a
+# scheduler, where it would run on a login node. A case's site config may override it.
+export A2MC_EXEC_MODE="hpc"
+#
+# Where archived model binaries live: each model's archives are in
+# $A2MC_BINARY_ARCHIVE_ROOT/<Model>/build_archive, the model's display name from its spec.py, which
+# tools/binary_archive_manifest.py and tools/model_archive_build.sh read. The agent asks the user at
+# setup (onboard-model Step 0a), and a case's site config sets the real value with a plain export;
+# the placeholder here makes an unset root refused by name rather than guessed.
+export A2MC_BINARY_ARCHIVE_ROOT="${A2MC_BINARY_ARCHIVE_ROOT:-<PATH_TO_BINARY_ARCHIVE_ROOT>}"
 
 # ========================
 # HPC ENSEMBLE LAUNCH (generic baseline; a site config OVERRIDES per its own round choice)
@@ -92,7 +115,7 @@ fi
 #     ^ ALSO answers to the legacy name A2MC_BASE_PARAM_FILE_2. The two are the same surface:
 #       the convention changed between EcoSIM_BioCON R2 and R3 and the old name was never
 #       retired, so R2's config sets _2 while R3's and EcoSIM_TeRaCON's set the current name.
-#       materialize_adapter_ensemble.py and validate_adapter_ensemble.py read BOTH (current
+#       materialize_adapter_ensemble.py and validate_ecosim_ensemble.py read BOTH (current
 #       name wins, and a run taking the legacy one says so); materialize_adapter_crossed.py
 #       still reads ONLY _2. Prefer the current name in anything new.
 #   A2MC_BASE_PARAM_FILE_3  tertiary    (EcoSIM: the microbial-kinetics NetCDF)
@@ -129,6 +152,7 @@ fi
 export A2MC_MAX_SKIP_TESTING=10
 export A2MC_MAX_EXPERIMENTS=10
 export A2MC_CONFIDENCE_THRESHOLD=0.95
+export A2MC_MAX_SURROGATE_ATTEMPTS=5
 
 # ========================
 # SAMPLING DEFAULTS   (mirrors a2mc_config.sh — keep in sync)
@@ -212,4 +236,4 @@ make_case_name() {
 }
 
 echo "A2MC non-CIME base configuration loaded (adapter/standalone-binary models)."
-echo "Next: source use_cases/{site}/config/{site}_config.sh   (it sets A2MC_MODEL + A2MC_MODEL_PATH)"
+echo "Next: source use_cases/<Model>_<Case>/config/<case>_config.sh   (it sets A2MC_MODEL + A2MC_MODEL_PATH)"

@@ -1,5 +1,5 @@
 ---
-**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `0340d71b` (see the wiki `index.md`, Patches applied)
+**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `32f5f8c9` (see the wiki `index.md`, Patches applied)
 **Scope:** `f90src/Ecosim_datatype/` (33 modules), with their lifecycle callers `f90src/Ecosim_mods/InitAllocMod.F90` and `f90src/Main/EcoSIMDesctruct.F90`
 **Last verified:** 2026-10-15
 ---
@@ -126,7 +126,7 @@ Line-count growth is concentrated in `PlantTraitDataType.F90` (556 to 615), `Roo
 
 1. **Readers write it.** `readi` fills grid, soil and site arrays; `ReadPlantTraitTable` fills `PlantTraitTableMod`; `SetPlantTraits` copies one table record into `PlantTraitDataType`, `CanopyDataType` and `RootDataType` per PFT each year (`f90src/IOutils/PlantInfoMod.F90:696-868`); the management readers fill `PlantMgmtDataType`, `FlagDataType`, `FertilizerDataType`, `IrrigationDataType`.
 2. **Physics outside the plant and microbe kernels reads and writes it directly** by `use`-ing the modules (hydrology, heat, transport, redistribution).
-3. **The plant kernels almost never use it.** The plant modules in `f90src/Plant_bgc/` work on the `plt_*` containers of `f90src/APIData/`; the only imports of this directory from `f90src/Plant_bgc/` are `CanopyRadDataType` in `InitVegBGC` (`f90src/Plant_bgc/InitVegBGC.F90:14`) and the scalars `iYearCurrent` and `DazCurrYear` of `EcoSIMCtrlDataType` (`f90src/Plant_bgc/LitterFallMod.F90:227`, `f90src/Plant_bgc/PlantDisturbsMod.F90:7`); `PlantAPISend` and `PlantAPIRecv` copy between the two every hour (`../apis/api_layer.md`). The microbial kernel receives per-layer copies through `MicAPISend` / `MicAPIRecv`.
+3. **The plant kernels almost never use it.** The plant modules in `f90src/Plant_bgc/` work on the `plt_*` containers of `f90src/APIData/`; the only imports of this directory from `f90src/Plant_bgc/` are `CanopyRadDataType` in `InitVegBGC` (`f90src/Plant_bgc/InitVegBGC.F90:14`) and the scalars `iYearCurrent` and `DazCurrYear` of `EcoSIMCtrlDataType` (`f90src/Plant_bgc/LitterFallMod.F90:229`, `f90src/Plant_bgc/PlantDisturbsMod.F90:7`); `PlantAPISend` and `PlantAPIRecv` copy between the two every hour (`../apis/api_layer.md`). The microbial kernel receives per-layer copies through `MicAPISend` / `MicAPIRecv`.
 4. **Output reads it.** `update_hist_columns`, `update_hist_soil` and `update_hist_plants` divide extensive arrays by the column area (`../io_and_forcing/history_and_restart.md` §2); `RestartMod` writes and reads them with `restartvar`.
 
 ## Pitfalls when reading this layer

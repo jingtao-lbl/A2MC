@@ -78,6 +78,9 @@ def build_adjacency(n_nodes: int, edges: Optional[Sequence[Tuple[int, int]]] = N
 class GraphEmulator(SurrogateModel):
     """theta [+ node features] [+ drivers(t)] -> values on declared nodes. See the module docstring."""
 
+    #: Windows never start blind here: temporal mode carries its state across chunks and through the whole record at prediction; static mode has no time axis.
+    STARTS_WINDOWS_BLIND = False
+
     def __init__(self, spec: SurrogateSpec, n_nodes: int,
                  edges: Optional[Sequence[Tuple[int, int]]] = None,
                  adjacency: Optional[np.ndarray] = None,

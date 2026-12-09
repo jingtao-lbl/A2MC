@@ -507,63 +507,44 @@ if git diff --cached --name-only --diff-filter=ACMR \
     fi
 fi
 
-# (10) tools/config_graph.py -- when a commit INTRODUCES a new A2MC_* variable, show its
-# name-cluster so a duplicate of an existing variable is visible before it acquires readers.
-# Prints; never blocks.
+# (10) tools/config_graph.py --staged -- a commit that WRITES an A2MC_* name the configuration graph
+# does not account for is told what the graph knows. Prints; never blocks.
 #
-# WHY HERE. The failure this addresses is answering a question about a variable without tracing its
-# consumers -- three consecutive wrong diagnoses on A2MC_N_SAMPLES (v2.269). That failure is
-# CONVERSATIONAL and has no commit-time moment, so it cannot be hooked. What CAN be hooked is the
-# moment the underlying class is created: a NEW variable entering the repo. If it duplicates one
-# that exists, --like shows the cluster right here, while it still has zero readers.
+# WHY HERE. Answering a question about a variable without tracing its consumers is a conversational
+# failure with no commit-time moment (memory/dev_logs_adapterkit/20260822c_*, 20260822d_*). What CAN be
+# hooked is the moment its class is created: a name entering the code. A duplicate caught here still
+# has no readers, so merging it is cheap.
 #
-# Deliberately narrow: only ADDED lines naming an A2MC_* identifier absent from HEAD. A commit that
-# merely uses existing variables is silent -- a hook that speaks on every config edit gets scrolled
-# past, which is how it stops being read.
+# WHAT IT SAYS. The tool looks each name up in the graph's SOURCES -- the two data files under
+# docs/a2mc_graph*/, each model's spec bindings, the retired-name table -- with no scan of the
+# repository, and reports:
+#   * a member of a concept (A2MC_<MODEL>_<ROLE>) its model's spec does not bind: bind it there;
+#   * a model-prefixed name whose remainder is a shared variable: use the shared name, or declare it
+#     model-only;
+#   * a retired name: its successor;
+#   * any other name in no data file: add it to one, with the known names that share its tail.
+# A name the graph accounts for, or one its file already used, is silent: a hook that speaks on every
+# config edit gets scrolled past. tests/ is skipped (fixtures invent names on purpose), and so are
+# records and comment lines, as the extractor skips them.
 if git diff --cached --name-only --diff-filter=ACMR \
-     | grep -vE '^tests/' | grep -qE '\.(sh|py)$'; then
+     | grep -vE '^tests/' | grep -qE '\.(sh|py|tmpl)$|^\.githooks/|^use_cases/[^/]+/(config|case_template|scripts)/'; then
     PY="$(pick_py)"
-    # tests/ is EXCLUDED: fixtures invent A2MC_* names on purpose, and on this check's first
-    # real commit seven of them fired at once -- the "becomes routine noise" failure the log
-    # warned about, arriving immediately. A check that cries wolf on its own test suite is a
-    # check that gets scrolled past.
-    NEWVARS="$(git diff --cached -U0 -- '*.sh' '*.py' ':(exclude)tests/*' 2>/dev/null \
-               | grep -E '^\+' | grep -oE '\bA2MC_[A-Z0-9_]+\b' | sort -u || true)"
-    for v in $NEWVARS; do
-        # Scope the "does it already exist" test to CODE. Searching all of HEAD means merely
-        # NAMING a variable in a dev log marks it as pre-existing forever after -- measured:
-        # this very check went blind to A2MC_MORRIS_N_SAMPLES because its own dev log used it
-        # as an example. Docs describe variables; they do not define them.
-        git grep -q "$v" HEAD -- '*.sh' '*.py' 2>/dev/null && continue
-        # The useful --like key is the TAIL of the name, not the whole thing: a whole-name query
-        # matches only itself and can never surface a sibling. A2MC_SOBOL_N_SAMPLES -> N_SAMPLES,
-        # which is exactly the query that would have shown the duplication on 2026-08-22.
-        STEM="$(echo "${v#A2MC_}" | awk -F_ '{ if (NF>=2) print $(NF-1)"_"$NF; else print $NF }')"
-        # Capture rather than redirect: a bare `2>/dev/null >&2` sends stdout to /dev/null too
-        # (fd2 is already /dev/null by then), so the tool speaks into nothing and a broken check
-        # is indistinguishable from a clean one. Found by testing this very block, 2026-08-22.
-        set +e
-        CG_OUT="$(run_tool "$PY" "$ROOT/tools/config_graph.py" --like "$STEM" 2>&1)"
-        CG_RC=$?
-        set -e
+    # Capture rather than redirect, and judge by the exit status: the tool exits 0 whether or not it
+    # has something to say, and non-zero only when it could not read the change or crashed.
+    set +e
+    CG_OUT="$(run_tool "$PY" "$ROOT/tools/config_graph.py" --staged 2>&1)"
+    CG_RC=$?
+    set -e
+    if [[ $CG_RC -ne 0 ]]; then
         echo "" >&2
-        echo "pre-commit: NEW config variable $v" >&2
-        if [[ "$CG_OUT" == *"no variable name contains"* ]]; then
-            # A legitimate empty result: the name shares no tail with anything existing.
-            # config_graph exits 1 for this AND for a crash, so distinguish on the message,
-            # not the status -- conflating them reported "could not consult" for a clean answer.
-            echo "  no existing variable shares its name-tail — nothing to merge." >&2
-        elif [[ $CG_RC -ne 0 || -z "$CG_OUT" ]]; then
-            echo "  (could not consult the config graph -- rc=$CG_RC)" >&2
-            [[ -n "$CG_OUT" ]] && echo "$CG_OUT" | sed 's/^/  /' >&2
-        else
-            echo "$CG_OUT" | sed 's/^/  /' >&2
-            echo "  ^ if one of these is the SAME quantity under another name, merge them NOW." >&2
-            echo "    Two names for one quantity cost three wrong diagnoses on A2MC_N_SAMPLES;" >&2
-            echo "    it is cheap to fix before the second name has readers." >&2
-        fi
+        echo "pre-commit: ADVISORY -- could not consult the configuration graph about new variable names (rc=$CG_RC)." >&2
+        [[ -n "$CG_OUT" ]] && echo "$CG_OUT" | sed 's/^/  /' >&2
+    elif [[ -n "$CG_OUT" ]]; then
         echo "" >&2
-    done
+        echo "pre-commit: ADVISORY -- a configuration variable the configuration graph does not account for:" >&2
+        echo "$CG_OUT" | sed 's/^/  /' >&2
+        echo "  The card: docs/a2mc_graph/A2MC_Config_Card.md. Not blocking." >&2
+    fi
 fi
 
 # (9) tools/check_workflow_state_offline.py — the offline state is valid, and its FINDINGS are
@@ -575,7 +556,7 @@ fi
 #
 # THE TRIGGER IS CASE WORK, NOT THE STATE FILE. Firing when a state file is staged would fire
 # exactly when someone is already updating it -- i.e. when they are NOT making this mistake. Firing
-# when anything under use_cases/<site>/ is staged catches the real case: committing a day of case
+# when anything under use_cases/<Model>_<Case>/ is staged catches the real case: committing a day of case
 # work with nothing recorded.
 #
 # ERRORS block (a corrupt state misdrives the whole loop). WARNINGS are PRINTED but do not block:
@@ -598,13 +579,22 @@ if git diff --cached --name-only --diff-filter=ACMRD | grep -qE '^use_cases/[^/]
             echo "pre-commit: offline workflow state is INVALID — fix before committing case work." >&2
             exit 1
         fi
-        if grep -q "commit(s) touching this case\|no decisions recorded" <<< "$STATE_OUT"; then
+        # EVERY warning, under the state file it belongs to. Until 2026-10-27 this printed only lines
+        # matching two phrases of the stale-findings rule, so the checker's other warnings (threads
+        # outliving a closed round, a round close with a step not run, a pending convergence gate)
+        # were computed and dropped: measured that day, 1 of 13 reached the committer. The file header
+        # is printed because two of those warnings name no case. A header is any line that does not
+        # start with a space; awk matches bytes, so a pattern on the check mark breaks in a C locale.
+        if grep -qE '^    warn |^  NOTE ' <<< "$STATE_OUT"; then
+            _sw="$(grep -c '^    warn ' <<< "$STATE_OUT" || true)"
             echo "" >&2
-            grep -E "commit\(s\) touching this case|no decisions recorded" <<< "$STATE_OUT" >&2
-            echo "  ^ not blocking. But findings belong in the state as they are ESTABLISHED," >&2
-            echo "    not only at Phase 6: PhaseLogger rebuilds the reasoning chain from them," >&2
-            echo "    and next_action is the program counter, not the record." >&2
-            echo "    Record with: st.add_decision(finding, rationale=why)" >&2
+            awk '/^[^ ]/ { h = $0; next }
+                 /^  NOTE / { print; next }
+                 /^    warn / { if (h != "") print h; h = ""; print }' <<< "$STATE_OUT" >&2
+            echo "  ^ $_sw offline-state warning(s), not blocking; each names its own fix. Findings" >&2
+            echo "    belong in the state as they are ESTABLISHED, not only at Phase 6: PhaseLogger" >&2
+            echo "    rebuilds the reasoning chain from them, and next_action is the program counter," >&2
+            echo "    not the record. Record with: st.add_decision(finding, rationale=why)" >&2
             echo "" >&2
         fi
     fi
@@ -644,12 +634,19 @@ if git diff --cached --name-only --diff-filter=ACMRD | grep -qE '^use_cases/[^/]
             echo "  cannot fail is worse than no checker." >&2
             exit 1
         fi
-        if grep -q "closed with no report" <<< "$CYC_OUT"; then
+        # Key on the checker's OWN count line and print its warn lines. Until 2026-10-27 this keyed on
+        # "closed with no report", the count line's wording until 0be3654a (2026-10-17) renamed it
+        # "cycle-report warning(s)" when the checker began reporting a report's missing mechanism-graph
+        # section as well. For those ten days six real warnings were computed and nothing printed.
+        # tests/test_pre_commit_hook_wiring.py (assertion 6) now requires every literal this hook
+        # matches in a checker's output to occur in that checker's source.
+        if grep -q "cycle-report warning(s)" <<< "$CYC_OUT"; then
             echo "" >&2
-            grep -E "^  warn |cycle\(s\) closed with no report" <<< "$CYC_OUT" >&2
+            grep -E "^  warn |^[0-9]+ cycle-report warning\(s\)" <<< "$CYC_OUT" >&2
             echo "  ^ not blocking. A cycle report is \`calibration-discipline\` item 7, and the" >&2
             echo "    ROUND report synthesizes the CYCLE reports -- without them it re-derives" >&2
-            echo "    from raw phase logs. Contract: .claude/skills/write-report/SKILL.md." >&2
+            echo "    from raw phase logs. One dated 20261017c or later also embeds the tested" >&2
+            echo "    parameters' mechanism graph. Contract: .claude/skills/write-report/SKILL.md." >&2
             echo "" >&2
         fi
     fi
@@ -713,7 +710,7 @@ fi
 # re-copy the PNG) and nothing enforced it. Measured 2026-09-13: one report's Figure 1 drifted THREE
 # corrections behind its source while the report was re-rendered to PDF and docx three times, each
 # render faithfully re-embedding the stale image. A stale PNG renders perfectly and passes every
-# other check, including check_report_figures.py, which inspects alt text and never the bytes.
+# other check: check 46 (check_report_figures.py) asks which script produced a figure, never its bytes.
 #
 # STAGED-ONLY, and it BLOCKS on exit 2. ENFORCED GOING FORWARD ONLY (PI, 2026-09-15: "existing
 # reports are fine"): a report folder dated before MANIFEST_REQUIRED_FROM is exempt from declaring
@@ -745,7 +742,7 @@ fi
 
 # (21) tools/check_report_references.py (a staged REPORT's References section carries a resolvable
 # identifier per published work) when one is staged. FOURTH member of the report family, beside
-# (16) structure, check_report_figures.py alt text and (20) figure drift, and separate for the same
+# (16) structure, (46) figure provenance and (20) figure drift, and separate for the same
 # reason those are separate: it asks a different question of a different section, and folding it in
 # would make one exit code mean two unrelated things.
 # THE FAILURE: a methodology report cited a paper nobody had opened, with a real author and year
@@ -953,7 +950,7 @@ fi
 # refusal. What it must not do is go unnoticed again.
 # Both graphs DERIVE from these: the skill catalogue, the hook itself, the agent hooks, and the
 # curated halves. A change to any of them can make a committed graph stale.
-if git diff --cached --name-only --diff-filter=ACMRD | grep -qE '^\.claude/skills/[^/]+/SKILL\.md$|^\.githooks/pre-commit$|^\.claude/hooks/|^docs/skill_graph/.*\.yaml$'; then
+if git diff --cached --name-only --diff-filter=ACMRD | grep -qE '^\.claude/skills/[^/]+/SKILL\.md$|^\.githooks/pre-commit$|^\.claude/hooks/|^docs/a2mc_graph/.*\.yaml$'; then
     PY="$(pick_py)"
     if [[ -n "$PY" && -f "$ROOT/tools/generate_skill_graph.py" ]]; then
         # "tool[:flag]" -- the harness generator builds two graphs and each needs its own check
@@ -961,10 +958,17 @@ if git diff --cached --name-only --diff-filter=ACMRD | grep -qE '^\.claude/skill
             _g="${_spec%%:*}"; _flag=""
             [[ "$_spec" == *:* ]] && _flag="${_spec#*:}"
             [[ -f "$ROOT/tools/$_g.py" ]] || continue
-            if ! "$PY" "$ROOT/tools/$_g.py" $_flag --check >/dev/null 2>&1; then
+            # Exit 1 is a stale graph. Exit 2 is a graph that could not be built -- a name two kinds of
+            # node share, or a missing input -- so print the generator's own reason, not "out of date".
+            _GOUT="$("$PY" "$ROOT/tools/$_g.py" $_flag --check 2>&1)" && _GRC=0 || _GRC=$?
+            if [[ $_GRC -ne 0 ]]; then
                 echo "" >&2
-                echo "pre-commit: ADVISORY -- $_g $_flag is out of date with this change." >&2
-                echo "  python3 tools/$_g.py $_flag    (then stage docs/skill_graph/)" >&2
+                if [[ $_GRC -ge 2 ]]; then
+                    echo "$_GOUT" | sed 's/^/pre-commit: ADVISORY -- /' >&2
+                else
+                    echo "pre-commit: ADVISORY -- $_g $_flag is out of date with this change." >&2
+                    echo "  python3 tools/$_g.py $_flag    (then stage docs/a2mc_graph/)" >&2
+                fi
                 echo "  Not blocking." >&2
             fi
         done
@@ -972,9 +976,9 @@ if git diff --cached --name-only --diff-filter=ACMRD | grep -qE '^\.claude/skill
         # checker nobody wrote a skill for, or an artifact no checker governs. Compared against a
         # committed baseline by NAME, so only a gap that is actually new is reported -- a standing
         # audit that reprints the same twelve names on every commit is one nobody reads by the third.
-        if [[ -f "$ROOT/tools/harness_query.py" && -f "$ROOT/docs/skill_graph/audit_baseline.json" ]]; then
+        if [[ -f "$ROOT/tools/harness_query.py" && -f "$ROOT/docs/a2mc_graph/audit_baseline.json" ]]; then
             HQ_OUT="$(run_tool "$PY" "$ROOT/tools/harness_query.py" --audit --baseline check 2>&1)" || true
-            if echo "$HQ_OUT" | grep -q 'NEW\|resolved'; then
+            if echo "$HQ_OUT" | grep -q 'NEW\|resolved\|COLLISION'; then
                 echo "" >&2
                 echo "$HQ_OUT" | sed 's/^/pre-commit: ADVISORY -- /' >&2
                 echo "  Describe it in a skill, or refresh: python3 tools/harness_query.py --audit --baseline update" >&2
@@ -984,9 +988,43 @@ if git diff --cached --name-only --diff-filter=ACMRD | grep -qE '^\.claude/skill
     fi
 fi
 
+# Check 27, continued: the configuration graphs. tools/generate_config_graph.py writes the public and
+# private configuration graphs and cards from the two data files, each model's spec, the retired-name
+# table and every code line that sets or reads an A2MC_* name, so a change to any of those can make a
+# committed card stale. Gated on those inputs by path, and on a staged code line naming A2MC_, a
+# concept lookup or a visibility header (which decides what the public graph may name). The graph
+# records files, not line numbers, so a moved line leaves it current; a new setter or reader does not.
+# The content test is a captured `grep -E`, not `grep -q`: under pipefail a `grep -q` that stops early
+# can kill a large `git diff` with SIGPIPE, and the pipeline then reads as no match. ADVISORY, like the
+# graphs above. The tool exits 1 both when a file is out of date and when it crashes (for one, under a
+# Python too old for it), so the two are told apart by the tool's own message, not the status.
+if [[ -n "$(git diff --cached --name-only --no-renames --diff-filter=ACMRD | grep -E '^docs/a2mc_graph(_private)?/config_|^models/([^/]+/spec|base|registry)\.py$|^tools/(config_graph|generate_config_graph|retired_names|generate_harness_graph)\.py$|^scripts/sync_adapterkit_to_public\.sh$')" \
+      || -n "$(git diff --cached --no-renames -U0 -- '*.py' '*.sh' '*.tmpl' '.githooks/*' 'use_cases/*/config/*' 'use_cases/*/case_template/*' 'use_cases/*/scripts/*' ':(exclude)tests/*' ':(exclude)use_cases/*/memory/*' \
+                | grep -E '^[+-]' | grep -E 'A2MC_|concept(_value|_from_env)?\(|visibility:')" ]]; then
+    PY="$(pick_py)"
+    if [[ -n "$PY" ]]; then
+        set +e
+        CFG_OUT="$(run_tool "$PY" "$ROOT/tools/generate_config_graph.py" --check 2>&1)"
+        CFG_RC=$?
+        set -e
+        if [[ $CFG_RC -ne 0 ]]; then
+            echo "" >&2
+            if [[ "$CFG_OUT" == *"OUT OF DATE"* ]]; then
+                echo "pre-commit: ADVISORY -- the configuration graph is out of date with this change:" >&2
+                echo "$CFG_OUT" | sed 's/^/  /' >&2
+                echo "  $PY tools/generate_config_graph.py    (then stage docs/a2mc_graph/ and docs/a2mc_graph_private/)" >&2
+            else
+                echo "pre-commit: ADVISORY -- could not build the configuration graph (rc=$CFG_RC):" >&2
+                echo "$CFG_OUT" | tail -5 | sed 's/^/  /' >&2
+            fi
+            echo "  Not blocking." >&2
+        fi
+    fi
+fi
+
 # (29) tools/check_memory_trigger_drift.py -- a trigger that cites a memory must still agree with it.
 # ADVISORY, and gated on a memory or a trigger changing. Since v2.498 the edit-time reminder carries a
-# PARAPHRASE of three memories and other hooks cite memories in their docstrings, so two things can
+# PARAPHRASE of several memories (its MEMORY_BY_SHAPE table is the list) and other hooks cite memories in their docstrings, so two things can
 # drift silently: a citation to a memory that was renamed, retired or mistyped, and a memory edited
 # after the trigger quoting it. Nothing compared them. Not blocking for a PRE-EXISTING dangling
 # citation -- guessing which memory an old citation meant is worse than reporting it -- but a dangling
@@ -1015,8 +1053,9 @@ fi
 
 # (30) tools/check_todo_scope.py -- an item ADDED to the root TODO.md that names a case carries a
 # scope tag. The root TODO.md holds A2MC-level work, tagged (FRAMEWORK), and model-level work, tagged
-# (MODEL: <model>); an item that affects one case only belongs in that case's workflow_state
-# open_threads (memory feedback_todo_scope_by_impact, PI 2026-10-16). ADVISORY: the commit proceeds.
+# (MODEL: <model>); an item that affects one case only belongs to that case: on its case board when a
+# person owns it or it outlives the round, else in its workflow_state open_threads (memory
+# feedback_todo_scope_by_impact, PI 2026-10-16, amended 2026-11-20). ADVISORY: the commit proceeds.
 # The tool is `visibility: private` (it polices a development-only file), so run_tool skips it in a
 # downstream copy.
 if git diff --cached --name-only --diff-filter=ACM | grep -qx 'TODO.md'; then
@@ -1096,6 +1135,12 @@ if git diff --cached --name-only --diff-filter=A | grep -qE '^use_cases/[^/]+/me
             echo "$CSP_OUT" >&2
             echo "pre-commit: a new phase script does not say which case template it came from -- see above." >&2
             exit 1
+        elif grep -q "advisory:" <<< "$CSP_OUT"; then
+            # A figure script that says `Template: none` beside the case's figure template: a judgement,
+            # so it prints and never blocks (figure_advice in the tool).
+            echo "" >&2
+            grep "advisory:" <<< "$CSP_OUT" >&2
+            echo "  ^ not blocking." >&2
         fi
     fi
 fi
@@ -1139,6 +1184,443 @@ if git diff --cached --name-only --diff-filter=ACMR | grep -qE '^(rag/graphs/[^/
             echo "$KGH_OUT" >&2
             echo "pre-commit: regenerate the knowledge graph's HTML view and stage it with the graph -- see above." >&2
             exit 1
+        fi
+    fi
+fi
+
+# (36) tools/check_figure_captions.py -- a figure ADDED to a phase folder has its own caption in git
+# (`<name>.caption.md` / `<name>_caption.md` beside it, or the folder's NOTES.md naming it), staged in the
+# same commit. Check (11) looks at a stem only through a staged PHASE log and accepts any .md in the
+# folder, so figures written by batch jobs and --figures-only redraws went in uncaptioned and recurred
+# after being caught (EcoSIM_Lusignan, 2026-10-22/23: bb99758a, 958d6b1f). BLOCKING for added figures; a
+# modified one only warns, so figures committed before the rule are not re-litigated. Since v2.571 an
+# added figure must also name its script (its tools/figure_provenance.py stamp, or its caption) and a
+# staged caption may not still carry save_figure's draft marker, so a staged caption alone triggers it.
+if git diff --cached --name-only --diff-filter=AM | grep -qE '^use_cases/[^/]+/memory/phase_results/.+(\.png|\.caption\.md|_caption\.md|/(NOTES|README|CAPTIONS)\.md)$'; then
+    PY="$(pick_py)"
+    if [[ -n "$PY" ]]; then
+        set +e
+        CFC_OUT="$(run_tool "$PY" "$ROOT/tools/check_figure_captions.py" --staged 2>&1)"
+        CFC_RC=$?
+        set -e
+        if [[ $CFC_RC -ne 0 ]]; then
+            echo "" >&2
+            echo "$CFC_OUT" >&2
+            echo "pre-commit: a new phase figure has no caption in this commit -- see above." >&2
+            exit 1
+        elif [[ "$CFC_OUT" == *"warn "* ]]; then
+            echo "$CFC_OUT" | grep '^warn' >&2
+        fi
+    fi
+fi
+
+# (37) tools/check_settings_hook_commands.py -- every hook command in .claude/settings.json names its
+# hook through the project-directory variable, `${CLAUDE_PROJECT_DIR}/.claude/hooks/<name>.py`, and
+# carries no absolute path into this clone. The file ships on both sync legs, and the harness fills the
+# variable in when it hands a skill's text to the agent, so a command copied from a skill's template
+# arrives as this clone's path (update-harness-config, step 5, says to copy an existing entry instead).
+# BLOCKING, only when the settings file is staged, on its STAGED version; a file that does not parse is
+# refused too, since a malformed settings file disables every setting in it.
+if git diff --cached --name-only --diff-filter=ACMR | grep -qE '^\.claude/settings\.json$'; then
+    PY="$(pick_py)"
+    if [[ -n "$PY" ]]; then
+        set +e
+        SHC_OUT="$(run_tool "$PY" "$ROOT/tools/check_settings_hook_commands.py" --staged 2>&1)"
+        SHC_RC=$?
+        set -e
+        if [[ $SHC_RC -ne 0 ]]; then
+            echo "" >&2
+            echo "$SHC_OUT" >&2
+            echo "pre-commit: a hook command in .claude/settings.json does not name its hook through the project-directory variable -- see above." >&2
+            exit 1
+        fi
+    fi
+fi
+
+# (38) tools/check_stem_pairing.py --staged -- a `phase_results/<stem>/` folder this commit touches
+# has its record: `logs/<stem>.md`, or `model_evolution/<stem>.md` for a model-evolution stem, tracked
+# or staged. The stem invariant was stated in four skills and enforced by none at commit, so an
+# orphaned folder (evidence with nothing pointing at it) was found only by a periodic review.
+# BLOCKING for what the commit itself does (PI, Decision 6 of plan 20261023o): files staged under a
+# held folder with no record, or a record deleted or renamed while its folder stays. A held orphan the
+# commit does not touch only warns. Held = a phase folder of any age, or any dated folder from
+# 2026-10-27; an older non-phase folder never blocks (PI, 2026-10-27). Reads the INDEX, not the disk.
+# Also WARNS (never blocks) when the commit changes files in a folder whose record is tracked but not
+# staged: a log is the write-up of its folder, so the folder moving alone may leave the log stale (PI,
+# 2026-11-06; memory/dev_logs_adapterkit/20261106b_*).
+if git diff --cached --name-only --diff-filter=ACMRD | grep -qE '^use_cases/[^/]+/memory/(logs|model_evolution|phase_results)/'; then
+    PY="$(pick_py)"
+    if [[ -n "$PY" ]]; then
+        set +e
+        SPR_OUT="$(run_tool "$PY" "$ROOT/tools/check_stem_pairing.py" --staged 2>&1)"
+        SPR_RC=$?
+        set -e
+        if [[ $SPR_RC -ge 2 ]]; then
+            echo "" >&2
+            echo "$SPR_OUT" >&2
+            echo "pre-commit: this commit leaves a phase_results folder with no matching log -- see above." >&2
+            exit 1
+        elif [[ $SPR_RC -eq 1 ]]; then
+            echo "" >&2
+            grep -E '^WARN ' <<< "$SPR_OUT" >&2 || true
+        fi
+    fi
+fi
+
+# (39) tools/check_doc_claims.py --staged -- a staged document does not repeat a claim the repo has
+# retired (the registry is tools/doc_claims.yaml). The full sweep takes about 20 s and ran only when
+# remembered, by `memory-checkup`; staged it is cheap enough for every commit. ADVISORY: a hit names
+# the retired claim and the line, and the commit proceeds. Green on arrival: 0 hits in 1,535 files.
+if git diff --cached --name-only --diff-filter=ACMR | grep -qE '\.(md|sh|py)$'; then
+    PY="$(pick_py)"
+    if [[ -n "$PY" ]]; then
+        set +e
+        DCL_OUT="$(run_tool "$PY" "$ROOT/tools/check_doc_claims.py" --staged 2>&1)"
+        DCL_RC=$?
+        set -e
+        if [[ $DCL_RC -eq 1 ]]; then
+            echo "" >&2
+            echo "$DCL_OUT" | sed 's/^/pre-commit: ADVISORY -- /' >&2
+            echo "  Not blocking." >&2
+        elif [[ $DCL_RC -ge 2 ]]; then
+            echo "pre-commit: ADVISORY -- the doc-claims check could not run (rc=$DCL_RC); not blocking." >&2
+        fi
+    fi
+fi
+
+# (40) tools/check_ecosim_seed_citations.py --staged -- every `File.F90:NNN` citation in the STAGED
+# EcoSIM curated seed resolves at the profile's knowledge-base commit, in any string field. BLOCKS on
+# a broken citation (rc 1). rc 2 means it could not run (no clone on this machine holds the commit):
+# the commit proceeds with a NOT CHECKED line, because a missing checkout is not a broken seed.
+# `--skip-warnings` drops the advisory W1 pass, which is most of its run time (about 10 s instead of
+# 90). Green on arrival: 693 citations, 0 errors, once one stale line number was corrected.
+if git diff --cached --name-only --diff-filter=ACMR | grep -qE '^models/ecosim/curated_seed\.yaml$'; then
+    PY="$(pick_py)"
+    if [[ -n "$PY" ]]; then
+        set +e
+        ESC_OUT="$(run_tool "$PY" "$ROOT/tools/check_ecosim_seed_citations.py" --staged --skip-warnings 2>&1)"
+        ESC_RC=$?
+        set -e
+        if [[ $ESC_RC -eq 1 ]]; then
+            echo "" >&2; echo "$ESC_OUT" >&2
+            echo "pre-commit: the staged EcoSIM seed cites a source line that does not resolve -- see above." >&2
+            exit 1
+        elif [[ $ESC_RC -ge 2 ]]; then
+            echo "" >&2; echo "$ESC_OUT" | tail -3 >&2
+            echo "pre-commit: the EcoSIM seed's citations were NOT CHECKED (rc=$ESC_RC); not blocking." >&2
+        fi
+    fi
+fi
+
+# (41) tools/check_pflotran_seed_citations.py --staged --require-citations -- every source, deck,
+# database and run-log pointer in the STAGED PFLOTRAN curated seed resolves, and every notes field
+# carries one. BLOCKS on an unresolved or missing citation (rc 2, this checker's documented code).
+# rc 1 means it could not run (no clone holds the commit, or no case bundle on this machine): NOT
+# CHECKED, and the commit proceeds. Green on arrival: 246 of 246, in about 2 s.
+if git diff --cached --name-only --diff-filter=ACMR | grep -qE '^models/pflotran/curated_seed\.yaml$'; then
+    PY="$(pick_py)"
+    if [[ -n "$PY" ]]; then
+        set +e
+        PSC_OUT="$(run_tool "$PY" "$ROOT/tools/check_pflotran_seed_citations.py" --staged --require-citations 2>&1)"
+        PSC_RC=$?
+        set -e
+        if [[ $PSC_RC -ge 2 ]]; then
+            echo "" >&2; echo "$PSC_OUT" >&2
+            echo "pre-commit: the staged PFLOTRAN seed has a citation that does not resolve, or a notes field with none -- see above." >&2
+            exit 1
+        elif [[ $PSC_RC -eq 1 ]]; then
+            echo "" >&2; echo "$PSC_OUT" | tail -3 >&2
+            echo "pre-commit: the PFLOTRAN seed's citations were NOT CHECKED (rc=1); not blocking." >&2
+        fi
+    fi
+fi
+
+# (42) tools/check_kb_preserved.py --staged -- nothing the committed knowledge base of a live adapter
+# profile holds is lost by the staged graph or index database: every node, every edge (source,
+# relation, target) and every chunk source at HEAD is still there, or is retired with a reason, a
+# date and an approver in `docs/<model>-knowledge-base/retired.yaml`. BLOCKS on a loss (rc 1). rc 2
+# means it could not run: NOT CHECKED, and the commit proceeds. Triggers on a deletion too, since a
+# deleted graph loses everything. FATES and the frozen legacy profiles are outside its scope.
+if git diff --cached --name-only | grep -qE '^rag/graphs/[^/]+\.json$|^rag/chroma_db/[^/]+/chroma\.sqlite3$'; then
+    PY="$(pick_py)"
+    if [[ -n "$PY" ]]; then
+        set +e
+        KBP_OUT="$(run_tool "$PY" "$ROOT/tools/check_kb_preserved.py" --staged 2>&1)"
+        KBP_RC=$?
+        set -e
+        if [[ $KBP_RC -eq 1 ]]; then
+            echo "" >&2; echo "$KBP_OUT" >&2
+            echo "pre-commit: the staged knowledge base loses what the committed one holds -- see above. Restore it, or retire it in docs/<model>-knowledge-base/retired.yaml with the PI's approval." >&2
+            exit 1
+        elif [[ $KBP_RC -ge 2 ]]; then
+            echo "" >&2; echo "$KBP_OUT" | tail -3 >&2
+            echo "pre-commit: the staged knowledge base was NOT CHECKED for losses (rc=$KBP_RC); not blocking." >&2
+        fi
+    fi
+fi
+
+# (43) tools/check_model_rag_queries.py --coverage-only --staged -- every patch a live adapter
+# profile carries in the staged rag/milestones.json has at least one golden query tagged
+# `patch: <commit>` in the staged rag/golden_queries.yaml, so what each patch added is held by a
+# check. BLOCKS on a patch with none (rc 1). rc 2 means it could not run: NOT CHECKED, and the commit
+# proceeds. Reads both registries from the git index; loads no index and no embedding model.
+if git diff --cached --name-only --diff-filter=ACMR | grep -qE '^rag/(milestones\.json|golden_queries\.yaml)$'; then
+    PY="$(pick_py)"
+    if [[ -n "$PY" ]]; then
+        set +e
+        PQ_OUT="$(run_tool "$PY" "$ROOT/tools/check_model_rag_queries.py" --coverage-only --staged 2>&1)"
+        PQ_RC=$?
+        set -e
+        if [[ $PQ_RC -eq 1 ]]; then
+            echo "" >&2; echo "$PQ_OUT" >&2
+            echo "pre-commit: a knowledge-base patch has no golden query tagged with its commit -- see above." >&2
+            exit 1
+        elif [[ $PQ_RC -ge 2 ]]; then
+            echo "" >&2; echo "$PQ_OUT" | tail -3 >&2
+            echo "pre-commit: the patches' golden queries were NOT CHECKED (rc=$PQ_RC); not blocking." >&2
+        fi
+    fi
+fi
+
+# (44) tools/check_<model>_tested_params_in_kb.py -- every parameter a STAGED adapter-model
+# parameter list tests is in the knowledge base: read on the live path (EcoSIM) or set by the
+# knowledge base's example deck (PFLOTRAN, ATS), a node of the live profile's graph with a route to
+# an output, and carrying a curated-seed entry and a wiki row (checks S1, G1 to G3, K1, W1). One
+# tool per model, the same options and exit codes. ADVISORY at commit: a list is often committed
+# before the knowledge base is extended for it, and `check_setup_ready` FAILs on it before Phase 0
+# (Decision 5). The checks that are about the knowledge base rather than the list are left to that
+# gate: EcoSIM's page-currency check W2 (it alone takes about 75 s) and the deck models' seed
+# citation check K2. Each list is read from the git INDEX, so a partly staged file is checked as
+# committed; A2MC_MODEL_PATH is cleared so the live profile, not whichever case config was sourced
+# last, decides.
+for EPL_PAIR in "EcoSIM:ecosim" "PFLOTRAN:pflotran" "ATS:ats"; do
+    EPL_PREFIX="${EPL_PAIR%%:*}"; EPL_MODEL="${EPL_PAIR##*:}"
+    EPL_RE="^use_cases/${EPL_PREFIX}_[^/]+/parameters/[^/]*param_list[^/]*\\.csv\$"
+    if git diff --cached --name-only --diff-filter=ACMR | grep -qE "$EPL_RE"; then
+        EPL_FILES="$(git diff --cached --name-only --diff-filter=ACMR | grep -E "$EPL_RE")"
+        PY="$(pick_py)"
+        if [[ -n "$PY" ]]; then
+            EPL_DIR="$ROOT/tmp/.precommit_param_lists"
+            mkdir -p "$EPL_DIR"
+            EPL_ARGS=()
+            while IFS= read -r f; do
+                git show ":$f" > "$EPL_DIR/$(basename "$f")" && EPL_ARGS+=(--param-list "$EPL_DIR/$(basename "$f")")
+            done <<< "$EPL_FILES"
+            EPL_RC=0; EPL_OUT=""
+            if [[ ${#EPL_ARGS[@]} -gt 0 ]]; then        # an empty array under `set -u` fails on bash 3.2
+                set +e
+                case "$EPL_MODEL" in          # each tool's path written out, one per model
+                    ecosim)   EPL_TOOL="$ROOT/tools/check_ecosim_tested_params_in_kb.py" ;;
+                    pflotran) EPL_TOOL="$ROOT/tools/check_pflotran_tested_params_in_kb.py" ;;
+                    ats)      EPL_TOOL="$ROOT/tools/check_ats_tested_params_in_kb.py" ;;
+                esac
+                EPL_OUT="$(A2MC_MODEL_PATH= run_tool "$PY" "$EPL_TOOL" \
+                    "${EPL_ARGS[@]}" --only S1,G1,G2,G3,K1,W1 2>&1)"
+                EPL_RC=$?
+                set -e
+            fi
+            if [[ $EPL_RC -eq 1 ]]; then
+                echo "" >&2
+                echo "$EPL_OUT" | sed 's/^/pre-commit: ADVISORY -- /' >&2
+                echo "  Not blocking; check_setup_ready FAILs on these before Phase 0." >&2
+            elif [[ $EPL_RC -ge 2 ]]; then
+                echo "pre-commit: ADVISORY -- the tested-parameters check could not run (rc=$EPL_RC); not blocking." >&2
+                echo "$EPL_OUT" | grep -E '^NOT CHECKED' | sed 's/^/  /' >&2
+            fi
+        fi
+    fi
+done
+
+# (45) tools/check_watcher_state.py -- a STAGED watcher state file (a JSON under use_cases/ carrying
+# `epoch` and `interval_s`, which a case's watcher rewrites in its stem folder on every poll) says
+# what is true of the watcher at the moment of commit: alive, a finish that survives the arithmetic
+# and the accounting cross-check, or STALE, DIED or a false terminal. ADVISORY (Decision 4): a dead
+# watcher's file is an honest record and must stay committable, so the commit proceeds; the Stop
+# hook is where a dead watcher this session launched blocks. Each file is read from the git INDEX.
+if git diff --cached --name-only --diff-filter=ACMR | grep -qE '^use_cases/.+\.json$'; then
+    PY="$(pick_py)"
+    if [[ -n "$PY" ]]; then
+        WST_DIR="$ROOT/tmp/.precommit_watcher_states"
+        mkdir -p "$WST_DIR"
+        WST_N=0
+        while IFS= read -r f; do
+            [[ -z "$f" ]] && continue
+            STAGED_JSON="$(git show ":$f" 2>/dev/null || true)"
+            [[ "$STAGED_JSON" == *'"epoch"'* && "$STAGED_JSON" == *'"interval_s"'* ]] || continue
+            WST_N=$((WST_N + 1))
+            WST_FILE="$WST_DIR/$WST_N.json"
+            printf '%s' "$STAGED_JSON" > "$WST_FILE"
+            set +e
+            WST_OUT="$(run_tool "$PY" "$ROOT/tools/check_watcher_state.py" "$WST_FILE" 2>&1)"
+            WST_RC=$?
+            set -e
+            if [[ $WST_RC -ne 0 ]]; then
+                echo "pre-commit: ADVISORY -- watcher state $f:" >&2
+                echo "$WST_OUT" | sed 's/^/  /' >&2
+            fi
+        done <<< "$(git diff --cached --name-only --diff-filter=ACMR | grep -E '^use_cases/.+\.json$')"
+    fi
+fi
+
+# (46) tools/check_report_figures.py --staged -- every figure a staged REPORT embeds names, in its own
+# **Figure N.** caption paragraph, the script that produced it (read from the source figure's
+# provenance stamp, else its caption), and the report folder holds no copy of that script (a
+# graduated figure, whose document is NOTES.md, may keep its frozen copy). Check 20
+# holds the copy's bytes and check 36 the source's caption; nothing held the report's citation, the
+# rule `write-report` states (Decision 2 of the checker-wiring plan). Alt text is check 16's R7, not
+# this. On check 20's gate. BLOCKS on exit 2, for report folders dated from 2026-10-27; earlier ones
+# are exempt and counted. Reads each report from the git index.
+if git diff --cached --name-only --diff-filter=ACMR | grep -qE '^use_cases/[^/]+/reports/'; then
+    PY="$(pick_py)"
+    if [[ -n "$PY" ]]; then
+        set +e
+        RFP_OUT="$(run_tool "$PY" "$ROOT/tools/check_report_figures.py" --staged 2>&1)"
+        RFP_RC=$?
+        set -e
+        if [[ $RFP_RC -ge 2 ]]; then
+            echo "$RFP_OUT" >&2
+            echo "" >&2
+            echo "pre-commit: a staged report's figure does not cite the script that produced it in its" >&2
+            echo "  **Figure N.** caption, or the report carries a copy of that script -- see above." >&2
+            echo "  Cite the phase script by path in the caption; do not copy it (write-report)." >&2
+            exit 1
+        fi
+    fi
+fi
+
+# (47) tools/check_number_trace.py --staged -- every number a staged free-form CASE LOG or REPORT
+# states is held by a file cited in its own block (paragraph, list item, table), else in its section,
+# at the precision written; a number restated from another traced block passes. Phase logs keep
+# check 11, and dev logs and reflections are out of scope: they do not ship (PI, 2026-10-30).
+# BLOCKS on exit 1, for documents dated from NUMBER_TRACE_SINCE; earlier ones are counted, not judged.
+if git diff --cached --name-only --diff-filter=ACMR | grep -qE '^use_cases/[^/]+/(memory/logs|reports)/.*\.md$'; then
+    PY="$(pick_py)"
+    if [[ -n "$PY" ]]; then
+        set +e
+        NTR_OUT="$(run_tool "$PY" "$ROOT/tools/check_number_trace.py" --staged 2>&1)"
+        NTR_RC=$?
+        set -e
+        if [[ $NTR_RC -eq 1 ]]; then
+            echo "$NTR_OUT" >&2
+            echo "" >&2
+            echo "pre-commit: a staged case log or report states a number no file it cites holds -- see" >&2
+            echo "  above. Cite the file that holds it in the same paragraph, list item or table (or" >&2
+            echo "  its section), write the output that computes it into the folder, or correct it." >&2
+            exit 1
+        fi
+    fi
+fi
+
+# (51) tools/model_build_lineage.py --staged -- each model template's build page,
+# use_cases/<Prefix>_template/memory/model_evolution/MODEL_BUILDS.md and .json, says which build each
+# case's FINISHED rounds ran and what each build carries, read from the INDEX: the binary archive
+# manifest, each case's round ledger, round states and model-evolution records, and rag/milestones.json.
+# The page moves at the end of a round, when `round-housekeeping` regenerates it (PI, 2026-11-28), so
+# this neither regenerates nor stages it. It is ADVISORY: when a commit stages one of those sources and
+# the page no longer matches them (a hand edit, or a finished round's history edited), it says so and
+# names the command. A round still under way publishes nothing, so its mid-round work never makes the
+# page stale. A copy without the tool is left alone.
+if git diff --cached --name-only --diff-filter=ACMRD | grep -qE '^use_cases/[^/]+/(config/calibration_rounds\.yaml|memory/model_evolution/|memory/workflow_state_offline_r)|^rag/milestones\.json$|^tools/(model_build_lineage|binary_archive_manifest)\.py$'; then
+    PY="$(pick_py)"
+    if [[ -n "$PY" && -f "$ROOT/tools/model_build_lineage.py" ]]; then
+        set +e
+        MBL_OUT="$(cd "$ROOT" && "$PY" tools/model_build_lineage.py --staged 2>&1)"
+        MBL_RC=$?
+        set -e
+        if [[ $MBL_RC -eq 1 ]]; then
+            echo "" >&2
+            echo "$MBL_OUT" | sed 's/^/pre-commit: ADVISORY -- /' >&2
+            echo "  Not blocking: the page is regenerated at the round's housekeeping (round-housekeeping)." >&2
+        elif [[ $MBL_RC -ne 0 ]]; then
+            echo "pre-commit: ADVISORY -- the model build pages could not be checked (rc=$MBL_RC); not blocking." >&2
+            echo "$MBL_OUT" | tail -3 | sed 's/^/  /' >&2
+        fi
+    fi
+fi
+
+# (49) tools/capability_map.py -- the capability map, docs/a2mc_graph_private/capability_map.yaml, says
+# which tool does each workflow step for each registered model and whether it works there. When a
+# commit touches a shared script, a model package, a skill or the registry, this REGENERATES the
+# map's page and adds it to the commit, then runs the map's checks, and REFUSES the commit when one
+# fails: a tool the registry names that is not tracked, a status without its evidence, a registered
+# model with no entry, or a script under tools/ or scripts/ that carries a model's name and is in no
+# step and not listed as unplaced. A copy without the tool or the registry (both are development-only)
+# is left alone. Placed before (48) so that the tool index still runs last.
+if git diff --cached --name-only --diff-filter=ACMRD | grep -qE '^tools/|^scripts/|^models/|^\.claude/skills/|^docs/a2mc_graph_private/capability_map\.'; then
+    PY="$(pick_py)"
+    CMAP_PAGE="docs/a2mc_graph_private/capability_map.md"
+    if [[ -n "$PY" && -f "$ROOT/tools/capability_map.py" && -f "$ROOT/docs/a2mc_graph_private/capability_map.yaml" ]]; then
+        set +e
+        (cd "$ROOT" && "$PY" tools/capability_map.py >/dev/null 2>&1)
+        if ! (cd "$ROOT" && git diff --quiet -- "$CMAP_PAGE" 2>/dev/null) || [[ -n "$(cd "$ROOT" && git ls-files --others --exclude-standard -- "$CMAP_PAGE")" ]]; then
+            (cd "$ROOT" && git add -- "$CMAP_PAGE") && echo "pre-commit: $CMAP_PAGE was out of date with its registry; regenerated and added to this commit." >&2
+        fi
+        CMAP_OUT="$(cd "$ROOT" && "$PY" tools/capability_map.py --check 2>&1)"
+        CMAP_RC=$?
+        set -e
+        if [[ $CMAP_RC -eq 1 ]]; then
+            echo "$CMAP_OUT" | sed 's/^/  /' >&2
+            echo "pre-commit: the capability map does not match the tree -- see above. Place the script in a" >&2
+            echo "  step of docs/a2mc_graph_private/capability_map.yaml, or list it under unplaced with its stage." >&2
+            exit 1
+        elif [[ $CMAP_RC -ge 2 ]]; then
+            echo "pre-commit: ADVISORY -- the capability map could not be checked (rc=$CMAP_RC); not blocking." >&2
+            echo "$CMAP_OUT" | tail -3 | sed 's/^/  /' >&2
+        fi
+    fi
+fi
+
+# (50) tools/generate_capability_index.py -- the capability index,
+# docs/a2mc_graph_private/capability_index.json, holds one entry per skill, script, model package
+# file, model and case template, memory, hook, commit check and capability-map cell, each with its
+# tier and its model. When a commit touches any of those and the index no longer matches the tree,
+# this REGENERATES it and ADDS it to the commit, and says so, for the reason (48) gives. Runs after
+# (49), whose cells it holds. A copy with no index file is left without one.
+if git diff --cached --name-only --diff-filter=ACMRD | grep -qE '^tools/|^scripts/|^phases/|^models/|^\.claude/(skills|hooks)/|^\.claude_memory/|^\.githooks/|^docs/a2mc_graph_private/capability_map\.|^use_cases/[^/]+/(scripts|case_template)/'; then
+    PY="$(pick_py)"
+    CIX_FILE="docs/a2mc_graph_private/capability_index.json"
+    if [[ -n "$PY" && -f "$ROOT/tools/generate_capability_index.py" && -f "$ROOT/$CIX_FILE" ]]; then
+        set +e
+        CIX_OUT="$(cd "$ROOT" && "$PY" tools/generate_capability_index.py --check 2>&1)"
+        CIX_RC=$?
+        set -e
+        if [[ $CIX_RC -eq 1 ]]; then
+            if (cd "$ROOT" && "$PY" tools/generate_capability_index.py >/dev/null 2>&1 && git add -- "$CIX_FILE"); then
+                echo "pre-commit: $CIX_FILE was out of date with the tree; regenerated and added to this commit." >&2
+            else
+                echo "pre-commit: ADVISORY -- $CIX_FILE is out of date and could not be regenerated; run: $PY tools/generate_capability_index.py" >&2
+            fi
+        elif [[ $CIX_RC -ge 2 ]]; then
+            echo "pre-commit: ADVISORY -- the capability index could not be checked (rc=$CIX_RC); not blocking." >&2
+            echo "$CIX_OUT" | tail -3 | sed 's/^/  /' >&2
+        fi
+    fi
+fi
+
+# (48) tools/generate_tool_index.py -- the tool index, docs/a2mc_reference/tools_index.md, lists every
+# tracked script under tools/ and scripts/ with its one-line summary and the documents that name it.
+# When a commit touches a script or a document that can name one and the index no longer matches the
+# tree, this REGENERATES it and ADDS it to the commit, and says so (PI, 2026-11-14). It updates
+# instead of refusing: the "named by" column moves whenever a document mentions a tool, so a refusal
+# would fire on most commits and the fix would always be the same one command. Runs last, so a
+# commit an earlier check refuses is left as it was. A copy with no index file is left without one.
+if git diff --cached --name-only --diff-filter=ACMRD | grep -qE '^tools/|^scripts/|^\.claude/(skills|hooks)/|^\.claude_memory/|^\.githooks/|^docs/a2mc_reference/|^phases/(.*/)?CLAUDE\.md$|^(CLAUDE|AGENTS|README|TODO)\.md$'; then
+    PY="$(pick_py)"
+    TIX_FILE="docs/a2mc_reference/tools_index.md"
+    if [[ -n "$PY" && -f "$ROOT/tools/generate_tool_index.py" && -f "$ROOT/$TIX_FILE" ]]; then
+        set +e
+        TIX_OUT="$(cd "$ROOT" && "$PY" tools/generate_tool_index.py --check 2>&1)"
+        TIX_RC=$?
+        set -e
+        if [[ $TIX_RC -eq 1 ]]; then
+            if (cd "$ROOT" && "$PY" tools/generate_tool_index.py >/dev/null 2>&1 && git add -- "$TIX_FILE"); then
+                echo "pre-commit: $TIX_FILE was out of date with the tree; regenerated and added to this commit." >&2
+            else
+                echo "pre-commit: ADVISORY -- $TIX_FILE is out of date and could not be regenerated; run: $PY tools/generate_tool_index.py" >&2
+            fi
+        elif [[ $TIX_RC -ge 2 ]]; then
+            echo "pre-commit: ADVISORY -- the tool index could not be checked (rc=$TIX_RC); not blocking." >&2
+            echo "$TIX_OUT" | tail -3 | sed 's/^/  /' >&2
         fi
     fi
 fi

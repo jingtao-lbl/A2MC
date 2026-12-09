@@ -18,11 +18,13 @@ the acquisition believed it was buying the value at the proposal, so a snapped r
 search and the snapping error together and cannot separate them. S3's dry loop proposes
 continuously, where that is the real behaviour.
 
-FAILURE-AWARENESS IS EXERCISED, NOT ASSUMED. Most of a real ensemble is dead: 81% of EcoSIM R3
-returns NPP ~ 0. `--viable-if` splits the pool the way `S1Surrogate` does -- a classifier over
-all observed points, per-target regressors over the VIABLE ones only -- so the acquisition is
-`P(viable) * EI` as docs/42 section 4 specifies. Without the split, one regressor spans a regime
-boundary, which is what produced the R2 = 0.48 that motivated the two-stage tier.
+FAILURE-AWARENESS IS EXERCISED, NOT ASSUMED. Part of a real ensemble can collapse (the plants
+die). The case's viability declaration (`models/surrogate/viability.py`, `--viability`) splits the
+pool the way `S1Surrogate` does -- a classifier over the valid and collapsed points, per-target
+regressors over the VALID ones only -- so the acquisition is `P(viable) * EI` as docs/42 section 4
+specifies. Without the split, one regressor spans a regime boundary. A run that did not finish,
+crashed or produced an impossible value is not in the pool at all: the replay refuses until it is
+resolved, naming its route, because a replay over a pool with holes measures the holes too.
 
 Author: Jing Tao with Claude
 """
@@ -44,6 +46,7 @@ REPO = pathlib.Path(__file__).resolve().parents[2]   # tools/bayesian_optimizati
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
+from models.surrogate import viability as vb  # noqa: E402
 from models.surrogate.learners import GPLearner  # noqa: E402
 from tools.bayesian_optimization.acquisition import local_penalisation_batch  # noqa: E402
 from tools.bayesian_optimization.objective import (  # noqa: E402
@@ -73,22 +76,11 @@ class Pool:
         return np.argsort(self.V, kind="stable")[:k]
 
 
-def parse_viable_if(expr: Optional[str]) -> Optional[Tuple[str, str, float]]:
-    """`"NPP>1.0"` -> `("NPP", ">", 1.0)`. Deliberately tiny: a general expression parser here
-    would be a place for a silent mistake in the one rule that decides what counts as a run."""
-    if not expr:
-        return None
-    for op in (">=", "<=", ">", "<"):
-        if op in expr:
-            name, _, val = expr.partition(op)
-            return name.strip(), op, float(val)
-    raise SystemExit(f"REFUSING: --viable-if {expr!r} has no comparison operator (>, >=, <, <=)")
-
-
-def build_pool(x_matrix, y_matrix, targets_yaml, target_names: Sequence[str],
-               viable_if: Optional[str] = None,
+def build_pool(x_matrix, y_matrix, targets_yaml, target_names: Sequence[str], decl,
                baseline_case: int = 0) -> Pool:
-    """Join the design matrix to the scored outputs under A2MC's case convention.
+    """Join the design matrix to the scored outputs under A2MC's case convention, labelled by the
+    case's viability declaration `decl` (`models/surrogate/viability.py`): a valid row is viable, a
+    collapsed row is not, and an unresolved row is REFUSED with its route.
 
     `scripts/materialize_adapter_ensemble.py:216` builds case `i` from `X[i - 1]`, so the mapping
     is 1-based and case `baseline_case` is the unperturbed V0, which HAS NO MATRIX ROW. Under
@@ -104,7 +96,7 @@ def build_pool(x_matrix, y_matrix, targets_yaml, target_names: Sequence[str],
         raise SystemExit(f"REFUSING: {y_matrix} has no rows")
 
     targets = load_targets(targets_yaml, target_names)
-    cols = [f for f in rows[0] if f not in ("case", "status")]
+    cols = [f for f in rows[0] if f not in ("case", "status", vb.state_column(decl))]
 
     def _f(x):
         try:
@@ -117,7 +109,7 @@ def build_pool(x_matrix, y_matrix, targets_yaml, target_names: Sequence[str],
     V, _, _ = violation_matrix(Yall, cols, targets)
     Yt = Yall[:, [cols.index(t.name) for t in targets]]
 
-    keep = np.isfinite(V) & (cases != baseline_case)
+    keep = cases != baseline_case
     idx = cases[keep] - 1
     bad = idx[(idx < 0) | (idx >= len(X_all))]
     if len(bad):
@@ -126,17 +118,14 @@ def build_pool(x_matrix, y_matrix, targets_yaml, target_names: Sequence[str],
             f"matrix under the 1-based convention (first few: {bad[:5].tolist()}). Either the "
             f"matrix is the wrong round's or the baseline case number is not {baseline_case}.")
 
-    rule = parse_viable_if(viable_if)
-    if rule is None:
-        viable = np.ones(int(keep.sum()), dtype=bool)
-    else:
-        name, op, thr = rule
-        if name not in [t.name for t in targets]:
-            raise SystemExit(f"REFUSING: --viable-if names {name!r}, not a scored target "
-                             f"({[t.name for t in targets]})")
-        col = Yt[keep][:, [t.name for t in targets].index(name)]
-        viable = {">": col > thr, ">=": col >= thr,
-                  "<": col < thr, "<=": col <= thr}[op]
+    ids = cases[keep].tolist()
+    try:
+        lab = vb.label_table([r for r, k in zip(rows, keep) if k], [t.name for t in targets], decl,
+                             cases=ids)
+        vb.refuse_unresolved(lab, ids, "the replay runs")
+    except vb.DeclarationError as exc:
+        raise SystemExit(f"REFUSING: {exc}") from None
+    viable = lab["labels"] == "valid"
 
     return Pool(cases=cases[keep], X=X_all[idx], Yt=Yt[keep], V=V[keep],
                 viable=viable, targets=targets)
@@ -372,7 +361,8 @@ def main(argv=None) -> int:
     ap.add_argument("--y-matrix", required=True)
     ap.add_argument("--targets", default=os.environ.get("A2MC_VALIDATION_TARGETS"))
     ap.add_argument("--only", required=True, help="comma-separated target names, in any order")
-    ap.add_argument("--viable-if", help="e.g. 'NPP>1.0' -- what counts as a run that lived")
+    ap.add_argument("--viability", default=None,
+                    help="the case's viability declaration (default: <case>/config/viability.yaml)")
     ap.add_argument("--baseline-case", type=int, default=0)
     ap.add_argument("--n-seed", type=int, default=50)
     ap.add_argument("--q", type=int, default=5)
@@ -391,8 +381,14 @@ def main(argv=None) -> int:
         raise SystemExit("REFUSING: no --targets and $A2MC_VALIDATION_TARGETS unset.")
 
     names = [s.strip() for s in a.only.split(",")]
-    pool = build_pool(a.x_matrix, a.y_matrix, a.targets, names,
-                      viable_if=a.viable_if, baseline_case=a.baseline_case)
+    try:
+        vpath = vb.default_declaration(a.viability, a.targets)
+        decl = vb.load_declaration(vpath)
+        vb.require_declaration(decl, vb.scored_targets(a.targets), vb.case_dir_of(vpath))
+    except vb.DeclarationError as exc:
+        raise SystemExit(f"REFUSING: {exc}") from None
+    pool = build_pool(a.x_matrix, a.y_matrix, a.targets, names, decl,
+                      baseline_case=a.baseline_case)
 
     budget = a.n_seed + a.q * a.n_iter
     top = pool.true_top(a.top_k)

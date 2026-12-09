@@ -38,7 +38,22 @@ def test_running_the_fates_builder_shows_every_models_builder():
 
 def test_running_a_fates_checker_shows_the_adapter_checker():
     said = _say("python tools/check_rag_queries.py --profile api-43-1")
-    assert "check_ecosim_rag_queries.py --model pflotran" in said, said
+    assert "check_model_rag_queries.py --model pflotran" in said, said
+
+
+def test_a_model_wiki_validator_shows_the_other_models_validators():
+    said = _say("python tools/validate_pflotran_wiki.py --wiki w --source s")
+    assert "validate_ecosim_wiki.py" in said and "validate_ats_wiki.py" in said, said
+
+
+def test_a_wiki_re_pinner_shows_every_models_re_pinner():
+    said = _say("python scripts/repin_ecosim_wiki.py --repo r --from a --to b")
+    assert "repin_pflotran_wiki.py" in said and "repin_ats_wiki.py" in said, said
+
+
+def test_a_tested_parameters_check_shows_the_other_models():
+    said = _say("python tools/check_ats_tested_params_in_kb.py --param-list p.csv")
+    assert "check_pflotran_tested_params_in_kb.py" in said, said
 
 
 def test_the_row_is_read_from_the_memory_not_restated():

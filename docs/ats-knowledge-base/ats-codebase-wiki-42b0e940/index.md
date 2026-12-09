@@ -64,7 +64,7 @@ Start with [`01_overview/index.md`](01_overview/index.md) for orientation, then 
 ## Provenance
 
 - Generation method: A2MC `codebase_wiki_generation_roadmap.md` Workflow A (greenfield), 7 parallel `general-purpose` Sonnet subagents.
-- Dispatch plan: `~/Documents/Grant/2026_DOE_ECRP/Full-proposal/Memory/20260506a_ATS_RDycore_Wiki_Dispatch_Plan.md`
+- Dispatch plan: `/Users/jingtao/Documents/Grant/2026_DOE_ECRP/Full-proposal/Memory/20260506a_ATS_RDycore_Wiki_Dispatch_Plan.md`
 - Verification: spot-checks on 5 random `(file:line)` citations all verified exactly.
 
 ## Validation status
@@ -79,7 +79,7 @@ Multi-dimensional validation 2026-05-07 with `validate_wiki.py` (language-agnost
 | D5 file-mention existence | 90% (residual is intentional documentation of non-source-tree mentions, not fabrication) |
 
 Full report: [`../wiki_source_validation_42b0e940.md`](../wiki_source_validation_42b0e940.md)
-Validation analysis: [`Memory/20260507a_ATS_RDycore_Wiki_Validation.md`](~/Documents/Grant/2026_DOE_ECRP/Full-proposal/Memory/20260507a_ATS_RDycore_Wiki_Validation.md)
+Validation analysis: [`Memory/20260507a_ATS_RDycore_Wiki_Validation.md`](/Users/jingtao/Documents/Grant/2026_DOE_ECRP/Full-proposal/Memory/20260507a_ATS_RDycore_Wiki_Validation.md)
 
 **Verdict.** Every `(file:line)` citation in this wiki resolves to a real file with a valid line number. Safe to cite from in downstream documents.
 

@@ -22,6 +22,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parent.parent
 TOOL = REPO / "tools" / "check_stage_ready.py"
+PREFIX = {"ecosim": "EcoSIM"}   # a model's case prefix, its ModelSpec display_name
 
 
 def run(root: Path, *args, env_extra: dict | None = None):
@@ -52,9 +53,22 @@ def make_clone(tmp: Path, *, models=(), cases=(), offline_state=False, milestone
         (d / "__init__.py").write_text("register_model(object())\n")
         for f in ("spec.py", "parameter_parser.py", "output_parser.py"):
             (d / f).write_text("# stub\n")
+        (d / "spec.py").write_text(f'display_name="{PREFIX.get(m, m)}"\n')
         (d / "runtemplates").mkdir(exist_ok=True)
         (d / "runtemplates" / "run.tmpl").write_text("x\n")
-        (d / "BUILD.md").write_text("# build\n")
+        # A FINISHED model (docs/47): its build guide records the proving run and ends with the run
+        # section, its run skill exists, and its template ships the run file its config points at.
+        (d / "BUILD.md").write_text(f"# build\n\n## After the build: running {m}\n\n"
+                                    "**Proven by a test run:** 2026-01-01, a V0 gate.\n")
+        sk = tmp / ".claude" / "skills" / f"{m}-run-workflow"
+        sk.mkdir(parents=True, exist_ok=True)
+        (sk / "SKILL.md").write_text(f"---\nname: {m}-run-workflow\n---\n")
+        tpl = tmp / "use_cases" / f"{PREFIX.get(m, m)}_template"
+        (tpl / "config").mkdir(parents=True, exist_ok=True)
+        (tpl / "case_template").mkdir(exist_ok=True)
+        (tpl / "case_template" / "run.nml").write_text("&x\n/\n")
+        (tpl / "config" / f"{m}_template_config.sh").write_text(
+            'export A2MC_BASE_NAMELIST="${A2MC_USE_CASE_DIR}/case_template/run.nml"\n')
         gk = tmp / "memory" / m / "gained_knowledge"
         gk.mkdir(parents=True, exist_ok=True)
         (gk / "discoveries.json").write_text(json.dumps({"discoveries": [{"id": "x"}]}))
@@ -361,6 +375,20 @@ def test_an_unedited_template_copy_fails_stage3(tmp_path):
     _write_case(root, "EcoSIM_Bar", placeholders=False)
     rc, out = run(root, "--case", "EcoSIM_Bar")
     assert "✓ template placeholders replaced" in out, out
+
+
+def test_a_case_with_workflow_state_is_still_checked_for_placeholders(tmp_path):
+    """The placeholder row ran only for a case with no workflow state, so a case that reached its
+    rounds with an unfilled template file passed (ATS_HBEF's round record, 20261125f). Both state
+    kinds, offline and online, must still fail on a placeholder and pass without one."""
+    root = make_clone(tmp_path, models=("ecosim",))
+    for state in ("offline", "online"):
+        _write_case(root, "EcoSIM_Dirty_" + state, placeholders=True, state=state)
+        rc, out = run(root, "--case", "EcoSIM_Dirty_" + state)
+        assert rc == 1 and "✗ template placeholders replaced" in out, out
+        _write_case(root, "EcoSIM_Clean_" + state, placeholders=False, state=state)
+        rc, out = run(root, "--case", "EcoSIM_Clean_" + state)
+        assert rc == 0 and "✓ template placeholders replaced" in out, out
 
 
 def test_online_agent_state_counts_as_a_running_case(tmp_path):

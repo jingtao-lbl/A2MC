@@ -8,6 +8,21 @@ modes:
   nutrient_pathway: any
   scope: [calibration]
   summary: "Offline analog of online Phase 0 (design/sample/submit the ensemble). Applies in every calibration mode."
+gates:                     # the checkers that judge this skill's steps; the field runs nothing
+  - tool: tools/check_bound_source.py   # check 17: every parameter bound records where it came from
+    when: commit
+    blocks: true
+    args: --staged
+  - tool: tools/check_phase0_run_tracking.py   # check 31: a round past Phase 0 carries its ensemble's run record
+    when: commit
+    blocks: true
+    args: --staged
+  - tool: tools/check_setup_ready.py   # submission requirement 4: a full ensemble passed the setup gate first
+    when: submit
+    blocks: true
+  - tool: tools/check_setup_report.py   # Step 1: the ensemble-design hook holds sampling until the setup report is current
+    when: submit
+    blocks: true
 ---
 
 # Phase 0: Design & Submit (offline agent)
@@ -101,12 +116,29 @@ Arriving here from Phase 6 with the middle loop exhausted (or all candidates pin
    2026-08-24 (define terms inline on first use instead), and its open items are prose rather than
    the table with *what would settle it* and *what it blocks*.
 
+0c. **CHOOSE THE ROUND'S BUILD from the model's build page,** `use_cases/<Model>_template/memory/model_evolution/MODEL_BUILDS.md`.
+   A new round is one of the two moments the latest model version is checked (the other is creating a
+   case, `onboard-case` Step 1A); during a round the case keeps its own model-evolution records and
+   nothing outside it reacts to them. The page publishes only FINISHED rounds of every case on the
+   model. Its first line names the newest build one of them ran, and its tables list each build's
+   runtime switches and the model changes each case verified and decided. Start the round from that
+   build unless the case records why not. If `python3 tools/model_build_lineage.py --model <model> --check`
+   exits 1, regenerate the page first. Record the choice in the R{N} config (step 1), in round N's
+   `round_binaries` entry (step 3) and in a model-evolution record of this case's own (`model-evolution`
+   step 6), and check the round's input files against a newer build before step 1
+   (`tools/model_check_input_compat.py`).
 1. **Per-round config wrapper `{site}_config_r{N}.sh`.** Rounds do NOT get a separate full config — they get
    a thin wrapper that **sources the base `{site}_config.sh` and overrides only the round-specific env**:
    `A2MC_ENSEMBLE_NAME` (→ `R{N}_...`), `A2MC_PARAM_LIST_FILE` (→ the R{N} list), **`A2MC_BASE_PARAM_FILE`
    (→ the round's corrected/best base, NOT the prior dead/stale base)**, and the output/param/case-scripts
    paths. Override AFTER sourcing. (Precedent: demo Kougarok `kougarok_config_r3.sh`/`_r4.sh`/`_r5.sh` —
    note the demo wrappers are **unpadded** `_r{N}`, while the offline state file below is **padded** `_r{RR}`.)
+1b. **Record the setup fingerprint through the R{N} config.** `round-housekeeping` step 6b brought the
+   model setup report forward and gave it round N's row; the fingerprint is recorded once the round's
+   config exists, because the config names the inputs it hashes:
+   `source <the R{N} config> && python tools/setup_fingerprint.py --case use_cases/{Model}_{Case} --write`.
+   If the wrapper changes a setup input the row does not name (a base deck, the build chosen in 0c),
+   update the report and the row first. Step 1's gate checks the result.
 2. **The R{N} parameter artifacts** (the point of the redesign — the changed parameter set): a new
    param-list CSV implementing the plan + its salib_problem, designed per **Step 0.5** below. Step 1 then
    generates the Morris matrix from this CSV. Never reuse the prior round's committed matrix (Step-1
@@ -117,7 +149,9 @@ Arriving here from Phase 6 with the middle loop exhausted (or all candidates pin
    the preserved narrative (`rationale`, `changes_from_previous`). Validate with the paired checker.
 4. **New offline state `workflow_state_offline_r{RR}.json`.** A fresh per-round singleton
    (`tools/workflow_state_offline.py`) with `calibration_round = N`, `current_phase = "design"`. The driver
-   then resolves the next action against the new round.
+   then resolves the next action against the new round. When the case has a board, run
+   `python3 tools/case_state.py rounds --case <case>` once the file exists: it lists round N as active and
+   the earlier rounds as closed, and the board's items carry over as they are.
 5. **Then proceed to Step 1** below on the new round (sample → materialize → validate → submit) with the
    R{N} config sourced — a **fresh** sensitivity screen on the corrected base (a prior round's μ* sampled
    around a stale/dead base is void). Log the redesign rationale in Step 5's `## Parameter Set and Bounds`.
@@ -125,12 +159,32 @@ Arriving here from Phase 6 with the middle loop exhausted (or all candidates pin
 > **Adapter models (non-FATES, on adapter-kit).** The end-to-end procedure, including the traps
 > this summary cannot carry, lives in each model's OWN run skill — **`ecosim-run-workflow`** (the
 > 4096-byte namelist buffer, three parameter surfaces, pre-submission validation),
-> **`pflotran-run-workflow`** (the deck IS the parameter file, `*-mas.dat` scoring, the 806-hour
-> observation offset), **`ats-run-workflow`** (XML ParameterList by path).
+> **`pflotran-run-workflow`** (the deck IS the parameter file, `*-mas.dat` scoring, the observation
+> clock's offset from the model clock), **`ats-run-workflow`** (XML ParameterList by path),
+> **`dvmdostem-run-workflow`** (the parameter set is a folder of files read by position, a case is a
+> copy of one base workspace, one output file per variable), **`ecosys-run-workflow`** (a case is a
+> deck, probed before submitting; the multi-cell traps; a verdict that reads one cell).
+> **A newly onboarded model has no run skill yet.** Its first case is the model's reference case: run
+> the viability gate as a test run through `tools/submit_run.py`, and when it settles `completed`, do
+> `onboard-model` steps 15-17 (the run skill, the template, the build guide's run section) before the
+> full ensemble. The submission hook refuses a registered adapter's full ensemble until its run skill
+> exists, and finds the skill by name (`<model>-run-workflow`).
 > Resolve the model FIRST
 > (`$A2MC_MODEL` / `tools/describe_mode.py`). Steps 1–3 below name the FATES/ELM scripts; a non-FATES
 > adapter uses **PARALLEL scripts** (they IMPORT the shared SALib sampler / dispatch through the
 > `ModelBackend`; they never edit `create_parameter_sample.py`, which is byte-locked to main, docs/38):
+> - **Before Step 1 (the list):** with the round's config sourced, `python tools/check_param_list_against_base.py`
+>   checks the list against the base parameter files its rows are written into: every row resolves, the
+>   base file's value (the row's baseline) lies inside its bounds, and a write through the model's own
+>   writer returns the value written. Then the knowledge-base coverage of the sampled parameters:
+>   each model has its own tool with the same options, `tools/check_ecosim_tested_params_in_kb.py`,
+>   `tools/check_pflotran_tested_params_in_kb.py`, `tools/check_ats_tested_params_in_kb.py`,
+>   `tools/check_dvmdostem_tested_params_in_kb.py` and `tools/check_ecosys_tested_params_in_kb.py` (the
+>   parameter is read by the model or set by the knowledge base's example deck, is a graph node with a
+>   mechanism and a route to an output, and has a cited seed entry and a wiki page). The commit hook
+>   runs the model's tool on a staged list for EcoSIM, PFLOTRAN and ATS (not yet for DVM-DOS-TEM or ecosys), and the
+>   setup gate fails on it for all five. A first list for a new case is drafted by
+>   `scripts/model_generate_bounds.py` (`onboard-case` Step 4).
 > - **Step 1 (sample):** `scripts/create_adapter_parameter_sample.py` (NOT the shared sampler) reads the
 >   EXPLICIT-COLUMN param list (`name` + `pft` [+ `organ`] — the official name kept SEPARATE from the
 >   PFT/organ id; RULE + `use_cases/TEMPLATE/parameters/parameter_list_template.csv`) via
@@ -152,7 +206,7 @@ Arriving here from Phase 6 with the middle loop exhausted (or all candidates pin
 >   pft NetCDF) → `backend.create_case` (one self-contained case dir). NOT
 >   `generate_parameter_files.py`/`modify_fates_parameters.py`. `--baseline` also writes the V0 case.
 > - **Step 3 (validate → submit):** FIRST the pre-submit gate — for a NetCDF-parameter-file model,
->   `scripts/validate_adapter_ensemble.py`
+>   `scripts/validate_ecosim_ensemble.py`
 >   (parallel to FATES's `validate_submission_plan.py`; re-derives every case's edits from the matrix and
 >   asserts the on-disk param file / namelist / submit.sh match — value·parameter·PFT·bounds·baseline,
 >   **and dry-runs the ensemble submit script's task dispatch** with `srun` stubbed — the check that
@@ -165,8 +219,8 @@ Arriving here from Phase 6 with the middle loop exhausted (or all candidates pin
 >   agent's sbatch hook asks of a job the run ledger does not record, Step 3). NO CIME, NO ADSP→RGSP→TRANS chain, NO
 >   shared `bld/`. (`backend.submit_ensemble` — loop-`sbatch` per case — is the fallback; the array is
 >   the efficient default. `cpus-per-task` adds NO speed to a 1-cell run — it's memory/node-slice only.)
-> **PFLOTRAN differs from EcoSIM on four of the steps above — verified 2026-08-27 while running the
-> first PFLOTRAN Phase 0, not inferred:**
+> **The models differ on the steps above; the PFLOTRAN bullets were verified 2026-08-27 while running
+> the first PFLOTRAN Phase 0, not inferred:**
 > - **Step 1 (sample)** — the same `create_adapter_parameter_sample.py`, but the `pft` column carries a
 >   NAMED sub-address, not an integer (`RATE_CONSTANT_Glass_FB`, `M_all3`, `PERM_ISO_Bolitic`). A tool
 >   that coerces that axis to an int raises: `tools/param_spec.py::load_param_spec` does exactly that
@@ -174,12 +228,35 @@ Arriving here from Phase 6 with the middle loop exhausted (or all candidates pin
 > - **Step 2 (materialize)** — the same `materialize_adapter_ensemble.py`, but only since 2026-08-27.
 >   Before that it probed NetCDF variable names unconditionally and raised `OSError: NetCDF: Unknown
 >   file format` on a text input deck, so no PFLOTRAN ensemble could be built at all.
-> - **Step 3 (validate)** — **NOT `validate_adapter_ensemble.py`.** That script is NetCDF- and
+> - **Step 3 (validate)** — **NOT `validate_ecosim_ensemble.py`.** That script is NetCDF- and
 >   integer-PFT-shaped throughout and cannot parse one PFLOTRAN parameter id. Use the parallel
 >   **`scripts/validate_pflotran_ensemble.py`**, whose "nothing else was written" check is an
->   exhaustive line diff against the base deck. And note `tools/model_check_input_compat.py --model
+>   exhaustive line diff against the base deck, and which requires in every case each input file
+>   the base deck names (it reads the names from the deck and prints them; a file-like word after
+>   a card it does not know is printed as not checked). And note `tools/model_check_input_compat.py --model
 >   pflotran` reports **N/A** — the spec declares no input-reader compat contract — so it is a
 >   skipped check, **not a passed one**; do not read its exit 0 as a gate.
+> - **Step 3 (validate), ATS and any model with no validator of its own** —
+>   **`scripts/validate_model_ensemble.py [--expect-baseline]`** reads every sampled value back from each
+>   case's own parameter file through the model's backend and compares it with the matrix. It serves any
+>   adapter model whose case has one parameter file; a model's own validator, where it has one, checks more
+>   (the namelist, the submit dispatch, that nothing else was written), so use that where it exists.
+> - **Step 3 (validate), DVM-DOS-TEM** — **`scripts/validate_dvmdostem_ensemble.py [--expect-baseline] --targets-file $A2MC_VALIDATION_TARGETS`**,
+>   not `validate_model_ensemble.py`, which expects one parameter file per case: this model's parameter
+>   set is a folder, and the validator also checks that no line was added or lost, that the run script
+>   names the configured binary and community type, and, with `--targets-file`, that every output a target reads is switched on.
+> - **Step 3 (validate), ecosys** — **`scripts/validate_ecosys_ensemble.py [--expect-baseline] --targets-file $A2MC_VALIDATION_TARGETS`**:
+>   a case is a deck the model reads by position, so the validator checks every file the runscript and its
+>   plant-management files name, that each sampled value sits in the plant-type file its slot reads and that
+>   every other file and field is the base's, that no later scene gives a sampled slot another plant-type
+>   file, that the run script runs the configured binary on the runscript with the stack unlimited, and, with
+>   `--targets-file`, that each target's column is switched on in the last scene's control file.
+> - **Cases still to run** — `scripts/ats_worklist.py --run-root <dir> --t-final <time>` for ATS,
+>   `scripts/pflotran_worklist.py` for PFLOTRAN, `scripts/ecosim_worklist.py` for EcoSIM,
+>   `scripts/dvmdostem_worklist.py --run-root <dir> --tape <tape> --years <n>` for DVM-DOS-TEM,
+>   `scripts/ecosys_worklist.py --run-root <dir>` for ecosys (complete only when the last scene's soil file
+>   holds the whole year): each judges a
+>   case by the model's own completion artifact, never by a file's existence.
 > - **Submission** — **the default for a large adapter round is
 >   `scripts/submit_adapter_ensemble_batched.py`, not a bare loop and not an array.** It submits
 >   per-case jobs in QUEUE-AWARE WAVES against the 5000-job `QOSMaxSubmitJobPerUserLimit`, with a
@@ -198,7 +275,9 @@ Arriving here from Phase 6 with the middle loop exhausted (or all candidates pin
 >   against `MaxSubmitJobsPU` it gives no relief at all.
 > - **Submission, when the QUEUE rather than the model is the bottleneck** — a third form exists,
 >   `use_cases/PFLOTRAN_template/case_template/submit_ensemble_packed.sh`, which runs **many cases
->   concurrently inside ONE node-exclusive allocation**. Reach for it only on the specific signal
+>   concurrently inside ONE node-exclusive allocation** (DVM-DOS-TEM's template carries its own,
+>   `use_cases/DVM-DOS-TEM_template/case_template/submit_ensemble_packed.sh`, for serial cases: one
+>   case per core, gated on one node first, per `dvmdostem-run-workflow` Step 6). Reach for it only on the specific signal
 >   below, because it is the least conventional of the three.
 >   **The signal is a small per-case shape meeting a small shared pool.** A PFLOTRAN case is a small
 >   MPI job (miniLEO: 8 ranks), so on a `shared` QOS it takes a node *slice* — and if the cluster's
@@ -215,7 +294,7 @@ Arriving here from Phase 6 with the middle loop exhausted (or all candidates pin
 >   earn a backfill reservation at all, and `sshare -U -u $USER` for the account's FairShare.
 >   **It costs no extra allocation** — `shared` charges ranks/cores-per-node per case, a packed node
 >   charges one node for (cores/ranks) cases. Same core-hours, minus idle slots at the worklist tail.
->   Its input comes from **`scripts/pflotran_worklist.py`**, whose completion test is the **final time
+>   The PFLOTRAN launcher's input comes from **`scripts/pflotran_worklist.py`**, whose completion test is the **final time
 >   in the `*-mas.dat` tape, not the tape's existence** — a TIMEOUT case leaves a partial tape that a
 >   file-existence test scores as done, silently leaving a hole in the design matrix. Two properties
 >   are worth knowing before relying on it: it reads case **directory names** from that worklist, so
@@ -269,9 +348,12 @@ finding is the pattern: the surface that decided `Fs` was never in the plant-tra
 **Never leave the cell blank:** a blank reads as "not recorded", which the next reader cannot distinguish
 from a published range. Add `source-verified` when the parameter's MEANING and UNITS were confirmed against
 the model source, not just its name.
-A bound still marked `provisional:` from a prior round is a debt — refine it or re-affirm it explicitly.
+A bound still marked `provisional:` from a prior round is a debt — refine it or re-affirm it explicitly. Pay it before sampling where you can: read `models/<model>/reference_bounds/` and run `literature-review` in its parameter-bounds mode for those rows; a round that samples a provisional range should say so in its design log.
 Re-centring a bound silently discards its provenance ([[reference_param_bounds_sourcing_pipeline]]:
 a naive ±50% is a provisional *seed*, not a bound).
+
+**Every parameter list carries both a `default` and a `baseline` column, and they are different things (PI).** `default` is the value the model checkout carries, in the model's own default parameter files: the same at every site, for reference, and it may lie outside the bounds. `baseline` is the value this case's calibration starts from, the value the case's base parameter files hold. It may be identical to the default, or differ from it: a parameter prescribed from a measurement at the site, or taken from the literature for similar sites, is a baseline that differs, and `bound_source` says which. **The bounds are centred on the baseline.** In calibration these are the **baseline parameters**: never call them "the developers' values", and call a run made with them the case's baseline run.
+Fill both columns with `tools/fill_param_list_columns.py` (`--default-param` the checkout's parameter file or folder; the base files come from the site config). Without `--write` it reports how many cells of each column are filled and whether each agrees with its file; `--keep-baseline` writes `default` only, for a list whose baselines were set by hand before the base files were written from them. For an adapter model `tools/check_param_list_against_base.py` then checks the baseline against the base files and the bounds; it never checks `default`.
 
 **SITE PLAUSIBILITY — for each range, is it physically achievable at THIS site?** Tier-G traits can come
 from TRY/FRED; Tier-S site conditions need per-site measured error bars. A knob that only reaches its
@@ -280,6 +362,8 @@ it quietly. (`20260730a`: reaching observed soil respiration needed the soil-car
 outside any plausible measurement uncertainty on a soil-carbon stock".)
 
 ## Step 1 — sample the parameter space (parameter-file prep — no simulations)
+
+**The gate: the case's model setup report.** Sampling, materializing and the case board's move to calibration are refused (`.claude/hooks/require-setup-report-before-ensemble-design.py`) until `python3 tools/check_setup_report.py --case use_cases/<Model>_<Case>` passes: the report exists with every section of `templates/reports/model_setup_report_template.md`, its "Setup by round" section has a row for this round, and the setup is unchanged since the fingerprint beside it (`tools/setup_fingerprint.py`, which hashes the inputs the model's spec lists as `setup_inputs`). A first round's report is written at setup (`onboard-case` Step 6); a later round's is brought forward at the previous round's housekeeping (`round-housekeeping` step 6b), which is also where a case that began calibration before the report was required writes its first one. When the check names a changed input, the setup has moved since the report: update the report and its row and record the fingerprint again, or restore the input. Never sample on a setup the report does not describe.
 
 `phases/phase0_design/create_parameter_sample.py --method {morris|sobol|lhs}` reads
 `$A2MC_PARAM_LIST_FILE` (name + bounds) and writes the ensemble matrix (`$A2MC_ENSEMBLE_MATRIX_FILE`)
@@ -323,10 +407,26 @@ It (3a) writes per-case scripts via `tools/create_case.sh --write-script`, (3b) 
 `tools/validate_submission_plan.py`, (3c.1) builds ONE case fresh (~30 min), (3c.2) runs the rest in
 `--batch-size` parallel batches reusing the build's `bld/`. Non-sequential rounds: `--cases-file`.
 
+> **Pass the setup gate before the full ensemble, every model.** Run `python tools/check_setup_ready.py`
+> with the round's site config sourced in the same command; it must end "setup is ready for Phase 0".
+> It checks the model's checkout against a registered knowledge profile, the config layering, the
+> targets and cost function, the parameter list and the round record, and for an EcoSIM case two more
+> rows: the scoring calendar against the run's `start_date` and `forc_periods`, and every tested
+> parameter's coverage in the knowledge base (`ecosim-run-workflow` names both). A PFLOTRAN, ATS, DVM-DOS-TEM
+> or ecosys case gets the coverage row too, from its own tool (`pflotran-run-workflow`, `ats-run-workflow`,
+> `dvmdostem-run-workflow`, `ecosys-run-workflow`). The submission hook
+> refuses a full ensemble without a passing run since the session's newest compaction (requirement 4,
+> below); a failed run prints "not ready for Phase 0" and does not count.
+
 > **Adapter parallel (non-FATES):** the pre-submit gate is **the one for YOUR model**, not one shared
-> script — `scripts/validate_adapter_ensemble.py` for a NetCDF-parameter-file model (EcoSIM), and
-> `scripts/validate_pflotran_ensemble.py` for PFLOTRAN, whose ids the former cannot even parse (see
-> the adapter block above, Step 3). Either re-derives every case's edits from the matrix and asserts
+> script — `scripts/validate_ecosim_ensemble.py` for a NetCDF-parameter-file model (EcoSIM),
+> `scripts/validate_pflotran_ensemble.py` for PFLOTRAN, whose ids the former cannot even parse,
+> `scripts/validate_ats_ensemble.py` for ATS, which compares each case's run deck `<case>.xml` with
+> the base deck parameter by parameter, `scripts/validate_dvmdostem_ensemble.py` for DVM-DOS-TEM, whose
+> parameter set is a folder of files, `scripts/validate_ecosys_ensemble.py` for ecosys, whose case is a
+> deck read by position, and
+> `scripts/validate_model_ensemble.py` for a model with no validator of its own (see
+> the adapter block above, Step 3). Each re-derives every case's edits from the matrix and asserts
 > the on-disk artifacts match. Plus `tools/model_check_input_compat.py` (input↔binary) — which returns
 > **N/A** for a model declaring no compat contract, so read it as skipped rather than passed. Run what
 > applies green before `backend.submit_ensemble`.
@@ -356,7 +456,7 @@ It (3a) writes per-case scripts via `tools/create_case.sh --write-script`, (3b) 
 > | the run's own start lines | where the launcher prints them, e.g. each node's binary hash |
 > | `state_*.json`, `*.digest.log` | each watcher's last state and a de-duplicated digest of its log |
 >
-> **The launcher goes into `run_tracking/submit_scripts/` BEFORE the `sbatch`, and each gate, probe or rerun's script and namelist into the stem's `submit_scripts/` (or `run_tracking/submit_scripts/`) before its `tools/submit_run.py`.** **A PreToolUse gate now holds a submission until this is done** (`.claude/hooks/require-run-skill-before-submit.py`): a `tools/submit_run.py` or full-ensemble `sbatch` for a case is refused unless the model's run skill (`ecosim-run-workflow`, `pflotran-run-workflow`, `ats-run-workflow`, `offline-testing-workflow`) was invoked and the case's `case_template/README.md` was read since the session's newest compaction, and the submitted script and every namelist or deck in the run directory already have byte-identical copies in the stem's `submit_scripts/` (or `run_tracking/submit_scripts/`). `A2MC_RUN_GATE_OVERRIDE="<why>"` on the command lets a case with no run skill or template through.
+> **The launcher goes into `run_tracking/submit_scripts/` BEFORE the `sbatch`, and each gate, probe or rerun's script and namelist into the stem's `submit_scripts/` (or `run_tracking/submit_scripts/`) before its `tools/submit_run.py`.** **A PreToolUse gate now holds a submission until this is done** (`.claude/hooks/require-run-skill-before-submit.py`): a `tools/submit_run.py` or full-ensemble `sbatch` for a case is refused unless the model's run skill (`ecosim-run-workflow`, `pflotran-run-workflow`, `ats-run-workflow`, `dvmdostem-run-workflow`, `ecosys-run-workflow`, `offline-testing-workflow`) was invoked and the case's `case_template/README.md` was read since the session's newest compaction, and the submitted script and every namelist or deck in the run directory already have byte-identical copies in the stem's `submit_scripts/` (or `run_tracking/submit_scripts/`); a full ensemble also needs a passing `tools/check_setup_ready.py` run for the case since the session's newest compaction (requirement 4). `A2MC_RUN_GATE_OVERRIDE="<why>"` on the command lets a case with no run skill or template through.
 >
 > Produce it with the case's archive template (`use_cases/{Model}_{Case}/scripts/archive_run_tracking.py`
 > where the case has one; otherwise write it in the stem and template it on second use), run it right
@@ -436,7 +536,7 @@ so the log lands FLAT at `use_cases/{Model}_{Case}/memory/logs/{YYYYMMDDx}_phase
 once TRANS (or the adapter's single run) is >95% complete, after re-running the archive so
 `run_tracking/` is final (Step 3). **Advance the driver state:**
 `st.set_position(current_phase="exploration")`; `st.save()` (`tools/workflow_state_offline.py` — the offline
-analog of the online phase transition, so `resolve_next_action` picks up `exploration` next). (Arrived here
+analog of the online phase transition, so `resolve_next_action` picks up `exploration` next). When the case has a board and this is the round's first saved state (round 1, or a round opened by step 4 above), run `python3 tools/case_state.py rounds --case <case>` once it exists, so the board lists the round as active. (Arrived here
 from Phase 6 with all candidates pinned at bounds? That's the 6→0 redesign — start a new
 `calibration_round` per "Opening a NEW round" above, and widen bounds / add parameters through Step 0.5,
 which is where a pinned bound has to be re-sourced rather than just stretched.)
@@ -446,6 +546,11 @@ which is where a pinned bound has to be re-sourced rather than just stretched.)
 > submittable** — do NOT force an ensemble. Record the hold: keep `st.set_position(current_phase="design")`
 > and add a priority-1 open thread naming the precondition to clear
 > (`st.add_thread("<blocker>", summary=..., next_action=<what unblocks submit>, priority=1)`); `save()`.
+> A precondition only a person can clear (a decision, a review, data they must supply) also goes on the case
+> board (`python3 tools/case_state.py add --case <case> --owner PI ...` or `decide --case <case> open`), and
+> the hold thread's `next_action` names that board item as what it waits on, without a prefix that
+> addresses a person ("PI:", "For the PI", "Ask:" or a board person's id and a colon), which the state
+> checker warns on in a case with a board.
 > The driver then surfaces that thread instead of a phantom "submit" step. (EcoSIM R1 sat here, held on a
 > live/compounding base case — `20260715d`.)
 
@@ -470,7 +575,7 @@ question had no home and the reasoning lived in a case folder instead. The split
 | question | skill |
 |---|---|
 | *which launch mode, what throttle, will this even fit under the submit ceiling* | **`phase0-design`** (here, Step 3) |
-| how does THIS model build/stage/run a case | the model's runner — `ecosim-run-workflow`, `pflotran-run-workflow`, `ats-run-workflow` |
+| how does THIS model build/stage/run a case | the model's runner — `ecosim-run-workflow`, `pflotran-run-workflow`, `ats-run-workflow`, `dvmdostem-run-workflow`, `ecosys-run-workflow` (`python tools/describe_mode.py` names the active model's) |
 | how do I watch it once it is running | `arm-hpc-monitoring` |
 | how do I recover the cases that died | `restart-adapter-ensemble` (non-CIME) / `restart-failed-jobs` (CIME) |
 

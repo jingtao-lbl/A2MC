@@ -10,6 +10,7 @@ simulated outputs against observations. Supports different observation types:
 
 Terminology (correct usage):
   - RE (Relative Error): |sim - obs| / obs (single point)
+  - Log ratio: |ln(sim / obs)|, sim floored at LOG_RATIO_FLOOR x obs (symmetric in over- and underestimation)
   - RMSE: sqrt(mean((sim - obs)²)) (time series / profile)
   - NRMSE: RMSE / normalization_factor (normalized RMSE)
   - RMSRE: sqrt(mean(RE²)) (Root Mean Square Relative Error, for combining REs)
@@ -35,6 +36,8 @@ Usage:
 Author: Jing Tao
 Created: January 2026
 """
+
+import numbers
 
 import numpy as np
 from enum import Enum
@@ -83,16 +86,21 @@ class ErrorMetric:
 # Per-target error metrics accepted by CostFunction.
 VALID_ERROR_METHODS = (
     'relative_error', 'rmse', 'nrmse', 'mae', 'bias',
-    'relative_bias', 'nse', 'kge', 'correlation',
+    'relative_bias', 'nse', 'kge', 'kge_rescaled', 'correlation',
+    'log_ratio',
 )
 # Across-target composite aggregation methods accepted by aggregate_costs.
 VALID_AGGREGATION_METHODS = ('rmsre', 'rms', 'mean', 'weighted_mean', 'max', 'sum')
 # Skill scores are "higher = better" (1.0 = perfect); to_cost flips them to a cost.
 # They are also undefined/degenerate on a single point (need >= 2).
-SKILL_SCORE_METHODS = ('nse', 'kge', 'correlation')
+SKILL_SCORE_METHODS = ('nse', 'kge', 'kge_rescaled', 'correlation')
 # Relative metrics divide by the observed value (sensitive to observed ~ 0); absolute
 # metrics carry the data's units (mixing the two under rmsre/mean lets one target dominate).
-RELATIVE_METHODS = ('relative_error', 'relative_bias')
+RELATIVE_METHODS = ('relative_error', 'relative_bias', 'log_ratio')
+# log_ratio floors the simulated value at this fraction of the observed one before taking the log,
+# because ln(0) is undefined: anything below 1 % of the observation counts as absent and scores
+# |ln(0.01)| = 4.61, the same as a 100-fold overshoot. CostFunction(log_floor=...) overrides it.
+LOG_RATIO_FLOOR = 0.01
 ABSOLUTE_METHODS = ('rmse', 'nrmse', 'mae', 'bias')
 
 
@@ -114,7 +122,14 @@ class CostFunction:
         - 'relative_bias': (sim - obs) / obs
         - 'nse': Nash-Sutcliffe Efficiency
         - 'kge': Kling-Gupta Efficiency
+        - 'kge_rescaled': KGE rescaled as (KGE + sqrt(2) - 1) / sqrt(2), so the mean-flow
+          benchmark scores 0 (reported as "mKGE" by studies that use it; NOT the
+          Kling et al. 2012 modified KGE)
         - 'correlation': Pearson correlation coefficient
+        - 'log_ratio': |ln(sim / obs)|, with sim floored at log_floor x obs. Unlike
+          'relative_error', which cannot exceed 1 for an underestimate but has no limit for
+          an overestimate, it scores a factor-of-k miss the same in either direction, so a
+          collapsed output does not outscore an overshooting one
 
     obs_type : ObservationType
         Type of observation data. Default: SNAPSHOT (Single value)
@@ -124,6 +139,10 @@ class CostFunction:
 
     weights : array-like, optional
         Weights for each point (time step or depth layer)
+
+    log_floor : float
+        For 'log_ratio' only: the fraction of the observed value below which a simulated
+        value is floored before the log. Default LOG_RATIO_FLOOR (0.01).
     """
 
     # Method aliases for convenience
@@ -138,7 +157,8 @@ class CostFunction:
         method: str = 'relative_error',
         obs_type: ObservationType = ObservationType.SNAPSHOT,
         normalization: NormalizationMethod = NormalizationMethod.MEAN,
-        weights: Optional[np.ndarray] = None
+        weights: Optional[np.ndarray] = None,
+        log_floor: float = LOG_RATIO_FLOOR
     ):
         # Resolve aliases
         method = self.METHOD_ALIASES.get(method.lower(), method.lower())
@@ -147,6 +167,9 @@ class CostFunction:
         self.obs_type = obs_type
         self.normalization = normalization
         self.weights = weights
+        if not 0 < log_floor < 1:
+            raise ValueError(f"log_floor must lie between 0 and 1, got {log_floor}")
+        self.log_floor = log_floor
 
         # Validate method
         if method not in VALID_ERROR_METHODS:
@@ -202,8 +225,12 @@ class CostFunction:
             value = self._nse(sim, obs)
         elif self.method == 'kge':
             value = self._kge(sim, obs)
+        elif self.method == 'kge_rescaled':
+            value = self._kge_rescaled(sim, obs)
         elif self.method == 'correlation':
             value = self._correlation(sim, obs)
+        elif self.method == 'log_ratio':
+            value = self._log_ratio(sim, obs)
         else:
             raise ValueError(f"Method '{self.method}' not implemented")
 
@@ -239,6 +266,23 @@ class CostFunction:
         if self.weights is not None:
             return float(np.average(re, weights=self.weights))
         return float(np.mean(re))
+
+    def _log_ratio(self, sim: np.ndarray, obs: np.ndarray) -> float:
+        """
+        Log ratio: |ln(max(sim, log_floor * obs) / obs)|
+
+        Scores a factor-of-k miss as ln(k) whether the model is k times too high or k times too
+        low. The floor stands in for a simulated value at or near zero, whose log is undefined.
+        For multiple points, returns the mean.
+        """
+        if np.any(obs <= 0):
+            raise ValueError("Cannot compute a log ratio when observed <= 0")
+
+        lr = np.abs(np.log(np.maximum(sim, self.log_floor * obs) / obs))
+
+        if self.weights is not None:
+            return float(np.average(lr, weights=self.weights))
+        return float(np.mean(lr))
 
     def _rmse(self, sim: np.ndarray, obs: np.ndarray) -> float:
         """
@@ -374,6 +418,31 @@ class CostFunction:
 
         return float(kge)
 
+    def _kge_rescaled(self, sim: np.ndarray, obs: np.ndarray) -> float:
+        """
+        KGE rescaled so the mean-flow benchmark scores 0.
+
+        mKGE = (KGE + sqrt(2) - 1) / sqrt(2)
+
+        Predicting the observed mean gives r = 0, alpha = 0, beta = 1, hence
+        KGE = 1 - sqrt(2) ~ -0.41 (Knoben, Freer and Woods 2019, HESS 23). This linear
+        rescaling maps that benchmark to 0 and leaves a perfect 1 at 1, the same anchors
+        NSE has, which makes KGE scores easier to read against NSE.
+
+        It is a monotone affine transform of `_kge`, so it ranks candidates exactly as
+        'kge' does: use it to REPORT a score comparable with studies that publish this
+        "mKGE", not as a different objective. It is NOT the modified KGE of Kling, Fuchs
+        and Paulin (2012), which replaces alpha with the ratio of coefficients of
+        variation. Which studies use this form, and the check that it reproduces one
+        study's published value, are in dev log 20261105c.
+
+        Returns:
+            1.0 = perfect match
+            0.0 = no better than the observed mean
+            <0  = worse than the observed mean
+        """
+        return float((self._kge(sim, obs) + np.sqrt(2.0) - 1.0) / np.sqrt(2.0))
+
     def _correlation(self, sim: np.ndarray, obs: np.ndarray) -> float:
         """
         Pearson correlation coefficient
@@ -398,6 +467,67 @@ def to_cost(value: float, method: str) -> float:
     if method in SKILL_SCORE_METHODS:
         return 1.0 - value
     return value
+
+
+# =============================================================================
+# Censored observations: a value known only to lie beyond an instrument's limit
+# =============================================================================
+# A well's pressure sensor reports nothing once the water table falls below it; a gauge saturates.
+# Dropping those days rewards a model that never reaches the limit; scoring the limit as if it were
+# the value penalises a model that goes beyond it correctly. The censored form does neither.
+CENSOR_DIRECTIONS = ("below", "above")
+
+
+def censored_matches(simulated, observed, censored, beyond: str) -> np.ndarray:
+    """Boolean mask of the censored days on which the simulated value is at or beyond the limit.
+
+    CONVENTION (every model's series reduce uses it the same way): on a censored day `observed[i]`
+    is the instrument's LIMIT, in the same units and sign as every other observed value, and
+    `censored[i]` is true; the true value lies `beyond` the limit, "below" it (smaller) or "above"
+    it (larger). Signs matter: a water table written as an elevation, negative downward, that falls
+    below a sensor at 3.4 m is censored "below" -3.4; the same table written as a depth, positive
+    downward, is censored "above" 3.4.
+    """
+    sim = np.asarray(simulated, dtype=float)
+    obs = np.asarray(observed, dtype=float)
+    cen = np.asarray(censored, dtype=bool)
+    if not (sim.shape == obs.shape == cen.shape):
+        raise ValueError(f"shape mismatch: sim {sim.shape}, obs {obs.shape}, censored {cen.shape}")
+    if beyond not in CENSOR_DIRECTIONS:
+        raise ValueError(f"beyond must be one of {CENSOR_DIRECTIONS}, got {beyond!r}")
+    return cen & ((sim <= obs) if beyond == "below" else (sim >= obs))
+
+
+def censor_simulated(simulated, observed, censored, beyond: str) -> np.ndarray:
+    """The simulated series a censored comparison scores (see `censored_matches` for the convention).
+
+    On a censored day a simulated value at or beyond the limit MATCHES the observation and is
+    replaced by the limit, so it adds no error; one short of the limit is kept, so it is penalised
+    by exactly how far it falls short. Uncensored days are unchanged.
+    """
+    out = np.asarray(simulated, dtype=float).copy()
+    hit = censored_matches(simulated, observed, censored, beyond)
+    out[hit] = np.asarray(observed, dtype=float)[hit]
+    return out
+
+
+def censored_cost(simulated, observed, censored, beyond: str, method: str = 'nrmse',
+                  normalization: NormalizationMethod = NormalizationMethod.MEAN) -> ErrorMetric:
+    """Any per-target metric of a series with censored observations: the metric of
+    `censor_simulated(...)` against `observed`, with `n_censored` and `n_censored_matched` in the
+    result's details. A series with no censored day scores exactly as `CostFunction(method)`.
+
+    WHAT MAKES IT FAIL (tests/test_cost_functions_censored.py): a censored day on which the model is
+    beyond the limit adding error; one on which it falls short adding anything but its distance from
+    the limit; the direction ignored; an uncensored day changed.
+    """
+    eff = censor_simulated(simulated, observed, censored, beyond)
+    res = CostFunction(method=method, obs_type=ObservationType.TIME_SERIES,
+                       normalization=normalization).compute(eff, observed)
+    res.details.update(n_censored=int(np.asarray(censored, dtype=bool).sum()),
+                       n_censored_matched=int(censored_matches(simulated, observed, censored, beyond).sum()),
+                       censored_beyond=beyond)
+    return res
 
 
 def aggregate_costs(
@@ -575,11 +705,32 @@ def count_targets_satisfied(
 # Convenience functions for common use cases
 # =============================================================================
 
+def target_weight(name: str, spec: Dict) -> float:
+    """
+    A target's weight in the across-target aggregate, read from its spec and checked.
+
+    A spec with no ``weight`` key weighs 1.0. Otherwise ``weight`` must be a finite number
+    greater than 0; zero, a negative or non-finite number, a boolean, a string or a null is
+    refused with a ValueError naming the target, so a mistyped weight stops the scoring
+    instead of reaching the aggregate.
+    """
+    if 'weight' not in spec:
+        return 1.0
+    w = spec['weight']
+    if isinstance(w, (bool, np.bool_)) or not isinstance(w, numbers.Real):
+        raise ValueError(f"target {name!r}: weight {w!r} is not a number")
+    w = float(w)
+    if not np.isfinite(w) or w <= 0:
+        raise ValueError(f"target {name!r}: weight {w!r} must be a finite number greater than 0")
+    return w
+
+
 def compute_snapshot_cost(
     simulated: Dict[str, float],
     observed: Dict[str, float],
     method: str = 'relative_error',
-    aggregation: str = 'rmsre'
+    aggregation: str = 'rmsre',
+    weights: Optional[Dict[str, float]] = None
 ) -> tuple:
     """
     Compute cost for snapshot (single-point) observations.
@@ -597,6 +748,11 @@ def compute_snapshot_cost(
         Error metric per target. Default 'relative_error'
     aggregation : str
         How to combine errors. Default 'rmsre'
+    weights : dict, optional
+        {target_name: weight}, passed to ``aggregate_costs``. A target missing from the
+        dict weighs 1.0. 'rmsre', 'rms', 'mean', 'weighted_mean' and 'sum' use the
+        weights; 'max' ignores them. None (the default) aggregates unweighted, and
+        'weighted_mean' then raises because it needs weights.
 
     Returns
     -------
@@ -621,7 +777,7 @@ def compute_snapshot_cost(
             result = cost_fn.compute(simulated[name], obs_val)
             individual_errors[name] = result.value
 
-    total_cost = aggregate_costs(individual_errors, method=aggregation)
+    total_cost = aggregate_costs(individual_errors, method=aggregation, weights=weights)
 
     return total_cost, individual_errors
 
@@ -740,6 +896,7 @@ def compute_profile_cost(
 AVAILABLE_METHODS = """
 Error Metrics (per-target):
   - relative_error (re): |sim - obs| / obs  [best for snapshots]
+  - log_ratio: |ln(sim / obs)|, sim floored at 0.01 x obs  [symmetric: k-fold over = k-fold under]
   - rmse: sqrt(mean((sim - obs)²))  [best for time series]
   - nrmse: RMSE / mean(obs)  [normalized, good for comparing across targets]
   - mae: mean(|sim - obs|)  [less sensitive to outliers than RMSE]
@@ -747,7 +904,13 @@ Error Metrics (per-target):
   - relative_bias: mean((sim - obs) / obs)  [signed relative error]
   - nse: Nash-Sutcliffe Efficiency  [1=perfect, 0=mean, <0=bad]
   - kge: Kling-Gupta Efficiency  [1=perfect, considers correlation+variability+bias]
+  - kge_rescaled: (KGE + sqrt(2) - 1) / sqrt(2)  [1=perfect, 0=mean predictor; ranks as kge]
   - correlation: Pearson r  [pattern matching only, ignores magnitude]
+
+Censored series (censored_cost; any metric above):
+  - an observation known only to lie beyond an instrument's limit ("below" or "above" it) is the
+    limit with a censored flag; the model matches it when it is also beyond the limit, and is
+    penalised by its distance from the limit otherwise
 
 Aggregation Methods (combining multiple targets):
   - rmsre: sqrt(mean(error²))  [standard for multi-objective]

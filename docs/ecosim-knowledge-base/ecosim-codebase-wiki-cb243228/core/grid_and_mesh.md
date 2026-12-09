@@ -1,5 +1,5 @@
 ---
-**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `0340d71b` (see the wiki `index.md`, Patches applied)
+**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `32f5f8c9` (see the wiki `index.md`, Patches applied)
 **Scope:** `f90src/Mesh/{GridConsts,GridMod}.F90`, the vertical layer indices in `f90src/Ecosim_datatype/GridDataType.F90` and `f90src/IOutils/readimod.F90`, and their plant-side mirrors in `f90src/APIData/PlantSiteAPIData.F90`
 **Last verified:** 2026-10-15
 ---
@@ -75,14 +75,14 @@ The plant code sees the column through `plt_site` (`f90src/APIData/PlantSiteAPID
 |---|---|
 | `GridDataType.F90:24` | "additional soil lower boundary layers" |
 | `PlantSiteAPIData.F90:40` | "current hydrologically active layer" |
-| `PlantAPI4Uptake.F90:74` and `f90src/Plant_bgc/PlantBalMod.F90:188` | "total layers with roots, can be set to NL_col" |
+| `PlantAPI4Uptake.F90:74` and `f90src/Plant_bgc/PlantBalMod.F90:193` | "total layers with roots, can be set to NL_col" |
 | `f90src/Plant_bgc/RootMod.F90:5444` | "current soil root bottom layer number" |
 
 None matches the code exactly. What the code does: `NK = NJ + 1`, constant, and it bounds the layers in which roots may exist and take up water and nutrients.
 
 ### 2.5 Which loops use which bound
 
-Grouped by role. Every row was read at `0340d71b`.
+Grouped by role. Every row was read at `9136415c`. Since that commit the removal, litter-bookkeeping and root-stock loops end at `RootAcctLayerEnd()` (`f90src/Plant_bgc/PlantBalMod.F90:699-703`), which returns `MaxNumRootLays` by default and `MAX(MaxNumRootLays, NK)` when the namelist switch `root_accounting_to_nk` is on (declared `.false.` at `f90src/Modelconfig/EcoSIMCtrlMod.F90:54`, read through the `/ecosim/` group at `drivers/ecosim/EcoSIMAPI.F90:182-184`). With the switch off every bound below is the one written in the loop column's first form; with it on, it is the second.
 
 | routine | file:line | loop | consequence |
 |---|---|---|---|
@@ -92,34 +92,35 @@ Grouped by role. Every row was read at `0340d71b`.
 | `StagePlantPhenology` | `f90src/Plant_bgc/PlantPhenolMod.F90:453` | | `MaxSoilLays4Root_pft = NMaxRootBotLayer_pft` each hour (dynamic path) |
 | `RootBiochemistry` | `f90src/Plant_bgc/RootMod.F90:228`, `:288` | `L=NU,MaxNumRootLays+1` | root growth, senescence and geometry run in layer `NK`. `Grow2ndRootAxes` calls `DiagSenes2ndRootAxes` with the layer (`:780`), which writes root litter to `LitrfallElms_pvr` at that layer (`:1008-1009`), so senescence litter can land in layer `NK` |
 | `GetPlantRoot1stDepz` | `RootMod.F90:1722` | `L=NU,MaxNumRootLays+1` | |
-| `TotalGasandSoluteUptake` | `f90src/Plant_bgc/ExtractsMod.F90:224` | `L=NU,MIN(MaxNumRootLays+1,NK)` | column uptake totals include `NK` |
-| `StagePlantForGrowth` | `f90src/Plant_bgc/GrosubsMod.F90:421`, `:504` | `L=1,NK`; `L=NU,MaxNumRootLays` | mixed within one routine |
-| `HandleBareSoil`, `SetCanopyGrowthFuncs` | `f90src/Plant_bgc/UptakesMod.F90:1440`, `:1622` | `L=NU,MaxNumRootLays` | |
+| `TotalGasandSoluteUptake` | `f90src/Plant_bgc/ExtractsMod.F90:235` | `L=NU,MIN(MaxNumRootLays+1,NK)` | column uptake totals include `NK` |
+| `StagePlantForGrowth` | `f90src/Plant_bgc/GrosubsMod.F90:422`, `:505` | `L=1,NK`; `L=NU,MaxNumRootLays` | mixed within one routine |
+| `HandleBareSoil`, `SetCanopyGrowthFuncs` | `f90src/Plant_bgc/UptakesMod.F90:1443`, `:1625` | `L=NU,MaxNumRootLays` | |
 | `RootNodulBiochemistry` | `f90src/Plant_bgc/NoduleBGCMod.F90:513` | `L=NU,MaxNumRootLays` | root-nodule biochemistry stops at `NJ` |
 | **Removal of root mass** | | | |
-| `LiterFallDeadRoots` | `f90src/Plant_bgc/LitterFallMod.F90:505`, `:518`, `:555`, `:581`, `:598`, `:627` | `L=NU,MaxNumRootLays` | a dead stand's root pools go to litter only to `NJ` |
-| `LiterFallRootShootStorage` | `LitterFallMod.F90:358` | `L=NU,MaxNumRootLays` | a dead stand's root storage goes to litter only to `NJ` |
-| `ResetBranchRootStates` | `LitterFallMod.F90:912` | `L=NU,MaxNumRootLays` | a dead plant's root states are zeroed only to `NJ` |
-| `RemoveRootsByTillage` | `f90src/Plant_bgc/PlantDisturbByTillageMod.F90:437` | `L=NU,MaxNumRootLays` | tillage root removal stops at `NJ` |
-| `RemoveBiomByHarvest` | `f90src/Plant_bgc/PlantDisturbsMod.F90:942` | `L=NU,MaxNumRootLays` | thinning and harvest root removal stop at `NJ` |
-| `RemoveDeadAnnual` | `PlantDisturbsMod.F90:189` | `L=NU,MaxNumRootLays` | annual death sends roots to litter only to `NJ` |
-| `TerminateRoots4Annuals` | `PlantDisturbsMod.F90:2177` | `L=NU,MaxNumRootLays` | annual termination removes roots only to `NJ` |
+| `LiterFallDeadRoots` | `f90src/Plant_bgc/LitterFallMod.F90:509`, `:523`, `:561`, `:588`, `:606`, `:636` | `L=NU,RootAcctLayerEnd()`: `NJ` off, `NK` on | a dead stand's root pools go to litter to `NJ` with the switch off, to `NK` with it on |
+| `LiterFallRootShootStorage` | `LitterFallMod.F90:361` | `L=NU,RootAcctLayerEnd()` | a dead stand's root storage goes to litter to `NJ` off, to `NK` on |
+| `ResetBranchRootStates` | `LitterFallMod.F90:922` | `L=NU,RootAcctLayerEnd()` | a dead plant's root states are zeroed to `NJ` off, to `NK` on |
+| `RemoveRootsByTillage` | `f90src/Plant_bgc/PlantDisturbByTillageMod.F90:440` | `L=NU,RootAcctLayerEnd()` | tillage root removal stops at `NJ` off, at `NK` on |
+| `RemoveBiomByHarvest` | `f90src/Plant_bgc/PlantDisturbsMod.F90:947` | `L=NU,RootAcctLayerEnd()` | thinning and harvest root removal stop at `NJ` off, at `NK` on |
+| `RemoveDeadAnnual` | `PlantDisturbsMod.F90:192` | `L=NU,RootAcctLayerEnd()` | annual death sends roots to litter to `NJ` off, to `NK` on |
+| `TerminateRoots4Annuals` | `PlantDisturbsMod.F90:2183` | `L=NU,RootAcctLayerEnd()` | annual termination removes roots to `NJ` off, to `NK` on |
+| `AbvgBiomRemovalByDisturb` | `PlantDisturbsMod.F90:625` | `RootAge_rpvr(NU:RootAcctLayerEnd(),...)` | the harvest root-age reset covers `NJ` off, `NK` on |
 | **Litter bookkeeping** | | | |
-| `ZeroGrosub` | `f90src/Plant_bgc/PlantBalMod.F90:484` | `L=0,MaxNumRootLays` | the hourly reset of the plant litter array `LitrfallElms_pvr` stops at `NJ` |
-| `Live2DeadTransformation` | `f90src/Plant_bgc/GrosubsMod.F90:238` | `L=0,MaxNumRootLays` | `LitrfallElms_pft`, the litter term of the plant balance (`PlantBalMod.F90:847`), stops at `NJ` |
-| `SumLitfallBlg` | `PlantBalMod.F90:143` | `L=1,MaxNumRootLays` | the belowground litter total stops at `NJ` |
-| `ExtractLitterfall` | `f90src/Plant_bgc/ExtractsMod.F90:109` | `L=0,MaxSoilLays4Root_pft` | plant litter enters the soil input `LitrfalStrutElms_vr` through the moving index, which reaches `NK` when a root tip is there |
+| `ZeroGrosub` | `f90src/Plant_bgc/PlantBalMod.F90:490` | `L=0,RootAcctLayerEnd()` | the hourly reset of the plant litter array `LitrfallElms_pvr` stops at `NJ` off, at `NK` on |
+| `Live2DeadTransformation` | `f90src/Plant_bgc/GrosubsMod.F90:239` | `L=0,RootAcctLayerEnd()` | `LitrfallElms_pft`, the litter term of the plant balance (`PlantBalMod.F90:867`), stops at `NJ` off, at `NK` on |
+| `SumLitfallBlg` | `PlantBalMod.F90:148` | `L=1,RootAcctLayerEnd()` | the belowground litter total stops at `NJ` off, at `NK` on |
+| `ExtractLitterfall` | `f90src/Plant_bgc/ExtractsMod.F90:118-120` | `L=0,LXT`: `MaxSoilLays4Root_pft` off, `RootAcctLayerEnd()` on | with the switch off plant litter enters the soil input `LitrfalStrutElms_vr` through the moving index, which reaches `NK` when a root tip is there; with it on, through the fixed range the hourly reset covers |
 | `SetArrays4PlantSoilTransfer` | `f90src/Modelforc/Hour1Mod.F90:853` | `0..NL_col` | the soil input is reset every hour |
 | `UpdateChemInSoilLays` | `f90src/Balances/RedistMod.F90:932-934` | | the soil input is added to `SolidOM_vr` |
 | **Root stocks in the plant balance** | | | |
-| `SumRootBiome` | `PlantBalMod.F90:572` | `L=1,MaxNumRootLays` | `RootElms_pft`, and the `Root_C_pft` output, omit layer `NK` |
-| `SumRootPoolsForBalance` | `PlantBalMod.F90:630-683` | stocks `L=MaxNumRootLays+1,LSTK`, `LSTK = MAX(MaxNumRootLays, NK)` (`:656`, `:661`); respiration `L=NMaxRootBotLayer_pft+1,LBAL`, `LBAL = MAX(MaxNumRootLays, MaxSoilLays4Root_pft)` (`:654`, `:678`) | the plant balance counts root stocks in layer `NK` over a fixed range (fix commits `9669b817`, `0340d71b`) |
+| `SumRootBiome` | `PlantBalMod.F90:579` | `L=1,RootAcctLayerEnd()` | `RootElms_pft`, and the `Root_C_pft` output, omit layer `NK` with the switch off and include it with the switch on |
+| `SumRootPoolsForBalance` | `PlantBalMod.F90:637-691` | stocks `L=RootAcctLayerEnd()+1,LSTK`, `LSTK = MAX(MaxNumRootLays, NK)` (`:669`, `:663`); respiration `L=NMaxRootBotLayer_pft+1,LBAL`, `LBAL = MAX(MaxNumRootLays, MaxSoilLays4Root_pft)` (`:661`) | the plant balance counts root stocks in layer `NK` over a fixed range (fix commits `9669b817`, `0340d71b`); with the switch on `SumRootBiome` already counts `NK`, so this add-on range is empty and nothing is counted twice (`9136415c`) |
 | **Plant-column transfer** | | | |
 | `PlantAPIRecv` | `f90src/APIs/PlantAPI.F90:58` | `L=NUI_col,NK_col` | |
 | `ReceivePlantCanopy` | `f90src/APIs/PlantCanopyTransferMod.F90:84` | `L=0,NL_col` | the plant litter array is copied to the column every hour |
 | `SendPlantRootAxes` | `f90src/APIs/PlantRootAxisTransferMod.F90:175` | `L=0,NK_col` | and copied back to the plant the next hour |
 
-Material can therefore enter layer `NK` (uptake, root growth, senescence) but the removal paths never visit it. A dead stand keeps its layer-`NK` root pools, and a replanting re-initialises the plant over `1..NL` (`InitRootMychorMorphoBio`, `f90src/Plant_bgc/InitPlantMod.F90:1045`), erasing them with no flux. The litter bookkeeping is split the same way: the hourly reset of `LitrfallElms_pvr` and the plant balance's litter term stop at `NJ`, while the soil input reads through `MaxSoilLays4Root_pft`. Litter written at layer `NK` is therefore not cleared each hour, is not counted by the plant balance, and is added to the soil input again in every hour `MaxSoilLays4Root_pft` reaches `NK`; how large this is in a run has not been measured. The plant balance accounts for layer-`NK` root stocks through `LSTK`; how `MaxSoilLays4Root_pft` moves on the dynamic path is detailed in [../plant_bgc/roots_and_uptake.md](../plant_bgc/roots_and_uptake.md).
+Material can enter layer `NK` (uptake, root growth, senescence). **With `root_accounting_to_nk` off (the default)** the removal paths never visit it: a dead stand keeps its layer-`NK` root pools, and a replanting re-initialises the plant over `1..NL` (`InitRootMychorMorphoBio`, `f90src/Plant_bgc/InitPlantMod.F90:1045`), erasing them with no flux. The litter bookkeeping is split the same way: the hourly reset of `LitrfallElms_pvr` and the plant balance's litter term stop at `NJ`, while the soil input reads through `MaxSoilLays4Root_pft`, so litter written at layer `NK` is not cleared each hour, is not counted by the plant balance, and is added to the soil input again in every hour `MaxSoilLays4Root_pft` reaches `NK`. **With the switch on** every removal loop, the harvest root-age reset, the hourly reset, the belowground litter total, the plant balance's litter term and `SumRootBiome` run to `NK`, and `ExtractLitterfall` reads the same fixed range, so a dead stand's layer-`NK` roots go to litter before a replanting and each layer's litter reaches the soil once. The account of the defect and the fix, with the cases it was verified on, is `use_cases/EcoSIM_Lusignan/memory/model_evolution/20261016c_model_evolution_r02_layer_nk_root_accounting_fix_9136415c.md` (reported upstream as `jinyun1tang/EcoSIM` issue 239). Two growth-path inputs still stop at `MaxNumRootLays` while root code reads them at `NK` (`TFN6_vr`, filled at `GrosubsMod.F90:505`, and `fTgrowRootP_vr`/`PSIRoot_pvr`, set at `UptakesMod.F90:1443`, `:1625`); the switch does not change them. How `MaxSoilLays4Root_pft` moves on the dynamic path is detailed in [../plant_bgc/roots_and_uptake.md](../plant_bgc/roots_and_uptake.md).
 
 ## 3. Iteration idioms
 

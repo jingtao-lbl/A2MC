@@ -15,7 +15,7 @@ ATS breaks A2MC's two ELM-FATES-shaped assumptions:
 | | ELM-FATES | ATS |
 |---|---|---|
 | Parameters | one NetCDF/JSON file, bare names | scattered Teuchos **ParameterList XML**, addressed by path, region-keyed, units-in-name |
-| Outputs | NetCDF history tape | **observation `.dat`** time series, must be pre-declared in the deck |
+| Outputs | NetCDF history tape | **observation files**: delimited-text time series, pre-declared in the deck, which names each file (`.dat`, `.csv`, any suffix) and sets its delimiter |
 | Run | CIME `case.submit` | `ats <deck>.xml` (MPI), one workdir per case |
 | Source | Fortran | C++ |
 
@@ -25,11 +25,11 @@ ATS breaks A2MC's two ELM-FATES-shaped assumptions:
 |---|---|
 | `spec.py` | `ATS_SPEC` — identity, param/output regexes + categories, C++ source conventions, version dispatch |
 | `parameter_parser.py` | `ATSParameterParser` — flattens an XML deck into `{address: record}`; shared address helpers (`iter_parameters`, `format_address`, `set_parameter_values`) |
-| `output_parser.py` | `ATSOutputParser` — reads the deck's `observations` block (primary) or an observation `.dat` header |
+| `output_parser.py` | `ATSOutputParser` — reads the deck's `observations` block (primary) or a completed run's observation-file header, whatever the deck named the file |
 | `version.py` | `ATSVersion` / `ATSVersionDetector` / `ATSBumpTierClassifier` / `ATSMilestoneMetadata` — `ats-X.Y.Z` tag + git commit |
 | `backend.py` | `ATSBackend` — parse/write (complete), create_case/submit/status/extract (v0.1) |
 | `prompts.py` | `DOMAIN_SUMMARY` + calibration hints (single source of truth) |
-| `datasets.py` | `ATS_DATASETS` — the `ats-42b0e940` milestone bundle |
+| `datasets.py` | `ATS_DATASETS` — the `ats-88356cde` milestone bundle |
 | `tests/fixtures/` | Real input decks (COMPASS oakharbor_{column,transect}, ats-demos priestley_taylor) for parser tests |
 
 ## Parameter addressing
@@ -42,14 +42,33 @@ state/model parameters/WRM parameters/computational domain/van Genuchten alpha [
 ```
 
 Region multiplicity is real: the same physical parameter recurs once per mesh region/material,
-so the address (not the bare leaf name) is the unique key. `write_parameter_file` sets values by
-this address and fails loud on any address not found.
+so the address (not the bare leaf name) is the unique key of a VALUE. `write_parameter_file` sets
+values by this address and fails loud on any address not found. The knowledge base keys the
+PARAMETER instead, since what is known about it is true of every instance:
+`parameter_parser.parameter_name()` gives the name an address is an instance of (the leaf without its
+bracketed unit, which the record and the graph node carry in `units`; for an evaluator's constant
+`value`, the evaluator's field, `base_porosity`), the curated seed lists each
+parameter's addresses under `instances`, and the graph holds one node per parameter with its
+addresses attached. A record's `region` is the deepest name on
+its address that the deck's `regions` list declares, so a region-keyed Amanzi function
+(`base_porosity/function/till/function/function-constant/value`) reports `till`, not its function
+type.
 
 ## Calibration knobs (physical categories)
 
 `water_retention` (van Genuchten α/n, residual saturation), `permeability`, `porosity`
 (+ compressibility), `surface_flow` (Manning), `evapotranspiration` (Priestley-Taylor α,
-rooting depth). `ATSParameterParser.calibration_parameters()` returns only these.
+rooting depth). `ATSParameterParser.calibration_parameters()` returns only these, and within
+them never an integer (a count, an index or a switch), an additive evaluator's per-term weight
+(judged by the evaluator's type), or a numerical smoothing width.
+
+## Deck tools
+
+| tool | what it does |
+|---|---|
+| `scripts/derive_ats_deck.py` | derives one deck from another by a recorded YAML spec: keep one branch of the PK tree, drop named evaluators, initial conditions and observation lists, make input paths absolute |
+| `tools/check_ats_deck.py` | checks a deck before a run is spent on it: PK tree against PK definitions, input files exist, observation files unique, observed variables producible, `--hydrology-only` |
+| `build_scripts/perlmutter_env.sh`, `build_scripts/bootstrap_perlmutter.sh` | the Perlmutter environment and build script; `BUILD.md` has the account |
 
 ## Quick check
 
@@ -88,11 +107,13 @@ a corrupted class name, an `elm_ats_api` argument inversion) — see
 
 ## Next steps (onboard-model arc)
 
-- V1 re-run: `tools/validate_wiki_vs_source.py --model ats` (needs an ATS source checkout).
-- Curated seed (step 7): WRM/permeability/Manning/ET → water-balance targets.
-- RAG build + milestone `ats-42b0e940` (step 9).
-- Run template + smoke test (steps 11-13); use case (step 14): oakharbor_column → coweeta.
-- Coupled ELM-ATS (COMPASS) is phase 2 — reuses this adapter, adds an ELM-namelist path and a
-  Perlmutter/SLURM machine definition.
+Done at `88356cde`: the wiki (V1 Green, the ATS series PASS), the curated seed (step 7; `tools/check_ats_seed_citations.py` S1 to S6 pass), and the RAG profile and milestone `ats-88356cde` (step 9; every build guard passes). Still open:
+
+- The binary: the build in `build_scripts/` (Amanzi `0fabde95e`, shared libraries), then its archive and `BUILD.md`'s recipe.
+- The first case, `use_cases/ATS_HBEF/` (Hubbard Brook Watershed 1, hydrology only): its test run reproduces the published discharge scores and is the adapter's proving run (steps 14 to 17).
+- The template backfill from that run, `use_cases/ATS_template/`.
+- Coupled ELM-ATS (COMPASS) is phase 2: it reuses this adapter and adds an ELM-namelist path.
+
+The source checkout the build compiles, the ATS submodule of the Amanzi tree, carries the same push guard as the anchor worktree: `origin` push disabled, and the `fork` remote `https://github.com/jingtao-lbl/ats.git`. The Amanzi tree itself has `origin` push disabled and no fork; ATS model-source work goes to the ATS fork.
 
 See `memory/dev_logs_adapterkit/20260727c_Scoping_ATS_Onboarding_Exploration.md`.

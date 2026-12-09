@@ -11,9 +11,15 @@ in the `&ecosim_time` namelist. (`get_days_per_year()` hardwires 365 but is DEAD
 caller — do not cite it as evidence of a no-leap calendar.) ELM/FATES, by contrast, genuinely uses
 a 365-day no-leap calendar, so a caller for those models should NOT use this module.
 
+THE START YEAR IS THE CALLER'S, AND IT IS CHECKED ELSEWHERE. This module trusts `start_year`, and a
+wrong one moves only the year LABELS when it shares the run's leap pattern, so nothing here can see
+it. For an EcoSIM case the start year a scoring target uses is compared with the run's `start_date`
+and `forc_periods` by `use_cases/EcoSIM_template/scripts/check_ecosim_validation_years.py`, which `tools/check_setup_ready.py`
+runs before Phase 0.
+
 Written 2026-08-16 because the logic existed in three places and one of them was wrong:
   * `models/ecosim/backend.py::_year_blocks` — correct, but a NESTED function, so unimportable.
-  * `tools/plot_sim_vs_obs_timeseries_ecosim_biocon.py` — correct, inline, ~20 lines.
+  * `use_cases/EcoSIM_BioCON/scripts/plot_sim_vs_obs_timeseries_ecosim_biocon.py` — correct, inline, ~20 lines.
   * `scripts/extract_and_plot_adapter_ensemble.py` — `n // 365` in ALL THREE panels, i.e. wrong.
 The third is what this module exists to fix without adding a fourth copy.
 """

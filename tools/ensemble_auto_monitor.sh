@@ -38,7 +38,7 @@
 # USAGE
 # =============================================================================
 #   source a2mc_config.sh
-#   source use_cases/<site>/config/<site>_config_rN.sh
+#   source use_cases/<Model>_<Case>/config/<case>_config_rN.sh
 #   nohup bash tools/ensemble_auto_monitor.sh [flags] >> <log> 2>&1 &
 #
 # Flags (each also has an env-var equivalent; the flag wins):

@@ -1,0 +1,64 @@
+#!/bin/bash
+# =============================================================================
+# ecosys run template: one serial case on a Slurm cluster
+# =============================================================================
+# Rendered per case by models/ecosys/backend.py; every placeholder in double braces is filled from the
+# case's site config. A case is one deck directory (the runscript and every file it names) and one
+# process, whatever the number of grid cells: no MPI, one CPU. The binary is built with the system
+# GNU compilers, whose runtime is on every node (models/ecosys/BUILD.md); MODULES is there for a
+# build that needs an environment.
+
+#SBATCH --job-name={{CASE_NAME}}
+#SBATCH --account={{ACCOUNT}}
+#SBATCH --qos={{QUEUE}}
+#SBATCH --constraint=cpu
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=1
+#SBATCH --time={{WALLTIME}}
+#SBATCH --output={{OUTPUT_DIR}}/slurm_%j.out
+#SBATCH --error={{OUTPUT_DIR}}/slurm_%j.err
+
+set -eu
+
+# ---- Runtime environment ----
+set +u
+{{MODULES}}
+set -u
+
+WORK={{OUTPUT_DIR}}       # the case directory: the deck; the model writes outputs/ here
+EXE={{MODEL_BINARY}}      # the ARCHIVED ecosys.x, never the one in the source checkout
+
+cd "$WORK"
+rm -f A2MC_COMPLETED A2MC_FAILED
+touch A2MC_STARTED
+[ -x "$EXE" ] || { echo "ERROR: the ecosys binary is not at $EXE" >&2; touch A2MC_FAILED; exit 1; }
+
+# The default 8 MB stack cannot hold the model's static arrays: without this the binary dies at
+# start with exit 139 and an empty log.
+ulimit -s unlimited
+mkdir -p outputs
+
+# ---- Pre-run hook ----
+{{PRE_RUN_HOOK}}
+
+# ---- Run: the runscript on standard input ----
+echo "ecosys start: $(date)  binary=$EXE  cwd=$WORK"
+set +e
+"$EXE" < {{RUNSCRIPT}} > ecosys.log 2>&1
+RC=$?
+set -e
+echo "ecosys end:   $(date)  rc=$RC"
+
+# Exit 0 is not the verdict: the run reached its end only if the last scene's per-cell output file
+# exists (the backend also counts its rows). The file is named here from the runscript.
+if [ "$RC" -ne 0 ] || [ ! -s "outputs/{{FINAL_OUTPUT}}" ]; then
+  echo "ERROR: ecosys exited $RC or did not write outputs/{{FINAL_OUTPUT}}" >&2
+  touch A2MC_FAILED
+  exit 1
+fi
+
+# ---- Post-run hook ----
+{{POST_RUN_HOOK}}
+
+touch A2MC_COMPLETED

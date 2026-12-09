@@ -19,6 +19,7 @@ Author: Jing Tao with Claude
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
@@ -61,6 +62,29 @@ def ranking_fidelity(y_true: np.ndarray, y_pred: np.ndarray,
             "n": n, "k": k}
 
 
+#: A top-k recall verdict counts only when a RANDOM ranking would reach the bar with at most this
+#: probability. `ranking_fidelity` shrinks k to n, and two k-subsets of n rows overlap in at least
+#: 2k - n rows, so on a small test set any ranking at all clears the bar: with k = 10, 15 rows
+#: guarantee recall 0.5 and 10 rows guarantee 1.0. At 0.05 the `offline_search` bar (0.5) needs about
+#: 40 scored rows and the `online_inference` bar (0.3) about 105.
+MAX_TOP_K_CHANCE_P = 0.05
+
+
+def top_k_chance(n: int, k: int, min_recall: Optional[float]) -> float:
+    """P(a random ranking of n rows reaches top-k recall >= min_recall).
+
+    The overlap of a random k-subset with the true top k is hypergeometric (population n, k
+    successes, k draws), so this is an exact tail probability. NaN when it is not defined.
+    """
+    if min_recall is None or not n or not k:
+        return float("nan")
+    from scipy.stats import hypergeom
+    need = int(math.ceil(min_recall * k - 1e-9))
+    if need <= 0:
+        return 1.0
+    return float(hypergeom.sf(need - 1, int(n), int(k), int(k)))
+
+
 # =============================================================================
 # Test 2 — interval coverage
 # =============================================================================
@@ -73,19 +97,29 @@ def interval_coverage(y_true: np.ndarray, lower: np.ndarray, upper: np.ndarray,
     gamed: an infinitely wide interval covers everything and excludes nothing.
     A surrogate that passes coverage with enormous widths is honest and useless,
     which is a real and acceptable outcome, but it must be visible as such.
+
+    An INFINITE bound is a bound: it covers, and the width says inf, so a conformal radius of inf
+    (too few calibration rows for the level) reads as coverage 1.0 with infinite width. A NaN bound
+    is different -- no interval was produced for a row whose truth is known -- and it is counted in
+    `n_bounds_missing` rather than dropped. Why this matters: `memory/dev_logs_adapterkit/
+    20261027f_Surrogate_Build_Workflow_Review.md`, finding A5.
     """
     y_true = np.asarray(y_true, dtype=float).ravel()
     lower = np.asarray(lower, dtype=float).ravel()
     upper = np.asarray(upper, dtype=float).ravel()
-    m = np.isfinite(y_true) & np.isfinite(lower) & np.isfinite(upper)
+    truth = np.isfinite(y_true)
+    has_bounds = ~np.isnan(lower) & ~np.isnan(upper)
+    n_missing = int((truth & ~has_bounds).sum())
+    m = truth & has_bounds
     if m.sum() == 0:
         return {"coverage": float("nan"), "nominal": nominal,
-                "mean_width": float("nan"), "n": 0}
+                "mean_width": float("nan"), "n": 0, "n_bounds_missing": n_missing}
     inside = (y_true[m] >= lower[m]) & (y_true[m] <= upper[m])
     return {"coverage": float(inside.mean()),
             "nominal": nominal,
             "mean_width": float(np.mean(upper[m] - lower[m])),
-            "n": int(m.sum())}
+            "n": int(m.sum()),
+            "n_bounds_missing": n_missing}
 
 
 # =============================================================================
@@ -313,11 +347,29 @@ def summarise_per_case_r2(y_true: np.ndarray, y_pred: np.ndarray,
     `r2` is set to the MEDIAN per-case value so a reader or checker reaching for the usual key gets
     the metric that matches the claim, and the pooled value is carried beside it as `r2_pooled`
     rather than dropped, so the gap between the two stays visible.
+
+    A case is ELIGIBLE when its own truth can be scored (at least 8 finite steps and non-zero
+    variance) and COMPLETE when every one of those steps has a finite prediction. An eligible case
+    that is incomplete counts as FAILING the bar in `frac_cases_above_bar`, and the two counts are
+    reported, so a missing trajectory cannot leave the denominator (`memory/dev_logs_adapterkit/
+    20261027f_Surrogate_Build_Workflow_Review.md`, finding A6).
     """
+    y_true = np.asarray(y_true, dtype=float)
+    y_pred = np.asarray(y_pred, dtype=float)
     pc = per_case_r2(y_true, y_pred)
-    good = pc[np.isfinite(pc)]
+    truth = np.isfinite(y_true)
+    with np.errstate(invalid="ignore"):
+        var = np.nanvar(np.where(truth, y_true, np.nan), axis=1)
+    eligible = (truth.sum(axis=1) >= 8) & (var > 0)
+    complete = ~np.any(truth & ~np.isfinite(y_pred), axis=1)
+    scored = eligible & complete & np.isfinite(pc)
+    n_eligible, n_incomplete = int(eligible.sum()), int((eligible & ~complete).sum())
+    good = pc[scored]
     if not len(good):
-        return {"r2": float("nan"), "r2_normalisation": "within_case", "n_cases_scored": 0}
+        return {"r2": float("nan"), "r2_normalisation": "within_case", "n_cases_scored": 0,
+                "n_cases_eligible": n_eligible, "n_cases_incomplete": n_incomplete,
+                "frac_cases_above_bar": 0.0 if n_eligible else float("nan")}
+    both = truth & np.isfinite(y_pred)
     return {
         "r2": float(np.median(good)),
         "r2_normalisation": "within_case",
@@ -325,9 +377,11 @@ def summarise_per_case_r2(y_true: np.ndarray, y_pred: np.ndarray,
         "r2_percase_q25": float(np.percentile(good, 25)),
         "r2_percase_q75": float(np.percentile(good, 75)),
         "r2_percase_min": float(np.min(good)),
-        "frac_cases_above_bar": float(np.mean(good >= min_r2)),
-        "r2_pooled": r2_score(np.asarray(y_true).ravel(), np.asarray(y_pred).ravel()),
+        "frac_cases_above_bar": float(np.sum(good >= min_r2) / n_eligible),
+        "r2_pooled": r2_score(y_true[both], y_pred[both]),
         "n_cases_scored": int(len(good)),
+        "n_cases_eligible": n_eligible,
+        "n_cases_incomplete": n_incomplete,
     }
 
 
@@ -391,6 +445,128 @@ def criteria_for(use_mode: str) -> Dict[str, Any]:
     return dict(MODE_CRITERIA[use_mode])
 
 
+# =============================================================================
+# Trajectory acceptance: the declared scope, the protocol, and the final test
+# =============================================================================
+#
+# `run_acceptance` below scores SCALAR targets across cases, so a sequence emulator's report had to
+# be built by hand (docs/49_Surrogate_Build_Loop_Plan.md, Section 6.2). `trajectory_acceptance`
+# builds it through `summarise_per_case_r2`, and records three things a verdict means nothing
+# without: the SCOPE the emulator claims, the PROTOCOL the verdict was measured on, and whether it
+# was read on the build's FINAL TEST, once, after the weights were frozen. `promotion_refusals` is
+# the one derivation of what stops a report being promoted, read by both the promotion and the
+# packaging tool.
+
+#: The scope an `online_inference` emulator declares, and the only protocol that tests it.
+SCOPE_PROTOCOL: Dict[str, str] = {
+    "training conditions": "held-out cases",        # new parameters under the forcing it trained on
+    "new conditions": "withheld conditions",        # years, forcing records or sites it never saw
+}
+
+
+def trajectory_acceptance(truth: Mapping[str, np.ndarray], pred: Mapping[str, np.ndarray], *,
+                          scope: str, protocol: str, protocol_detail: str = "",
+                          use_mode: str = "online_inference",
+                          final_test: Optional[Mapping[str, Any]] = None,
+                          diagnostic: bool = False,
+                          notes: Sequence[str] = ()) -> AcceptanceReport:
+    """The acceptance report of a TRAJECTORY surrogate, from its predictions.
+
+    `truth[t]` and `pred[t]` are `(n_cases, n_steps)` per target, on the steps scored. Each target's
+    block comes from `summarise_per_case_r2` at the use mode's `min_r2`, so `r2` is the within-case
+    median and `require_r2_normalisation` passes by construction. Verdicts fail closed:
+    `min_r2_percase` needs every target's median at the bar, and `complete_predictions` needs no
+    scorable case left without a prediction.
+
+    `final_test`, when given, says this report IS the build's one read of its final test:
+    `{"partition": {...}, "weights_sha": {file: sha}, "read_at": "..."}`, the weights hashed as
+    `tools/promote_surrogate.artifact_digests` hashes them. Without it the report is a validation
+    read, which can inform the build but cannot be promoted. `diagnostic=True` marks an attempt that
+    supplied the emulator something only the process model has; its report is never promotable.
+    """
+    if scope not in SCOPE_PROTOCOL:
+        raise ValueError(f"scope {scope!r}: declare one of {sorted(SCOPE_PROTOCOL)}")
+    if protocol not in SCOPE_PROTOCOL.values():
+        raise ValueError(f"protocol {protocol!r}: one of {sorted(set(SCOPE_PROTOCOL.values()))}")
+    crit = criteria_for(use_mode)
+    bar = crit["min_r2"]
+    if bar is None:
+        raise ValueError(f"use_mode {use_mode!r} has no pointwise R2 bar; a ranking surrogate is "
+                         "accepted by run_acceptance, not by this writer")
+    if set(truth) != set(pred) or not truth:
+        raise ValueError(f"truth and prediction must name the same targets; got {sorted(truth)} "
+                         f"and {sorted(pred)}")
+    if final_test is not None:
+        if not isinstance(final_test.get("weights_sha"), Mapping) or not final_test["weights_sha"]:
+            raise ValueError("a final-test read must record the frozen weights' hashes (weights_sha)")
+        if not final_test.get("partition"):
+            raise ValueError("a final-test read must record the partition it read")
+    per_target = {t: summarise_per_case_r2(truth[t], pred[t], bar) for t in truth}
+    require_r2_normalisation(per_target, "trajectory")
+    meet = [t for t, b in per_target.items() if np.isfinite(b["r2"]) and b["r2"] >= bar]
+    complete = all(b["n_cases_scored"] > 0 and b["n_cases_incomplete"] == 0 for b in per_target.values())
+    rep = AcceptanceReport(
+        per_target=per_target,
+        overall={"use_mode": use_mode, "min_r2": bar, "target_kind": "trajectory",
+                 "scope": scope, "protocol": protocol, "protocol_detail": protocol_detail,
+                 "read_on": "final test" if final_test is not None else "validation",
+                 "final_test": dict(final_test) if final_test is not None else None,
+                 "diagnostic": bool(diagnostic),
+                 "n_targets": len(per_target), "n_meeting_bar_percase": len(meet),
+                 "mean_frac_cases_above_bar": float(np.mean([b["frac_cases_above_bar"]
+                                                             for b in per_target.values()]))},
+        verdicts={"min_r2_percase": len(meet) == len(per_target), "complete_predictions": complete},
+        notes=list(notes))
+    if diagnostic:
+        rep.notes.append("DIAGNOSTIC attempt: the emulator was given something only the process model "
+                         "has. Its scores test a mechanism; this report can never be promoted.")
+    if final_test is None:
+        rep.notes.append("Read on VALIDATION. A verdict for promotion needs the final test, read once "
+                         "after the weights are frozen.")
+    return rep
+
+
+def mark_superseded(report: Dict[str, Any], by: str, reason: str, when: str = "") -> Dict[str, Any]:
+    """Record on a SERIALIZED report that a later, harder test now decides what its artifact may be
+    believed to do. The artifact and the report are unchanged otherwise, which is exactly why nothing
+    could see it before: a promotion bound to the old bytes stays bound unless the report says so."""
+    if not (by or "").strip() or not (reason or "").strip():
+        raise ValueError("a supersession names what supersedes the report and why")
+    report.setdefault("overall", {})["superseded_by"] = {"by": by.strip(), "reason": reason.strip(),
+                                                         "at": when}
+    return report
+
+
+def promotion_refusals(report: Mapping[str, Any]) -> List[str]:
+    """What stops a SERIALIZED acceptance report being promoted, beyond its verdict. Empty: nothing.
+
+    For every report: a supersession, or a diagnostic attempt. For every report that declares a use
+    mode, as both shared writers do (`run_acceptance` via `scripts/fit_ensemble_surrogate.py`, and
+    `trajectory_acceptance`): a verdict read only on validation, with no final-test block. For an
+    `online_inference` report also: a missing scope, or a protocol that does not test the declared
+    scope. A report that declares no use mode was written by neither writer and is judged on its
+    verdict alone. The verdict itself is `report_passed`'s, read separately.
+    """
+    ov = report.get("overall") or {}
+    out: List[str] = []
+    sup = ov.get("superseded_by")
+    if sup:
+        out.append(f"the report is SUPERSEDED by {sup.get('by')}: {sup.get('reason')}")
+    if ov.get("diagnostic"):
+        out.append("the report is from a DIAGNOSTIC attempt, which supplied the emulator something only "
+                   "the process model has")
+    if ov.get("use_mode") == "online_inference":
+        scope = ov.get("scope")
+        if not scope:
+            out.append("it declares no scope ('training conditions' or 'new conditions')")
+        elif SCOPE_PROTOCOL.get(scope) != ov.get("protocol"):
+            out.append(f"its protocol {ov.get('protocol')!r} does not test its scope {scope!r}, which "
+                       f"needs {SCOPE_PROTOCOL.get(scope)!r}")
+    if ov.get("use_mode") in MODE_CRITERIA and not ov.get("final_test"):
+        out.append("it records no final-test read: the verdict was read on validation only")
+    return out
+
+
 def run_acceptance(model: SurrogateModel,
                    X_test: np.ndarray,
                    Y_test: np.ndarray,
@@ -449,10 +625,27 @@ def run_acceptance(model: SurrogateModel,
     has_intervals = pred.lower is not None and pred.upper is not None
     nominal = 1.0 - getattr(model, "alpha", float("nan"))
 
+    # EVERY VERDICT FAILS CLOSED. A required metric that cannot be computed -- missing predictions,
+    # a constant prediction or truth, too few rows, a top-k recall that chance alone would reach --
+    # FAILS its verdict and says why in `notes`. Skipping it would count "nothing was measured" as
+    # a pass, which is what each of these did before (`memory/dev_logs_adapterkit/
+    # 20261027f_Surrogate_Build_Workflow_Review.md`, finding A).
     rank_ok, cov_ok, acc_ok = True, True, True
     for j, t in enumerate(model.spec.targets):
         d: Dict[str, Any] = {}
         yt, yp = Y_test[:, j], pred.values[:, j]
+
+        # COMPLETENESS FIRST. A row whose truth is known and whose prediction is not is a missing
+        # answer, not a row to drop: `ranking_fidelity` and `interval_coverage` keep only finite
+        # pairs, so without this count a surrogate that returned NaN for half the test set would
+        # be scored on the half it answered.
+        truth = np.isfinite(yt)
+        d["n_eligible"] = int(truth.sum())
+        d["n_pred_missing"] = int((truth & ~np.isfinite(yp)).sum())
+        why_not: List[str] = []
+        if d["n_pred_missing"]:
+            why_not.append(f"{d['n_pred_missing']} of {d['n_eligible']} test rows with a known "
+                           f"truth have no finite prediction")
 
         # Ranking is on |error| against the observed value when one is declared,
         # which is the quantity the loop actually orders candidates by. Without
@@ -463,23 +656,56 @@ def run_acceptance(model: SurrogateModel,
                                       k=top_k, lower_is_better=True))
         else:
             d.update(ranking_fidelity(yt, yp, k=top_k, lower_is_better=True))
+        d["top_k_chance_p"] = top_k_chance(d["n"], d["k"], min_top_k_recall)
 
         # Pointwise accuracy is always MEASURED and reported; whether it GATES depends on the mode.
-        d["r2"] = r2_score(yt, yp)
-        if min_r2 is not None and np.isfinite(d["r2"]):
-            acc_ok &= d["r2"] >= min_r2
+        # Scored on the rows whose truth is known; a missing prediction among them makes it NaN.
+        d["r2"] = r2_score(yt[truth], yp[truth]) if d["n_eligible"] else float("nan")
+        if min_r2 is not None:
+            if np.isfinite(d["r2"]):
+                acc_ok &= d["r2"] >= min_r2
+            else:
+                acc_ok = False
+                rep.notes.append(
+                    f"{t.name}: R2 could not be computed ("
+                    + ("; ".join(why_not) or "the truth is constant, so R2 is undefined")
+                    + "), so pointwise accuracy is not met")
 
         if has_intervals:
             d.update(interval_coverage(yt, pred.lower[:, j], pred.upper[:, j], nominal))
-            if np.isfinite(d.get("coverage", np.nan)):
-                cov_ok &= d["coverage"] >= nominal - coverage_tolerance
+            cov = d.get("coverage", np.nan)
+            if np.isinf(d.get("mean_width", 0.0)):
+                rep.notes.append(
+                    f"{t.name}: some intervals are INFINITE (too few calibration rows for the "
+                    f"level), so coverage is met trivially and those intervals exclude nothing")
+            if np.isfinite(cov) and not d.get("n_bounds_missing"):
+                cov_ok &= cov >= nominal - coverage_tolerance
+            else:
+                cov_ok = False
+                rep.notes.append(
+                    f"{t.name}: interval coverage could not be computed on every test row "
+                    f"({d.get('n_bounds_missing', 0)} rows with a known truth have no interval), "
+                    f"so coverage is not met")
 
         if pred.hull_distance is not None:
             d["boundary"] = boundary_profile(pred.hull_distance, np.abs(yt - yp))
 
-        if np.isfinite(d.get("spearman", np.nan)):
-            rank_ok &= (d["spearman"] >= min_spearman
-                        and d["top_k_recall"] >= min_top_k_recall)
+        rho, rec = d.get("spearman", np.nan), d.get("top_k_recall", np.nan)
+        if not np.isfinite(rho):
+            why_not.append(f"Spearman is undefined on {d['n']} scored rows (fewer than 3, or a "
+                           f"constant prediction or truth)")
+        if not np.isfinite(rec):
+            why_not.append("top-k recall is undefined")
+        elif d["top_k_chance_p"] > MAX_TOP_K_CHANCE_P:
+            why_not.append(
+                f"with {d['n']} scored rows a RANDOM ranking reaches top-{d['k']} recall "
+                f">= {min_top_k_recall} with probability {d['top_k_chance_p']:.2f}, so the recall "
+                f"cannot tell skill from chance (needs <= {MAX_TOP_K_CHANCE_P})")
+        if why_not:
+            rank_ok = False
+            rep.notes.append(f"{t.name}: ranking fidelity not evaluable -- " + "; ".join(why_not))
+        else:
+            rank_ok &= (rho >= min_spearman and rec >= min_top_k_recall)
         rep.per_target[t.name] = d
 
     rep.verdicts["ranking_fidelity"] = bool(rank_ok)
@@ -524,6 +750,15 @@ def run_acceptance(model: SurrogateModel,
         rep.overall["manifold"] = man
         if np.isfinite(man.get("on_manifold", np.nan)):
             rep.verdicts["manifold_respect"] = man["on_manifold"] >= min_on_manifold
+        elif man.get("n", 0) == 0:
+            # No test row has a finite predicted target vector: nothing was measured, so the
+            # verdict fails rather than being left out (a missing verdict reads as "not gated").
+            rep.verdicts["manifold_respect"] = False
+            rep.notes.append("manifold respect: no test row has a finite predicted target "
+                             "vector, so it is not met")
+        else:
+            rep.notes.append("manifold respect not evaluated: fewer than 2 training rows have a "
+                             "finite target vector")
     else:
         rep.notes.append("Y_train not supplied; manifold respect not evaluated")
 

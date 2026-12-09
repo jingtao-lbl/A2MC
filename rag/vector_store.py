@@ -32,6 +32,30 @@ def _resolve_chroma_dir_from_env() -> str:
     return str(Path(rag_dir) / "chroma_db" / active)
 
 
+def chunk_metadata(c: dict) -> dict:
+    """The metadata `FATESVectorStore.add_documents` stores for one chunk, as a function.
+
+    Added beside `add_documents` rather than called from it, so that method is unchanged;
+    `tests/test_kb_index_sync.py` holds the two equal. `tools/kb_index_sync.py` uses it to tell
+    whether a stored chunk's metadata is what a fresh build would write.
+    """
+    meta = {
+        'source': c['source'],
+        'type': c['type'],
+        'title': c.get('title', ''),
+        'format': c.get('format', 'unknown'),
+        'kb_source': c.get('kb_source', ''),
+    }
+    for extra_key in ('entity_type', 'param_category', 'is_pft_specific',
+                      'dimension_level', 'output_category'):
+        if extra_key in c:
+            meta[extra_key] = c[extra_key]
+    for k, v in c.items():
+        if k.startswith('applies_') or k == 'inactive':
+            meta[k] = v
+    return meta
+
+
 class FATESVectorStore:
     """
     ChromaDB-based vector store for FATES documentation.

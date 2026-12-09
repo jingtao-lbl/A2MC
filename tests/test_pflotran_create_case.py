@@ -39,10 +39,10 @@ def _backend():
 def _base_cfg(**overrides):
     cfg = {
         "A2MC_BASE_PARAM_FILE": str(_DECK),
-        "A2MC_PFLOTRAN_RUNTEMPLATE": str(RUNTEMPLATE),
+        "A2MC_MODEL_RUNTEMPLATE": str(RUNTEMPLATE),
         "A2MC_HPC_ACCOUNT": "m5199", "A2MC_HPC_QUEUE": "regular",
         "A2MC_HPC_NODES": "1", "A2MC_HPC_MPI_RANKS": "8", "A2MC_HPC_CPUS_PER_TASK": "1",
-        "A2MC_HPC_WALLTIME": "04:00:00", "A2MC_PFLOTRAN_BINARY": "/fake/pflotran",
+        "A2MC_HPC_WALLTIME": "04:00:00", "A2MC_MODEL_BINARY": "/fake/pflotran",
         "A2MC_DRY_RUN": "1",
     }
     cfg.update(overrides)
@@ -54,7 +54,7 @@ def _staged_case(tmp_path, case_name="c1", modifications=None):
     pfile = tmp_path / case_name / _DECK.name
     pfile.parent.mkdir(parents=True, exist_ok=True)
     be.write_parameter_file(_DECK, modifications or {}, pfile)
-    case_dir = be.create_case(case_name, pfile, _base_cfg())
+    case_dir = be.create_case(case_name, pfile, _base_cfg(A2MC_OUTPUT_DIR=str(tmp_path)))
     return be, case_dir, pfile
 
 
@@ -91,7 +91,7 @@ def test_staged_deck_is_the_perturbed_one_not_the_base(tmp_path):
 def test_create_case_is_idempotent(tmp_path):
     be, case_dir, pfile = _staged_case(tmp_path, modifications={"RATE_CONSTANT_Glass_FB": -13.5})
     before = (case_dir / "savannah_river.dat").read_bytes()
-    be.create_case("c1", pfile, _base_cfg())   # second call must not raise or corrupt staged files
+    be.create_case("c1", pfile, _base_cfg(A2MC_OUTPUT_DIR=str(tmp_path)))   # a second call must not raise or corrupt staged files
     after = (case_dir / "savannah_river.dat").read_bytes()
     assert before == after
 
@@ -139,6 +139,20 @@ def test_submit_ensemble_dry_run_writes_job_id_and_does_not_call_sbatch(tmp_path
     job_ids = be.submit_ensemble([case_dir], _base_cfg(A2MC_DRY_RUN="1"))
     assert job_ids == ["DRYRUN-0000"]
     assert (case_dir / "job_id.txt").read_text().strip() == "DRYRUN-0000"
+
+
+@_needs_deck
+def test_the_case_is_made_under_a2mc_output_dir_as_for_every_adapter_model(tmp_path):
+    """The case directory is A2MC_OUTPUT_DIR/<case>, the key EcoSIM and ATS read; a deck
+    written anywhere else is staged there under its own name, as EcoSIM stages its file."""
+    be = _backend()
+    pfile = tmp_path / "written_elsewhere" / _DECK.name
+    pfile.parent.mkdir(parents=True)
+    be.write_parameter_file(_DECK, {"RATE_CONSTANT_Glass_FB": -13.5}, pfile)
+    case_dir = be.create_case("c4", pfile, _base_cfg(A2MC_OUTPUT_DIR=str(tmp_path / "runs")))
+    assert case_dir == tmp_path / "runs" / "c4"
+    assert (case_dir / _DECK.name).read_bytes() == pfile.read_bytes()
+    assert f"DECK={case_dir / _DECK.name}" in (case_dir / "submit.sh").read_text()
 
 
 def test_submit_ensemble_missing_submit_script_raises(tmp_path):

@@ -13,7 +13,7 @@ modes:
 <!-- ───────────────────────── At a glance ───────────────────────── -->
 ```text
 Router  python3 tools/check_stage_ready.py   (per-clone rows + stage + NEXT; nothing to source)
-Step 0  greet · name (whoami.py --set) · experience · WHICH model · HPC or workstation
+Step 0  greet · name (whoami.py --set) · experience · WHICH model · HPC or workstation · machine username (whoami.py --mach-user)
 Step 1  wire the clone: setup_clone.sh → check_clone_setup.py exit 0 · GitHub question   ← EVERY user
           └─ model A2MC does not have → Step 3 (machine config) → onboard-model   (this skill ends)
 Step 2  the model install on THIS machine, for a model A2MC has
@@ -58,8 +58,8 @@ This skill writes files and asserts model behavior, so the offline-agent operati
 — the four failure modes + the gate enforcing each are in `AGENTS.md` §"Offline-Agent Operating Discipline"
 (lead memory `feedback_offline_agent_operating_discipline`). In this skill that means especially:
 
-- **Anchor every write to the A2MC repo root.** This skill writes only per-clone state (`.me`, the git
-  config `setup_clone.sh` sets) and the machine config; the case directory is `onboard-case`'s. Derive the
+- **Anchor every write to the A2MC repo root.** This skill writes only per-clone state (`.me`, `.mach_user`, the
+  git config `setup_clone.sh` sets) and the machine config; the case directory is `onboard-case`'s. Derive the
   root once, since `A2MC_ROOT` is unset until a site config sets it:
   ```bash
   A2MC_ROOT="${A2MC_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null)}"
@@ -111,7 +111,7 @@ Points 1, 3 and 5 hold for **every** model; 2 and 4 are stated in ELM-FATES term
 example, and have a direct analogue in any adapter model (its own milestone/profile, its own
 grouping axis) — say the analogue, not the FATES word, when the user is on another model:
 
-1. **Two-layer configuration.** The *machine* config comes in two variants, one per model family: `a2mc_config.sh` for a CIME model (ELM / ELM-FATES: HPC allocation, E3SM root, output root, model checkout `A2MC_MODEL_PATH`, Python env, AI provider) and `a2mc_noncime_config.sh` for a standalone model (EcoSIM, PFLOTRAN, ATS: machine name, default MPI layout, Python env, AI provider, and deliberately **no** `A2MC_MODEL_PATH` or HPC account, which the site config sets). Use the one for the user's model, never both. `use_cases/{Model}_{Case}/config/<site>_config.sh` holds *site* settings **and overrides** the machine defaults for this site (spin-up protocol, PFTs, ensemble name, parameter/target files). Since v2.306 **the site config auto-sources the machine config** it needs (`a2mc_config.sh` for CIME/ELM-FATES, `a2mc_noncime_config.sh` for the adapter models) when one is not already loaded, so `source <site>_config.sh` alone is enough and the explicit `source a2mc_config.sh` first is a no-op. Either way the machine config loads **first** and the site config wins on any overlap, so nothing site-specific belongs in `a2mc_config.sh`.
+1. **Two-layer configuration.** The *machine* config comes in two variants, one per model family: `a2mc_config.sh` for a CIME model (ELM / ELM-FATES: HPC allocation, E3SM root, output root, model checkout `A2MC_MODEL_PATH`, Python env, AI provider) and `a2mc_noncime_config.sh` for a standalone model (EcoSIM, PFLOTRAN, ATS: machine name, the run mode `A2MC_EXEC_MODE` from the machine question below, default MPI layout, Python env, AI provider, and deliberately **no** `A2MC_MODEL_PATH` or HPC account, which the site config sets). Use the one for the user's model, never both. `use_cases/{Model}_{Case}/config/<site>_config.sh` holds *site* settings **and overrides** the machine defaults for this site (spin-up protocol, PFTs, ensemble name, parameter/target files). Since v2.306 **the site config auto-sources the machine config** it needs (`a2mc_config.sh` for CIME/ELM-FATES, `a2mc_noncime_config.sh` for the adapter models) when one is not already loaded, so `source <site>_config.sh` alone is enough and the explicit `source a2mc_config.sh` first is a no-op. Either way the machine config loads **first** and the site config wins on any overlap, so nothing site-specific belongs in `a2mc_config.sh`.
 
 > **If an AGENT is running this, join the `source` to the command that needs it** — `source … && <command>`. A harness gives each shell call a fresh process, so a config sourced on its own is gone by the next call, and the script then reports its variables unset as though nothing had been sourced. A human at a terminal is unaffected. Full statement: `AGENTS.md` §"Source the config and run in the SAME command".
 
@@ -120,9 +120,11 @@ grouping axis) — say the analogue, not the FATES word, when the user is on ano
 4. **Grouping axis — for ELM-FATES, PFTs, and ELM vs FATES are different systems.** ELM's surface-dataset PFTs are **static** (prescribed fractional cover, fixed in time); FATES's PFTs are **dynamic** (they compete and evolve demographically). They have separate id mappings — a calibration target's PFT id refers to the **FATES** PFT list (read from the base parameter file, Step 2), *not* the ELM surfdata PFTs. Confirm which system the user means when they say "PFT."
 5. **The 7-phase loop.** Setup (this skill) → Phase 0 design/submit → 1 explore → 2 screen → 3 diagnose → 4 hypothesize → 5 test → 6 refine → 7 converge. This skill covers only the per-clone part; `onboard-case` carries it to Phase 0.
 
+**Ask which kind of machine this is: an HPC machine with a batch scheduler, or a workstation with no scheduler, such as a Mac.** Never infer it. For a non-CIME model the answer becomes `A2MC_EXEC_MODE` (`hpc` or `local`), written into `a2mc_noncime_config.sh` in Step 3. The EcoSIM and ATS backends refuse an unset mode rather than guess, and refuse `local` on a machine with a scheduler, where it would run simulations on a login node. **Then the user's login username on this machine** (on an HPC machine, their HPC username): detect it, do not ask cold. `python3 tools/whoami.py --mach-user` prints `$USER`, else the login account of this process; confirm it with the user, since a laptop's account can differ from the HPC login they mean, and record their answer with `python3 tools/whoami.py --set-mach-user "<username>"`, which writes the per-clone, gitignored `.mach_user`. It becomes `A2MC_MACH_USER`: the account, not the person, whose name is `.me` (`A2MC_USER_NAME`).
+
 **Before leaving Step 0 — confirm which model, and whether A2MC already has it.** `a2mc-init` sets a *clone* up for a model A2MC already supports; it does **not** teach A2MC a new model. A2MC supports ELM / ELM-FATES plus any model already onboarded in *this* repo — i.e. one with a registered `rag/milestones.json` profile and a `models/<name>/` adapter (run `python scripts/rag_list.py` to see them). Ask the user which model they are calibrating:
 - **ELM / ELM-FATES, or a model already onboarded here** → continue through Steps 1–4; the model is built if needed and checked in Step 2, and the case itself is built by `onboard-case` (Step 4). **A CIME user should hear that `A2MC-elm` is the line developed for CIME models** (it ships the worked ELM-FATES case); continuing here is supported, since this line carries the ELM-FATES code path too. **On a workstation with no scheduler**, only EcoSIM can run today (`A2MC_EXEC_MODE=local`); a PFLOTRAN or ATS user there can still do everything up to Phase 0 (clone, case, plan, parameter list), and needs a machine with a scheduler for the ensemble itself.
-- **A brand-new model not yet onboarded** (a different land/ecosystem model — CLM/CTSM, TEM, ReSOM, … — with no `rag/milestones.json` entry + `models/<name>/` adapter) → **do Step 1 (wire the clone) and Step 3 (the machine config for the model's family: CIME or standalone), then STOP and invoke the `onboard-model` skill.** Neither step depends on the adapter, and skipping Step 1 means the whole onboarding is committed with the repo's git hooks switched off. `onboard-model` builds the model's adapter + source-grounded knowledge chain (wiki → RAG → curated seed → milestone) so A2MC can reason about it, and builds the model itself with the user in its Step 0d, recording the recipe in `models/<m>/BUILD.md`. Once the model is onboarded, `onboard-model` hands off to `onboard-case`, whose Step 2 binds the case to the build; `a2mc-init` is finished for this user. Do **not** run the FATES/ELM-specific Step 2 tooling on a non-ELM checkout.
+- **A brand-new model not yet onboarded** (a different land/ecosystem model — CLM/CTSM, ReSOM, … — with no `rag/milestones.json` entry + `models/<name>/` adapter) → **do Step 1 (wire the clone) and Step 3 (the machine config for the model's family: CIME or standalone), then STOP and invoke the `onboard-model` skill.** Neither step depends on the adapter, and skipping Step 1 means the whole onboarding is committed with the repo's git hooks switched off. `onboard-model` builds the model's adapter + source-grounded knowledge chain (wiki → RAG → curated seed → milestone) so A2MC can reason about it, and builds the model itself with the user in its Step 0d, recording the recipe in `models/<m>/BUILD.md`. Once the model is onboarded, `onboard-model` hands off to `onboard-case`, whose Step 2 binds the case to the build; `a2mc-init` is finished for this user. Do **not** run the FATES/ELM-specific Step 2 tooling on a non-ELM checkout.
 
 ## Step 1 — Wire the clone, and learn who you are working with
 
@@ -228,7 +230,7 @@ other checkout it cannot find E3SM commits, which says nothing about the model, 
 |---|---|---|
 | match (0) | the checkout is the commit a registered profile describes | continue |
 | **DRIFT** (3) | the model is onboarded; this commit is not the registered one | **continue, and say so.** A2MC reasons with the registered profile. Only if the user's source differs in the mechanisms being calibrated: a small fix on top of the registered base is patched into that profile (`generate-codebase-wiki` Workflow P), and a different base becomes a new milestone (`rebuild-rag`; EcoSIM also has `ecosim-version-drift`). The DRIFT message names the nearest profile and how far the checkout is from it |
-| NO MILESTONE (2) | the adapter registers but its onboarding stopped before its milestone (ATS today) | `onboard-model`, resuming at `check_stage_ready.py --model <m>`'s first failing row |
+| NO MILESTONE (2) | the adapter registers but its onboarding stopped before its milestone | `onboard-model`, resuming at `check_stage_ready.py --model <m>`'s first failing row |
 | CANNOT VERIFY (1) | no version could be read | fix the path, or go back to 2.1. A model installed without git metadata (tarball, conda, spack) can never be read: record its version by hand and treat it as drift |
 
 For ELM-FATES, drift is a checkout at a commit no milestone names; `docs/a2mc_reference/version_association_workflow.md`
@@ -297,7 +299,9 @@ parallel files, not layers: a non-CIME model must not inherit `a2mc_config.sh`, 
 
 In both files the author name is NOT set: `python3 tools/whoami.py --set "<name>"` (Step 0) writes the
 per-clone `.me`, and each config resolves `A2MC_USER_NAME` from it. Both files are tracked and SHIP on
-both sync legs, so a literal name would stamp every downstream user's logs.
+both sync legs, so a literal name would stamp every downstream user's logs. Nor is the machine username
+written in: `a2mc_noncime_config.sh` resolves `A2MC_MACH_USER` from the per-clone `.mach_user` Step 0 recorded.
+What every variable in either file means, which layer sets it and which step asks for it is in the configuration card, `docs/a2mc_graph/A2MC_Config_Card.md`; explain a variable to the user from it, never from its name.
 
 **(a) CIME model** — if `a2mc_config.sh` is not yet customized, walk the user through the minimal set:
 
@@ -323,19 +327,21 @@ users change little in it. Walk through these, and leave the rest at their defau
 export A2MC_MACHINE="${A2MC_MACHINE:-pm-cpu}"         # the machine name; a site config may override
 export A2MC_VENV="${HOME}/a2mc_env"                   # the Python env this file activates
 export A2MC_AI_PROVIDER="${A2MC_AI_PROVIDER:-cborg}"  # or anthropic / openai
+export A2MC_EXEC_MODE="hpc"   # Step 0's answer: hpc (a scheduler) or local (a workstation, such as a Mac)
 # MPI layout per ensemble member, SERIAL by default. Leave it here: a site config that needs
 # ranks sets its own value UNCONDITIONALLY (a bare export), because a `${VAR:-N}` fallback in
 # the site config is inert once this file has set the variable.
 export A2MC_HPC_MPI_RANKS="${A2MC_HPC_MPI_RANKS:-1}"
 ```
 
-This file deliberately sets **no** `A2MC_MODEL_PATH`, binary path, HPC account or output root. Do not
-add them here: they belong to the case, so `onboard-case` fills them in the site config (for example
-`A2MC_MODEL_PATH`, `A2MC_ECOSIM_BINARY` / `A2MC_PFLOTRAN_BINARY` / `A2MC_ATS_EXE`, `A2MC_HPC_ACCOUNT`).
-Record the checkout path verified in Step 2 so `onboard-case` can use it. A workstation run with no
-scheduler is `export A2MC_EXEC_MODE=local` (default `hpc`; read by the EcoSIM backend today, in
-`models/ecosim/backend.py`), exported in the site config or the shell; monitor it with
-`arm-local-monitoring` rather than `arm-hpc-monitoring`.
+This file deliberately sets **no** `A2MC_MODEL_PATH`, binary path, HPC account or output root, and only a placeholder for the binary archive root, `A2MC_BINARY_ARCHIVE_ROOT`, which the tools refuse by name. Do not add them here: they belong to the case, so `onboard-case` fills them in the site config (for example `A2MC_MODEL_PATH`, `A2MC_BINARY_ARCHIVE_ROOT`, the model's binary as `A2MC_ECOSIM_BINARY` / `A2MC_PFLOTRAN_BINARY` / `A2MC_ATS_BINARY` with the shared `A2MC_MODEL_BINARY` set from it on the next line, `A2MC_HPC_ACCOUNT`). Record the checkout path verified in Step 2, and the archive root Step 2.1 asked for, so `onboard-case` can use them.
+Write Step 0's machine answer as `A2MC_EXEC_MODE`, a plain `export` (ask it now if Step 0 did not): `hpc` on a machine with a batch
+scheduler, `local` on a workstation with no scheduler, such as a Mac. It is a fact about the machine, so
+it lives here, not in a site config, which may only override it for one case. The file ships with the
+developer's machine's value, so write the user's answer over it even when a value is already there,
+never treat a present value as already answered. The EcoSIM and ATS
+backends read it (`models/base.py`, `exec_mode`), refuse it unset, and refuse `local` on a machine with
+a scheduler. Monitor a local run with `arm-local-monitoring` rather than `arm-hpc-monitoring`.
 
 API key (online agent only): `echo 'export ANTHROPIC_API_KEY="sk-ant-..."' >> ~/.bashrc && source ~/.bashrc`. Full field reference: `docs/a2mc_reference/user_guide.md` §2. Do not paste real keys into tracked files.
 
@@ -368,6 +374,8 @@ for every run once the case exists, and naming it now saves them finding it by a
 | EcoSIM | `ecosim-run-workflow` |
 | PFLOTRAN | `pflotran-run-workflow` |
 | ATS | `ats-run-workflow` |
+| DVM-DOS-TEM | `dvmdostem-run-workflow` |
+| ecosys | `ecosys-run-workflow` |
 
 **Do not do any of that here.** Those steps lived in this skill until 2026-08-02 and were unreachable
 for a second case, because this skill announces itself as first-run-only. Duplicating them back would
@@ -392,7 +400,7 @@ recreate the drift that split them out.
 - **`onboard-case`** — where this hands off for everything per-case (interview → plan → use case → param list → Phase 0). The steps it owns were extracted from here on 2026-08-02.
 - `onboard-model` — for a model with no `models/<model>/` adapter; run it before `onboard-case`.
 - `onboard-session` — the resume-an-existing-setup counterpart (route there once a case exists).
-- Per-model runbooks (Step 4): `ecosim-run-workflow`, `pflotran-run-workflow`, `ats-run-workflow`, and `offline-testing-workflow` for ELM-FATES; `arm-local-monitoring` for a workstation run with no scheduler.
+- Per-model runbooks (Step 4): `ecosim-run-workflow`, `pflotran-run-workflow`, `ats-run-workflow`, `dvmdostem-run-workflow`, `ecosys-run-workflow`, and `offline-testing-workflow` for ELM-FATES; `arm-local-monitoring` for a workstation run with no scheduler.
 - `docs/a2mc_reference/user_guide.md` §1–§3 (install/config/run), §6 (knowledge system); `rag_reference.md` (RAG query how-to + Python-3.10 binary).
 - `docs/a2mc_reference/version_association_howto.md` — **match ELM + FATES commits to a registered RAG milestone** (the Step-2 milestone step: `rag_match.py`, drift tiers, the five scripts); `version_association_workflow.md`, `mode_aware_workflow.md` — deeper milestone + mode detail.
 

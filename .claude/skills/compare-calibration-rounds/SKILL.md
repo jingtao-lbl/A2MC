@@ -75,7 +75,7 @@ whose lethal ranges killed 81 percent of that ensemble were among them.
 
 **Report:**
 
-1. **what each round's binary actually contained** — from `round_binaries`, not from the `ecosim_source` block, which records what a round was *configured* against. Those differ: in the worked case R3's `ecosim_source` names one branch and its binary is three commits further on;
+1. **what each round's binary actually contained** — from `round_binaries`, including any binary a round moved to mid-round (its `adoptions`, each from a stated cycle), not from the `ecosim_source` block, which records what a round was *configured* against. Those differ: in the worked case R3's `ecosim_source` names one branch and its binary is three commits further on;
 2. **which changes fall between the rounds being compared**, with each one's `kind`;
 3. **the comparability verdict, split by what is being compared.** A change can leave VALUES identical and still make COUNTS incomparable. The worked case: dropping underflow from the FP trap list does not alter what a completing case computes, and it does let the later round complete cases the earlier binary would have aborted, so death rates and completion counts across that change are **not** like-for-like while per-case values are;
 4. **what no change addresses**, which is as much a finding as what they fix.

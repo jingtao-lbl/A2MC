@@ -1,0 +1,1307 @@
+schema: 1
+model: ecosim
+profile: ecosim-cb243228
+source_commit: 0340d71b
+new_nodes:
+  mechanism:C3_CO2_Compensation_Point: 'Gamma, the C3 CO2 compensation point (uM): 0.5 x O2L x Vomax x Km(CO2) /
+    (Vcmax x Km(O2)), with Vomax and Vcmax the specific activities VOMX and VCMX times the same mesophyll Rubisco
+    density, so Gamma scales with (VOMX / VCMX) x (XKCO2 / XKO2) at a given temperature (StomatesMod.F90:441-445).
+    It enters both the CO2-limited rate and the light-limited carboxylation efficiency (PhotoSynsMod.F90:175-178).
+    Cited on the C3 branch (dispatch at StomatesMod.F90:794-798); the C4 branch computes the same ratio on the bundle-sheath
+    Rubisco density (StomatesMod.F90:638-642, C4Photosynthesis) and applies it to bundle-sheath CO2, so the edges
+    hold for both photosynthesis types.'
+  mechanism:Demand_Proportional_Phosphate_Share: Each root population's share of a soil layer's H2PO4 is its previous-hour
+    H2PO4 demand over the layer's summed demand of every microbial, root and mycorrhizal population, floored at
+    a minimum fraction (NutUptakeMod.F90:449-453); the share caps that population's uptake at that fraction of the
+    pool above its minimum concentration (NutUptakeMod.F90:1136). A population whose demand grows takes a larger
+    share of the same pool.
+  mechanism:Snowmelt_Infiltration_Limit: Meltwater discharged from the lowest snow layer enters the top soil's micropores
+    and macropores only up to their air-filled volume where litter covers part of the surface, the rest going to
+    the litter (SnowPhysMod.F90:414-418); without litter the discharge is not capped by the soil's air-filled volume
+    (SnowPhysMod.F90:421-427).
+  mechanism:Root_Nonstructural_P_Uptake_Feedback: A root population's active H2PO4 uptake capacity is scaled by
+    the lesser of its carbon factor FCUP and its phosphorus feedback factor FPUP (NutUptakeMod.F90:1117-1118); FPUP
+    falls as the root's nonstructural P concentration rises against its nonstructural C and N concentrations (NutUptakeMod.F90:1378-1385).
+    A plant that holds more nonstructural phosphorus takes up less.
+candidates:
+- id: ecosim-001
+  from: parameter:RTFQ
+  relation: controls
+  to: mechanism:Root_Hydraulic_Architecture
+  source:
+  - f90src/Plant_bgc/RootMod.F90:831-838 (Grow2ndRootAxes)
+  - f90src/Plant_bgc/RootMod.F90:841-843 (Grow2ndRootAxes)
+  - f90src/Plant_bgc/RootMod.F90:536 (DiagRootGeometry)
+  - f90src/Plant_bgc/UptakesMod.F90:1316 (CalcPlantHydroResistance)
+  claim: 'RTFQ sets the number of new fine-root axes, (RTFQ + RTFQ^2) times a root length, capped by AMIN1 at the
+    fine-root length over the uptake-tip length (RootMod.F90:831-842), summed per layer into Root2ndXNumL_rpvr (:843).
+    That count divides the fine-root axial resistance to water, together with the effective length per axis (total
+    fine-root length over the count, :536), at UptakesMod.F90:1316: the same resistance the mechanism''s existing
+    controllers ARSRA, RRAD2M and RVSR set. The graph has RTFQ affect RootKond2H2O_pvr directly but not control
+    the mechanism, so RTFQ reaches neither transpiration nor canopy water potential.'
+  prompted_by: 'EcoSIM_Lusignan R2 c01 E2 and c02 E3 at base 3678: RTFQ 2000 cut June-August transpiration 21% and
+    took the grass''s minimum canopy water potential from -32 to -76 MPa (stems 20261017j, 20261017n, 20261020a)'
+  found: 2026-10-20
+  review: accepted
+  review_note: PI, 2026-10-20, reviewed in session; citations verified unchanged at 9136415c
+  source_commit: 0340d71b
+  promoted_from: use_cases/EcoSIM_Lusignan/reports/20261020a_R2_cycle2_spring_levers_carry_rtfq_to_the_rounds_best_fit/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-10-20'
+- id: ecosim-002
+  from: mechanism:Node_Leaf_Phenology
+  relation: affects
+  to: output:ECO_GPP_col
+  source:
+  - f90src/IOutils/PlantInfoMod.F90:528 (ReadPlantProperties)
+  - f90src/Plant_bgc/PlantBranchMod.F90:758-770 (CalcPartitionCoeff)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3289 (ComputRAutoAfEmergence)
+  - f90src/APIs/PlantStateTransferMod.F90:58 (ReceivePlantState)
+  - f90src/IOutils/HistData/HistUpdateColumn.F90:202 (update_hist_columns)
+  claim: The graph routes Node_Leaf_Phenology to CAN_GPP_pft, a history field registered but inactive (status inactive
+    in ecosim_output_info_cb243228.cdl), and not to the scored column GPP. ECO_GPP_col is the within-year cumulative
+    of the sum over plants of GrossCO2Fix_pft (PlantStateTransferMod.F90:58, filled at HistUpdateColumn.F90:202),
+    which accumulates each branch's CO2 fixation (PlantBranchMod.F90:3289). For an evergreen perennial the phenology
+    mechanism sets the leaf-off requirement from VRNXI (PlantInfoMod.F90:528) and with it the onset of leaf remobilization
+    (PlantBranchMod.F90:758-770), which sets how long a branch's leaves keep fixing CO2. The step from a branch's
+    leaves to its CO2F is the canopy photosynthesis the graph already holds as Canopy_Radiative_Transfer -> ECO_GPP_col;
+    this entry asks for the column edge the phenology mechanism currently reaches only through the inactive field.
+  prompted_by: 'EcoSIM_Lusignan R2 c00 E1 and c02 E3 at base 3678: VRNXI 4370 raised December-February GPP by 15.6-17.8
+    gC m-2 per season while kb_network reported VRNXI NOT REACHABLE to ECO_GPP_col (stems 20261017e, 20261017n,
+    20261020a)'
+  found: 2026-10-20
+  review: accepted
+  review_note: PI, 2026-10-20, reviewed in session; citations verified unchanged at 9136415c
+  source_commit: 0340d71b
+  promoted_from: use_cases/EcoSIM_Lusignan/reports/20261020a_R2_cycle2_spring_levers_carry_rtfq_to_the_rounds_best_fit/graph_gap_candidates.yaml#G2
+  promoted_at: '2026-10-20'
+- id: ecosim-003
+  from: mechanism:Microbial_N_P_Mineralization_Immobilization
+  relation: affects
+  to: output:Uptk_NMin_CumYr_FLX_pft
+  source:
+  - f90src/Transport/Nonsalt/InitNoSaltTransportMod.F90:434-435 (StageSoilFluxes)
+  - f90src/Plant_bgc/NutUptakeMod.F90:1255-1256 (UptakeMineralNitrogen)
+  - f90src/Plant_bgc/NutUptakeMod.F90:802-803 (UptakeNH4)
+  claim: 'Microbial N release enters the same soil NH4 and NO3 solution pools the roots draw on: a positive RNut_MicbRelease_vr
+    becomes a solute source in StageSoilFluxes (InitNoSaltTransportMod.F90:434-435), and each root takes the share
+    of the pool above its minimum concentration equal to its share of the previous hour''s total demand (NutUptakeMod.F90:1255-1256,
+    the accessible pool at :802-803). The graph has the mineralization mechanism reach the soil NH4 and NO3 outputs
+    and the root-uptake mechanism reach the plant N outputs, but nothing joins the two, so no microbial parameter
+    reaches the plant''s N uptake.'
+  prompted_by: 'EcoSIM_Lusignan R2 c03 E4 at E3 run 8: VMXO 0.50 and SPOSC 2.0 raised column NH4 9.2% and 9.5% and
+    the grass''s root mineral N uptake 2.2% and 1.2% (stem 20261020f, e4_route.txt)'
+  found: 2026-10-20
+  review: accepted
+  review_note: PI, 2026-10-20, reviewed in session; citations verified unchanged at 9136415c
+  source_commit: 0340d71b
+  promoted_from: use_cases/EcoSIM_Lusignan/reports/20261020b_R2_cycle3_vmxo_lifts_winter_reco_and_the_soil_drains/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-10-20'
+- id: ecosim-004
+  from: parameter:VMXO
+  relation: affects
+  to: output:ECO_GPP_col
+  source:
+  - f90src/Microbial_bgc/Box_Micmodel/AerobicBacteriaMod.F90:160 (AerobicHeteroBactCatabolism)
+  - f90src/Microbial_bgc/Box_Micmodel/AerobicBacteriaMod.F90:204 (AerobicHeteroBactCatabolism)
+  - f90src/Microbial_bgc/Box_Micmodel/MicBGCFGMod.F90:1357 (SolidOMDecomposition)
+  - f90src/Microbial_bgc/Box_Micmodel/MicBGCFGMod.F90:1361-1363 (SolidOMDecomposition)
+  - f90src/Transport/Nonsalt/InitNoSaltTransportMod.F90:434-435 (StageSoilFluxes)
+  - f90src/Plant_bgc/NutUptakeMod.F90:1255-1256 (UptakeMineralNitrogen)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3561-3562 (GrowLeavesOnBranch)
+  - f90src/Plant_bgc/StomatesMod.F90:785 (LiveBranchPhotosynthesis)
+  - f90src/APIs/PlantStateTransferMod.F90:58 (ReceivePlantState)
+  claim: An indirect driver through two mechanisms the graph cannot join (mineralization, then root uptake), entered
+    in the nearest shape it holds. VMXO scales the heterotrophs' DOC oxidation demand (AerobicBacteriaMod.F90:160,
+    :204), whose sum sets the hydrolysis scalar (MicBGCFGMod.F90:1357); hydrolysis of the solid organic matter releases
+    N and P with the C (:1361-1363) into the soil pools the roots share (InitNoSaltTransportMod.F90:434-435, NutUptakeMod.F90:1255-1256).
+    The N taken up builds leaf protein as AMIN1(N route, P route) (PlantBranchMod.F90:3561-3562), leaf protein per
+    leaf area sets the Rubisco surface density (StomatesMod.F90:785), and the branches' CO2 fixation accumulates
+    into the scored column GPP (PlantStateTransferMod.F90:58).
+  prompted_by: 'EcoSIM_Lusignan R2 c03 E4 at E3 run 8: VMXO 0.50 raised annual GPP 1.8%, three-quarters of it through
+    leaf area, with leaf N +2.4%, while kb_network reported VMXO NOT REACHABLE to ECO_GPP_col (stem 20261020f)'
+  found: 2026-10-20
+  review: accepted
+  review_note: PI, 2026-10-20, reviewed in session; citations verified unchanged at 9136415c
+  source_commit: 0340d71b
+  promoted_from: use_cases/EcoSIM_Lusignan/reports/20261020b_R2_cycle3_vmxo_lifts_winter_reco_and_the_soil_drains/graph_gap_candidates.yaml#G2
+  promoted_at: '2026-10-20'
+- id: ecosim-005
+  from: parameter:SPOSC
+  relation: affects
+  to: output:ECO_GPP_col
+  source:
+  - f90src/Microbial_bgc/Box_Micmodel/MicBGCFGMod.F90:1361-1363 (SolidOMDecomposition)
+  - f90src/Transport/Nonsalt/InitNoSaltTransportMod.F90:434-435 (StageSoilFluxes)
+  - f90src/Plant_bgc/NutUptakeMod.F90:1255-1256 (UptakeMineralNitrogen)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3561-3562 (GrowLeavesOnBranch)
+  - f90src/Plant_bgc/StomatesMod.F90:785 (LiveBranchPhotosynthesis)
+  - f90src/APIs/PlantStateTransferMod.F90:58 (ReceivePlantState)
+  claim: 'As G2, one step shorter: SPOSC multiplies the hydrolysis rate of the solid organic matter directly (MicBGCFGMod.F90:1361),
+    which releases N and P with the C (:1362-1363), and from the shared soil pool the chain to the column GPP is
+    G2''s.'
+  prompted_by: 'EcoSIM_Lusignan R2 c03 E4 at E3 run 8: SPOSC 2.0 raised annual GPP 1.6% (summer GPP +13.9 gC m-2)
+    and leaf N 2.2%, while kb_network reported SPOSC NOT REACHABLE to ECO_GPP_col (stem 20261020f)'
+  found: 2026-10-20
+  review: accepted
+  review_note: PI, 2026-10-20, reviewed in session; citations verified unchanged at 9136415c
+  source_commit: 0340d71b
+  promoted_from: use_cases/EcoSIM_Lusignan/reports/20261020b_R2_cycle3_vmxo_lifts_winter_reco_and_the_soil_drains/graph_gap_candidates.yaml#G3
+  promoted_at: '2026-10-20'
+- id: ecosim-006
+  from: mechanism:SOM_Hydrolysis
+  relation: affects
+  to: output:HUMUS_C_col
+  source:
+  - f90src/Microbial_bgc/Box_Micmodel/MicBGCFGMod.F90:1361 (SolidOMDecomposition)
+  - f90src/Microbial_bgc/Box_Micmodel/MicBGCFGMod.F90:1623 (RedistDecompProduct)
+  - f90src/ModelDiags/MicrobialDiagMod.F90:321 (sumHumOMLayL)
+  - f90src/Balances/RedistMod.F90:1292-1299 (SumOMStates)
+  - f90src/IOutils/HistData/HistUpdateColumn.F90:83 (update_hist_columns)
+  claim: 'Hydrolysis debits the solid organic matter of every complex, the humus complex included: the rate is SolidOMAct
+    x AMIN1(0.5, SPOSC(M,K) x scalar) (MicBGCFGMod.F90:1361) and it is subtracted from SolidOM (:1623). The humus
+    total sums the non-litter complexes'' solid organic matter (MicrobialDiagMod.F90:321), accumulated over layers
+    into tHumOM_col (RedistMod.F90:1292-1299) and written as HUMUS_C_col (HistUpdateColumn.F90:83). The graph''s
+    HUMUS_C_col node has no incoming edge, so no parameter of the hydrolysis mechanism (SPOSC, VMXO and the rest)
+    reaches the humus stock.'
+  prompted_by: 'EcoSIM_Lusignan R2 c04 E5 at E4 arm 7: halving the humus complex''s SPOSC row raised humus C in
+    2016 from 3020 to 4634 gC m-2 and slowed the 2006-2016 soil drain 36.6% (stem 20261020i, e5_scores.csv), while
+    kb_network reported SPOSC NOT REACHABLE to the soil stocks (stem 20261020l)'
+  found: 2026-10-20
+  review: accepted
+  review_note: PI, 2026-10-20, reviewed in session; citations verified unchanged at 9136415c
+  source_commit: 0340d71b
+  promoted_from: use_cases/EcoSIM_Lusignan/reports/20261020c_R2_cycle4_the_humus_turnover_carries_the_reco_trend/graph_gap_candidates.yaml#G4
+  promoted_at: '2026-10-20'
+- id: ecosim-007
+  from: mechanism:Microbial_Mortality_Recycling
+  relation: affects
+  to: output:HUMUS_C_col
+  source:
+  - f90src/Microbial_bgc/Box_Micmodel/MicBGCFGMod.F90:3343 (GatherHetertrophAnabolicFlux)
+  - f90src/Microbial_bgc/Box_Micmodel/MicBGCFGMod.F90:3358 (GatherHetertrophAnabolicFlux)
+  - f90src/Microbial_bgc/Box_Micmodel/MicBGCFGMod.F90:1831-1837 (HeterotrophAnabolicUpdate)
+  - f90src/IOutils/HistData/HistUpdateColumn.F90:83 (update_hist_columns)
+  claim: 'Heterotroph mortality returns biomass to humus: the specific mortality rate scales with SPOMC (SPOMX,
+    MicBGCFGMod.F90:3343), a fraction EHUM of the killed biomass not recycled is routed to humus (:3358), and that
+    flux is added to the humus complex''s solid organic matter as protein and carbohydrate (:1831-1837), which HUMUS_C_col
+    reports (HistUpdateColumn.F90:83). The graph has the mortality mechanism reach microbial C and N, RH and net
+    mineralization, but not the humus it feeds.'
+  prompted_by: 'EcoSIM_Lusignan R2 c04 E5 at E4 arm 7: SPOMC_1 0.04 raised humus C in 2016 by 388 gC m-2 and slowed
+    the drain 3.2% (stem 20261020i, e5_scores.csv)'
+  found: 2026-10-20
+  review: accepted
+  review_note: PI, 2026-10-20, reviewed in session; citations verified unchanged at 9136415c
+  source_commit: 0340d71b
+  promoted_from: use_cases/EcoSIM_Lusignan/reports/20261020c_R2_cycle4_the_humus_turnover_carries_the_reco_trend/graph_gap_candidates.yaml#G5
+  promoted_at: '2026-10-20'
+- id: ecosim-008
+  from: mechanism:SOM_Hydrolysis
+  relation: affects
+  to: output:tSoilOrgC_col
+  source:
+  - f90src/Microbial_bgc/Box_Micmodel/MicBGCFGMod.F90:1623 (RedistDecompProduct)
+  - f90src/ModelDiags/MicrobialDiagMod.F90:143 (sumORGMLayL)
+  - f90src/Balances/RedistMod.F90:1271-1275 (SumOMStates)
+  - f90src/IOutils/HistData/HistUpdateColumn.F90:189 (update_hist_columns)
+  claim: The column soil organic C the round's drain is measured on is the per-layer organic matter total (sumORGMLayL,
+    which adds every complex's solid organic matter at MicrobialDiagMod.F90:143), accumulated over layers into tSoilOrgM_col
+    (RedistMod.F90:1271-1275) and written as tSoilOrgC_col (HistUpdateColumn.F90:189); hydrolysis debits that solid
+    organic matter (MicBGCFGMod.F90:1623). The graph's tSoilOrgC_col node has no incoming edge.
+  prompted_by: 'EcoSIM_Lusignan R2 c04 Phase 3 (stem 20261020g): the soil organic C budget, closing within 5 gC
+    every year, attributes the 2006-2016 loss of 127-136 gC m-2 yr-1 to heterotrophic respiration exceeding the
+    post-harvest input, while no parameter in the graph reaches tSoilOrgC_col'
+  found: 2026-10-20
+  review: accepted
+  review_note: PI, 2026-10-20, reviewed in session; citations verified unchanged at 9136415c
+  source_commit: 0340d71b
+  promoted_from: use_cases/EcoSIM_Lusignan/reports/20261020c_R2_cycle4_the_humus_turnover_carries_the_reco_trend/graph_gap_candidates.yaml#G6
+  promoted_at: '2026-10-20'
+- id: ecosim-009
+  from: parameter:VCMX
+  relation: controls
+  to: mechanism:C3_CO2_Compensation_Point
+  source:
+  - f90src/Plant_bgc/StomatesMod.F90:441 (C3Photosynthesis)
+  - f90src/Plant_bgc/StomatesMod.F90:443 (C3Photosynthesis)
+  - f90src/Plant_bgc/StomatesMod.F90:445 (C3Photosynthesis)
+  claim: 'The reference carboxylation activity is VmaxSpecRubCarboxyRef_pft (VCMX) x the mesophyll Rubisco density
+    (:441), scaled by temperature into Vmax4RubiscoCarboxy_node (:443), which is the DENOMINATOR of the compensation
+    point (:445): raising VCMX lowers Gamma.'
+  prompted_by: 'EcoSIM_Lusignan R2 c05: instrumented probes showed the base light-limited (S 0.20-0.27, stem 20261020o),
+    yet VCMX moved grass GPP strongly; gamma_route.py reproduced the measured change through Gamma within 1-3% at
+    VCMX 40, 44, 60 and 69 (stem 20261020u)'
+  found: 2026-10-20
+  review: accepted
+  review_note: PI, 2026-10-20, reviewed in session, with the new node mechanism:C3_CO2_Compensation_Point
+  source_commit: 9136415c
+  promoted_from: use_cases/EcoSIM_Lusignan/reports/20261020d_R2_cycle5_vcmx_acts_through_the_compensation_point/graph_gap_candidates.yaml#G7
+  promoted_at: '2026-10-20'
+- id: ecosim-010
+  from: parameter:VOMX
+  relation: controls
+  to: mechanism:C3_CO2_Compensation_Point
+  source:
+  - f90src/Plant_bgc/StomatesMod.F90:442 (C3Photosynthesis)
+  - f90src/Plant_bgc/StomatesMod.F90:444 (C3Photosynthesis)
+  - f90src/Plant_bgc/StomatesMod.F90:445 (C3Photosynthesis)
+  claim: The reference oxygenation activity is VmaxRubOxyRef_pft (VOMX) x the same Rubisco density (:442), scaled
+    by temperature into VOGRO (:444), which is in the NUMERATOR of the compensation point (:445). The curated seed's
+    VOMX notes already state this; the graph holds no node for it.
+  prompted_by: 'EcoSIM_Lusignan R2 c05: the compensation-point route above, where VOMX sets Gamma with VCMX (stem
+    20261020u)'
+  found: 2026-10-20
+  review: accepted
+  review_note: PI, 2026-10-20, reviewed in session, with the new node mechanism:C3_CO2_Compensation_Point
+  source_commit: 9136415c
+  promoted_from: use_cases/EcoSIM_Lusignan/reports/20261020d_R2_cycle5_vcmx_acts_through_the_compensation_point/graph_gap_candidates.yaml#G8
+  promoted_at: '2026-10-20'
+- id: ecosim-011
+  from: parameter:XKCO2
+  relation: controls
+  to: mechanism:C3_CO2_Compensation_Point
+  source:
+  - f90src/Plant_bgc/StomatesMod.F90:974 (PrepPhotosynthesis)
+  - f90src/Plant_bgc/StomatesMod.F90:445 (C3Photosynthesis)
+  claim: Km4LeafaqCO2_pft = XKCO2 x an Arrhenius factor (:974) multiplies the compensation point's numerator (:445).
+  prompted_by: 'EcoSIM_Lusignan R2 c05: the base''s XKCO2 sits at 39.1 of a 9-40 range, which makes its Gamma factor
+    VOMX x XKCO2 / VCMX 2.2 times the design median (design_points.txt, stem 20261020u)'
+  found: 2026-10-20
+  review: accepted
+  review_note: PI, 2026-10-20, reviewed in session, with the new node mechanism:C3_CO2_Compensation_Point
+  source_commit: 9136415c
+  promoted_from: use_cases/EcoSIM_Lusignan/reports/20261020d_R2_cycle5_vcmx_acts_through_the_compensation_point/graph_gap_candidates.yaml#G9
+  promoted_at: '2026-10-20'
+- id: ecosim-012
+  from: parameter:XKO2
+  relation: controls
+  to: mechanism:C3_CO2_Compensation_Point
+  source:
+  - f90src/Plant_bgc/StomatesMod.F90:975 (PrepPhotosynthesis)
+  - f90src/Plant_bgc/StomatesMod.F90:445 (C3Photosynthesis)
+  claim: Km4RubOxy = XKO2 x an Arrhenius factor (:975) is in the compensation point's denominator (:445).
+  prompted_by: 'EcoSIM_Lusignan R2 c05: the compensation-point route (stem 20261020u); XKO2 was not moved'
+  found: 2026-10-20
+  review: accepted
+  review_note: PI, 2026-10-20, reviewed in session, with the new node mechanism:C3_CO2_Compensation_Point
+  source_commit: 9136415c
+  promoted_from: use_cases/EcoSIM_Lusignan/reports/20261020d_R2_cycle5_vcmx_acts_through_the_compensation_point/graph_gap_candidates.yaml#G10
+  promoted_at: '2026-10-20'
+- id: ecosim-013
+  from: mechanism:C3_CO2_Compensation_Point
+  relation: affects
+  to: output:dCAN_GPP_eLIM_pft
+  source:
+  - f90src/Plant_bgc/PhotoSynsMod.F90:175 (ComputeGPP_C3)
+  - f90src/Plant_bgc/PhotoSynsMod.F90:176 (ComputeGPP_C3)
+  - f90src/Plant_bgc/PhotoSynsMod.F90:178 (ComputeGPP_C3)
+  - f90src/Plant_bgc/PhotoSynsMod.F90:199 (ComputeGPP_C3)
+  - f90src/IOutils/HistData/HistUpdatePlant.F90:136 (update_hist_plants)
+  claim: The light-limited carboxylation efficiency is CBXNX = (C - Gamma) / (ELEC3 x C + 10.5 x Gamma) (:175-176),
+    the light-limited rate EGROX = ETLF x CBXNX (:178), summed over leaves into CH2OLlmt (:199); the history field
+    dCAN_GPP_eLIM_pft is that light-limited rate minus actual fixation (HistUpdatePlant.F90:136). So Gamma, and
+    every parameter setting it, reaches the light-limited limb, which the graph links only to CHL.
+  prompted_by: 'EcoSIM_Lusignan R2 c05 probe 2: VCMX 69 lowered the light-limited share S_SON from 0.203 to 0.112
+    while raising GPP 12.7% (stem 20261020o, e6p_limb_balance.csv)'
+  found: 2026-10-20
+  review: accepted
+  review_note: PI, 2026-10-20, reviewed in session, with the new node mechanism:C3_CO2_Compensation_Point
+  source_commit: 9136415c
+  promoted_from: use_cases/EcoSIM_Lusignan/reports/20261020d_R2_cycle5_vcmx_acts_through_the_compensation_point/graph_gap_candidates.yaml#G11
+  promoted_at: '2026-10-20'
+- id: ecosim-014
+  from: mechanism:C3_CO2_Compensation_Point
+  relation: affects
+  to: output:dCAN_GPP_CLIM_pft
+  source:
+  - f90src/Plant_bgc/PhotoSynsMod.F90:175 (ComputeGPP_C3)
+  - f90src/Plant_bgc/PhotoSynsMod.F90:177 (ComputeGPP_C3)
+  - f90src/Plant_bgc/PhotoSynsMod.F90:198 (ComputeGPP_C3)
+  - f90src/IOutils/HistData/HistUpdatePlant.F90:135 (update_hist_plants)
+  claim: The CO2-limited rate VGROX = Vmax x (C - Gamma) / (C + Km) (:175, :177) also falls as Gamma rises; summed
+    into CH2OClmt (:198), reported as dCAN_GPP_CLIM_pft (HistUpdatePlant.F90:135).
+  prompted_by: 'EcoSIM_Lusignan R2 c05: the compensation-point route (stem 20261020u)'
+  found: 2026-10-20
+  review: accepted
+  review_note: PI, 2026-10-20, reviewed in session, with the new node mechanism:C3_CO2_Compensation_Point
+  source_commit: 9136415c
+  promoted_from: use_cases/EcoSIM_Lusignan/reports/20261020d_R2_cycle5_vcmx_acts_through_the_compensation_point/graph_gap_candidates.yaml#G12
+  promoted_at: '2026-10-20'
+- id: ecosim-015
+  from: parameter:SPOMC
+  relation: controls
+  to: mechanism:SOM_Hydrolysis
+  source:
+  - f90src/Microbial_bgc/Box_Micmodel/MicBGCFGMod.F90:3343 (GatherHetertrophAnabolicFlux)
+  - f90src/Microbial_bgc/Box_Micmodel/MicBGCFGMod.F90:3345 (GatherHetertrophAnabolicFlux)
+  - f90src/Microbial_bgc/Box_Micmodel/MicBGCFGMod.F90:502 (StageBGCEnvironCondition)
+  - f90src/Microbial_bgc/Box_Micmodel/MicBGCFGMod.F90:828 (ActiveMicrobeCatabolism)
+  - f90src/Microbial_bgc/Box_Micmodel/MicBGCFGMod.F90:1357 (SolidOMDecomposition)
+  - f90src/Microbial_bgc/Box_Micmodel/MicBGCFGMod.F90:1361 (SolidOMDecomposition)
+  claim: SPOMC(M) sets the hourly kill fraction SPOMX of live compartment M (:3343), applied to its biomass (:3345);
+    slot 1 is the kinetic compartment, whose C sets the active biomass OMActHeter = kinetic C / FL (:502). The active
+    biomass drives each guild's catabolic activity, summed per complex into ROQC4HeterMicActCmpK (:828), which scales
+    the hydrolysis rate of every solid organic-matter component of that complex, humus included (RHydrolysisScalCmpK
+    at :1357, applied at :1361). At a fixed state, raising SPOMC(1) lowers the active biomass and so the hydrolysis
+    rate, and lowering it raises them. The run-level effect also carries the pool's dynamic response (a lower total
+    microbial pool was measured), so the sign holds for the instantaneous rate, not necessarily for a multi-year
+    mean.
+  prompted_by: 'EcoSIM_Lusignan R2 c06 (E7): SPOMC_1 0.0025 against 0.0257 raised annual heterotrophic respiration
+    by 468 gC m-2 in 1996 and 1,287 summed over 1996-2005, against 1,273 gC m-2 of humus missing by 2006 (stem 20261020z,
+    e7_microbe_trajectory.csv); the graph reached neither HUMUS_C_col nor tSoilOrgC_col from SPOMC (kb_network.md)'
+  found: 2026-10-20
+  review: accepted
+  review_note: 'agent, 2026-10-20, cycle-end review: every citation re-read at 32f5f8c9 (the round binary); the
+    sign and the fixed-state condition are stated in the claim; source gate passed'
+  source_commit: 32f5f8c9
+  promoted_from: use_cases/EcoSIM_Lusignan/reports/20261020e_R2_cycle6_lower_mortality_spends_the_humus_before_the_window/graph_gap_candidates.yaml#G13
+  promoted_at: '2026-10-20'
+- id: ecosim-016
+  from: parameter:SPOMC
+  relation: controls
+  to: mechanism:Heterotroph_Aerobic_Catabolism
+  source:
+  - f90src/Microbial_bgc/Box_Micmodel/MicBGCFGMod.F90:3343 (GatherHetertrophAnabolicFlux)
+  - f90src/Microbial_bgc/Box_Micmodel/MicBGCFGMod.F90:3345 (GatherHetertrophAnabolicFlux)
+  - f90src/Microbial_bgc/Box_Micmodel/MicBGCFGMod.F90:502 (StageBGCEnvironCondition)
+  - f90src/Microbial_bgc/Box_Micmodel/AerobicBacteriaMod.F90:160 (AerobicHeteroBactCatabolism)
+  - f90src/Microbial_bgc/Box_Micmodel/AerobicBacteriaMod.F90:204 (AerobicHeteroBactCatabolism)
+  claim: The kinetic kill set by SPOMC(1) (MicBGCFGMod.F90:3343-3345) controls the active biomass OMActHeter (:502),
+    which is a factor of the aerobic heterotrophs' potential catabolic rate RGOCY = FBiomStoiScalarHeter x OMActHeter
+    x VMXO x GrowthEnvScalHeter (AerobicBacteriaMod.F90:160) and of their activity proxy (:204). At a fixed state,
+    raising SPOMC(1) lowers that rate. The graph already routes VMXO, the other factor of the same product, into
+    this mechanism, while SPOMC's stored edges reach only Microbial_Mortality_Recycling and Microbial_N_P_Mineralization_Immobilization.
+    Cited for the aerobic heterotrophs; the fungal and fermenter guilds carry the same OMActHeter factor in their
+    own rate laws.
+  prompted_by: 'EcoSIM_Lusignan R2 c06 (E7): the first-decade respiration burst at low SPOMC_1 (stem 20261020z)'
+  found: 2026-10-20
+  review: accepted
+  review_note: 'agent, 2026-10-20, cycle-end review: every citation re-read at 32f5f8c9 (the round binary); the
+    sign and the fixed-state condition are stated in the claim; source gate passed'
+  source_commit: 32f5f8c9
+  promoted_from: use_cases/EcoSIM_Lusignan/reports/20261020e_R2_cycle6_lower_mortality_spends_the_humus_before_the_window/graph_gap_candidates.yaml#G14
+  promoted_at: '2026-10-20'
+- id: ecosim-017
+  from: parameter:CNLF
+  relation: controls
+  to: mechanism:Leaf_Area_Expansion
+  source:
+  - f90src/Plant_bgc/GrosubsMod.F90:464 (StagePlantForGrowth)
+  - f90src/Plant_bgc/PlantBranchMod.F90:499 (UpdateBranchAllometry)
+  - f90src/Plant_bgc/PlantBranchMod.F90:517 (UpdateBranchAllometry)
+  - f90src/Plant_bgc/PlantBranchMod.F90:519 (UpdateBranchAllometry)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3240 (ComputRAutoAfEmergence)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3243 (ComputRAutoAfEmergence)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3266 (ComputRAutoAfEmergence)
+  - f90src/Plant_bgc/PlantBranchMod.F90:384 (BranchBiomAllocate)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3580 (GrowLeavesOnBranch)
+  claim: The leaf N:C ceiling enters as rNCLeaf_pft in CNLFW (GrosubsMod.F90:464), weighted by the leaf-sheath litter
+    fractions, and sets CNLFB after emergence (PlantBranchMod.F90:499); CNLFM and CNLFX scale with it (:517, :519).
+    Both sit in the denominator of the nitrogen limit on growth respiration, RFN1 = ZPOOLB*YCO2Gro_brch/(CNSHX+CNLFM+CNLFX*CNPG)
+    (:3240), which AMIN1 takes with the phosphorus limit and the carbon supply (:3243); the carbon used for growth
+    RNonstC4Groth_brch follows (:3266), leaf carbon growth is a fixed share of it (:384), and leaf area grows in
+    proportion to leaf carbon growth (:3580). Raising CNLF therefore lowers leaf area expansion WHEN nitrogen is
+    the binding limit (RFN1 the AMIN1 minimum); where carbon or phosphorus binds, CNLF does not enter the growth
+    rate.
+  prompted_by: 'EcoSIM_Lusignan R2 c07 (E8): CNLF_1 0.157 -> 0.200 at E7 arm 3 lowered leaf C 1.8-3.4 gC m-2 and
+    LAI 0.14-0.26 by season while shoot nonstructural C rose 2.9-9.8 gC m-2 (stem 20261020zc, e8_scores.csv); the
+    graph reaches LEAF_C_pft from CNLF but neither ECO_LAI_col nor Leaf_Area_Expansion (stem 20261020zd, kb_network.md)'
+  found: 2026-10-20
+  review: accepted
+  review_note: 'agent, 2026-10-20, cycle-end review: every citation re-read at 32f5f8c9 (the round binary), each
+    routine named by graph_gaps.py annotate; the condition (nitrogen the binding AMIN1 limit for G15, the nonstructural
+    N pool not capping assimilation for G16) is stated in the claim; source gate passed'
+  source_commit: 32f5f8c9
+  promoted_from: use_cases/EcoSIM_Lusignan/reports/20261020f_R2_cycle7_cnlf_up_trims_the_autumn_excess_through_leaf_area/graph_gap_candidates.yaml#G15
+  promoted_at: '2026-10-20'
+- id: ecosim-018
+  from: parameter:CNLF
+  relation: controls
+  to: mechanism:Plant_Autotrophic_Respiration
+  source:
+  - f90src/Plant_bgc/GrosubsMod.F90:464 (StagePlantForGrowth)
+  - f90src/Plant_bgc/PlantBranchMod.F90:499 (UpdateBranchAllometry)
+  - f90src/Plant_bgc/PlantBranchMod.F90:517 (UpdateBranchAllometry)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3267 (ComputRAutoAfEmergence)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3269 (ComputRAutoAfEmergence)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3288 (ComputRAutoAfEmergence)
+  claim: The nitrogen consumed for branch growth is CanopyNonstElm4Gros(ielmn) = min(nonstructural N, RNonstC4Groth_brch*(CNSHX+CNLFM+CNLFX*CNPG))
+    (:3267), with CNLFM proportional to CNLFB (:517), which is CNLFW (:499), the leaf N:C ceiling rNCLeaf_pft weighted
+    by the leaf-sheath litter fractions (GrosubsMod.F90:464). Its assimilation costs respiration, RCO2NonstC4Nassim_brch
+    = AZMAX1(1.70*N - 0.025*CH2O) (:3269), which enters the branch's autotrophic respiration Rauto_brch (:3288).
+    At a fixed carbon growth rate, raising CNLF raises the nitrogen assimilated per gram of growth and so this respiration
+    term, until the nonstructural N pool caps it. The graph routes CNLF to AUTO_RESP_pft through Prescribed_Tissue_Stoichiometry
+    but not to the mechanism that carries ECO_RA_col.
+  prompted_by: 'EcoSIM_Lusignan R2 c07 (E8): CNLF_1 0.200 raised summer autotrophic respiration 2.9 gC m-2 while
+    lowering it 4.1 in spring (stem 20261020zc, e8_scores.csv); the graph reaches no ecosystem respiration from
+    CNLF within three edges (stem 20261020zd, kb_network.md)'
+  found: 2026-10-20
+  review: accepted
+  review_note: 'agent, 2026-10-20, cycle-end review: every citation re-read at 32f5f8c9 (the round binary), each
+    routine named by graph_gaps.py annotate; the condition (nitrogen the binding AMIN1 limit for G15, the nonstructural
+    N pool not capping assimilation for G16) is stated in the claim; source gate passed'
+  source_commit: 32f5f8c9
+  promoted_from: use_cases/EcoSIM_Lusignan/reports/20261020f_R2_cycle7_cnlf_up_trims_the_autumn_excess_through_leaf_area/graph_gap_candidates.yaml#G16
+  promoted_at: '2026-10-20'
+- id: ecosim-019
+  from: mechanism:Leaf_Protein_Colimitation
+  relation: affects
+  to: output:ECO_GPP_col
+  source:
+  - f90src/Plant_bgc/PlantBranchMod.F90:3561 (GrowLeavesOnBranch)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3562 (GrowLeavesOnBranch)
+  - f90src/Plant_bgc/StomatesMod.F90:146 (PhotosynsDiag)
+  - f90src/Plant_bgc/StomatesMod.F90:148 (PhotosynsDiag)
+  - f90src/Plant_bgc/StomatesMod.F90:422 (C3Photosynthesis)
+  - f90src/Plant_bgc/StomatesMod.F90:441 (C3Photosynthesis)
+  - f90src/APIs/PlantStateTransferMod.F90:58 (ReceivePlantState)
+  claim: New leaf protein carbon is the lesser of the hour's leaf growth N and P each times its protein ratio (PlantBranchMod.F90:3561-3562).
+    For a C3 plant, Rubisco carbon is leaf protein carbon times the Rubisco share of protein, and the branch's reference
+    carboxylation capacity sums the specific activity times that Rubisco (StomatesMod.F90:146, :148); per node the
+    Rubisco surface density is the same share of the protein surface density (:422) and sets the node's reference
+    Vcmax (:441). The PFT's gross fixation then accumulates into the column GPP that the case scores (PlantStateTransferMod.F90:58).
+    More leaf protein per unit leaf area therefore raises column GPP through carboxylation capacity. The graph carries
+    this mechanism to CAN_GPP_pft only. Holds for the C3 path; the C4 path forms bundle-sheath Rubisco from the
+    same protein at StomatesMod.F90:128.
+  prompted_by: 'EcoSIM_Lusignan R2 c08 (E9): RMOM 0.018 at E8 arm 5 raised leaf N in 11 of 12 months (up to 3.25%)
+    and GPP in 11 of 12 (up to 2.53%), both 0.2-0.3% lower in June, alongside net N mineralisation and plant N uptake
+    (stem 20261020zh, e9_monthly_route.txt); the graph reaches no GPP output from RMOM within three edges (stem
+    20261020ze, kb_network.md)'
+  found: 2026-10-20
+  review: accepted
+  review_note: 'agent, 2026-10-20, cycle-end review: every citation re-read at 32f5f8c9 (the round binary), each
+    routine named by graph_gaps.py annotate; the condition (the C3 path; C4 forms bundle-sheath Rubisco at StomatesMod.F90:128)
+    is stated in the claim'
+  source_commit: 32f5f8c9
+  promoted_from: use_cases/EcoSIM_Lusignan/reports/20261020g_R2_cycle8_vcmx_settles_at_46_and_rmom_works_through_the_microbial_pool/graph_gap_candidates.yaml#G17
+  promoted_at: '2026-10-20'
+- id: ecosim-020
+  from: parameter:RMOM
+  relation: controls
+  to: mechanism:Heterotroph_Aerobic_Catabolism
+  source:
+  - f90src/Microbial_bgc/Box_Micmodel/MicrobMathFuncMod.F90:578 (CalcRespMaintHeter)
+  - f90src/Microbial_bgc/Box_Micmodel/MicrobMathFuncMod.F90:580 (CalcRespMaintHeter)
+  - f90src/Microbial_bgc/Box_Micmodel/MicrobMathFuncMod.F90:581 (CalcRespMaintHeter)
+  - f90src/Microbial_bgc/Box_Micmodel/MicBGCFGMod.F90:3035 (GatherHeterotrophRespiration)
+  - f90src/Microbial_bgc/Box_Micmodel/MicBGCFGMod.F90:3235 (GatherHetertrophAnabolicFlux)
+  - f90src/Microbial_bgc/Box_Micmodel/MicBGCFGMod.F90:3237 (GatherHetertrophAnabolicFlux)
+  - f90src/Microbial_bgc/Box_Micmodel/MicBGCFGMod.F90:502 (StageBGCEnvironCondition)
+  claim: Heterotroph maintenance demand is microbial N times RMOM times the temperature and pH scalars, for the
+    kinetic and structural compartments (MicrobMathFuncMod.F90:578, :580-581), and growth respiration is what gross
+    respiration leaves after it (MicBGCFGMod.F90:3035). Maintenance earns no growth-associated substrate uptake
+    while growth respiration earns uptake divided by its respiration fraction (MicBGCFGMod.F90:3235, :3237), so
+    a higher RMOM leaves less substrate taken into biomass and a smaller pool. Active heterotrophic biomass is the
+    kinetic biomass carbon over its target fraction (MicBGCFGMod.F90:502), the quantity aerobic catabolism scales
+    with. RMOM therefore controls catabolism through the size of the pool, inversely, beside its direct route through
+    maintenance respiration, which the graph already holds.
+  prompted_by: 'EcoSIM_Lusignan R2 c08 (E9): RMOM 0.018 and 0.010 at E8 arm 5 kept the microbial pool 18.8-28.7%
+    and about 2 to 2.5 times that larger in every month and raised heterotrophic respiration from 1997 on, while
+    0.034 reversed both (stems 20261020zg e9_scores.csv, 20261020zh e9_monthly_route.txt and e9_microbe_trajectory.txt)'
+  found: 2026-10-20
+  review: accepted
+  review_note: 'agent, 2026-10-20, cycle-end review: every citation re-read at 32f5f8c9 (the round binary), each
+    routine named by graph_gaps.py annotate; the edge is inverse (a higher RMOM, a smaller pool) and acts beside
+    the stored maintenance-respiration route, both stated in the claim'
+  source_commit: 32f5f8c9
+  promoted_from: use_cases/EcoSIM_Lusignan/reports/20261020g_R2_cycle8_vcmx_settles_at_46_and_rmom_works_through_the_microbial_pool/graph_gap_candidates.yaml#G18
+  promoted_at: '2026-10-20'
+- id: ecosim-021
+  from: mechanism:Canopy_Radiative_Transfer
+  relation: affects
+  to: output:EVAPGrnd_col
+  source:
+  - f90src/Plant_bgc/SurfaceRadiationMod.F90:543 (SurfaceRadiation)
+  - f90src/Plant_bgc/SurfaceRadiationMod.F90:553 (SurfaceRadiation)
+  - f90src/Plant_bgc/SurfaceRadiationMod.F90:567 (SurfaceRadiation)
+  - f90src/HydroTherm/SurfPhys/SurfPhysMod.F90:314 (Radiation2Surface)
+  - f90src/HydroTherm/SurfPhys/SurfPhysMod.F90:1096 (AccumWaterVaporHeatFluxesM)
+  - f90src/IOutils/HistData/HistUpdateColumn.F90:271 (update_hist_columns)
+  claim: When the column carries leaf or stem area, the shortwave reaching the ground is what the multi-layer canopy
+    radiation transfer passes through the leaf, stem and dead-surface area profiles (SurfaceRadiationMod.F90:543,
+    :553), and the column's ground shortwave is that flux times the surface area (:567). It enters the ground-surface
+    energy balance as the scaled radiation to the ground (SurfPhysMod.F90:314), whose vapour exchange accumulates
+    into the ground vapour flux (:1096) that the history writes as EVAPGrnd_col (HistUpdateColumn.F90:271). Less
+    leaf area therefore sends more shortwave to the ground and raises ground evaporation. The graph carries the
+    canopy transfer to GPP and leaf-area outputs and the ground radiation balance to EVAPGrnd_col, with no edge
+    between them. Holds when the column has canopy area and the radiation test switch is off; with no canopy the
+    ground takes the full direct and diffuse beam (:556-563).
+  prompted_by: 'EcoSIM_Lusignan R2 c09 (E10): CNLF_1 0.245 at E9 arm 2 lowered autumn leaf area from 2.81 to 2.63
+    and canopy interception and transpiration by 0.015-0.027 mm per day by season, while ground evaporation rose
+    0.020-0.038, so total ET moved at most 0.004 mm per day (stem 20261020zl, et_component_summary_e10.txt); the
+    graph reaches no ET output from leaf area through the ground within three edges'
+  found: 2026-10-20
+  review: accepted
+  review_note: 'agent, 2026-10-20, cycle-end review: every citation re-read at 32f5f8c9 (the round binary) in the
+    worktree that built it; the conditions (canopy area present, radiation test switch off) are stated in the claim;
+    the edge is inverse in leaf area (less canopy, more ground evaporation)'
+  source_commit: 32f5f8c9
+  promoted_from: use_cases/EcoSIM_Lusignan/reports/20261020h_R2_cycle9_cnlf_past_its_bound_hands_its_et_to_the_ground/graph_gap_candidates.yaml#G19
+  promoted_at: '2026-10-20'
+- id: ecosim-022
+  from: mechanism:Leaf_Area_Expansion
+  relation: affects
+  to: output:EVAPGrnd_col
+  source:
+  - f90src/Plant_bgc/PlantBranchMod.F90:3580 (GrowLeavesOnBranch)
+  - f90src/Plant_bgc/PlantBranchMod.F90:1891 (AllocateLeaf2CanopyLayers)
+  - f90src/Plant_bgc/PlantBranchMod.F90:2025 (LeafClassAllocation)
+  - f90src/Plant_bgc/SurfaceRadiationMod.F90:422 (SummarizeLeafStemAreaProfile)
+  - f90src/Plant_bgc/SurfaceRadiationMod.F90:553 (SurfaceRadiation)
+  - f90src/Plant_bgc/SurfaceRadiationMod.F90:567 (SurfaceRadiation)
+  - f90src/HydroTherm/SurfPhys/SurfPhysMod.F90:314 (Radiation2Surface)
+  claim: 'The leaf area each node grows (PlantBranchMod.F90:3580) is distributed over the canopy layers (:1891)
+    and split into leaf-inclination classes and azimuth sectors (:2025); the column''s live leaf-area profile is
+    the sum of those (SurfaceRadiationMod.F90:422), the multi-layer canopy radiation transfer takes that profile
+    as its leaf area (:553), and what it lets through is the ground shortwave (:567) that drives the ground-surface
+    energy balance (SurfPhysMod.F90:314) and so ground evaporation (G19 carries the rest of that chain to EVAPGrnd_col).
+    Less leaf area therefore raises ground evaporation: the edge is inverse. Holds on the multi-layer path, with
+    the radiation test switch off.'
+  prompted_by: 'EcoSIM_Lusignan R2 c09 (E10): CNLF_1 0.245 lowered autumn leaf area 6% below the base while ground
+    evaporation rose by about what the canopy saved (stem 20261020zl, et_component_summary_e10.txt); the graph carries
+    leaf-area expansion to leaf-area and GPP outputs but not to the ground'
+  found: 2026-10-20
+  review: accepted
+  review_note: 'agent, 2026-10-20, cycle-end review: every citation re-read at 32f5f8c9 (the round binary) in the
+    worktree that built it; the edge is inverse and holds on the multi-layer path (radiation test switch off), both
+    stated in the claim'
+  source_commit: 32f5f8c9
+  promoted_from: use_cases/EcoSIM_Lusignan/reports/20261020h_R2_cycle9_cnlf_past_its_bound_hands_its_et_to_the_ground/graph_gap_candidates.yaml#G20
+  promoted_at: '2026-10-20'
+- id: ecosim-023
+  from: mechanism:Leaf_Area_Expansion
+  relation: affects
+  to: output:QVegEvap_col
+  source:
+  - f90src/Plant_bgc/PlantBranchMod.F90:3580 (GrowLeavesOnBranch)
+  - f90src/Plant_bgc/SurfaceRadiationMod.F90:392 (SummarizeLeafStemAreaProfile)
+  - f90src/HydroTherm/CanopyPhys/CanopyHydroMod.F90:19
+  - f90src/IOutils/PlantInfoMod.F90:555 (ReadPlantTraitsNC)
+  - f90src/HydroTherm/CanopyPhys/CanopyHydroMod.F90:57 (CanopyInterceptPrecip)
+  - f90src/HydroTherm/CanopyPhys/CanopyHydroMod.F90:63 (CanopyInterceptPrecip)
+  - f90src/Plant_bgc/UptakesMod.F90:877 (CanopyEnergyH2OIter_func)
+  - f90src/Plant_bgc/ExtractsMod.F90:410 (ExtractCanopyFluxes)
+  - f90src/IOutils/HistData/HistUpdateColumn.F90:273 (update_hist_columns)
+  claim: The leaf area each node grows (PlantBranchMod.F90:3580) is summed with the stalk area into each PFT's live
+    leaf-and-stalk area (SurfaceRadiationMod.F90:392). A PFT's rain-holding capacity is a compiled retention per
+    unit of that area, FoliarWatRetcap (CanopyHydroMod.F90:19), indexed by the plant file's root-profile flag IGTYP
+    (PlantInfoMod.F90:555) and 2.5E-4 m at Lusignan's IGTYP 1, times the area (:57), and rain is intercepted up
+    to the capacity left unfilled (:63). Evaporation from the canopy surface is capped at the water held there (UptakesMod.F90:877),
+    summed over PFTs into the column canopy evaporation (ExtractsMod.F90:410) and written as QVegEvap_col (HistUpdateColumn.F90:273).
+    Less leaf area therefore holds less rain and evaporates less of it; the edge is direct. It binds when rain fills
+    the capacity and evaporative demand exceeds the water held, as in a wet winter; snow is not intercepted (CanopyHydroMod.F90:48).
+    The graph holds Canopy_Interception_Evaporation to QVegEvap_col and nothing from leaf area to either.
+  prompted_by: 'EcoSIM_Lusignan R2 c10 (E11): SLA1_1 0.0115 and 0.0085 at E10 arm 5 lowered spring leaf area from
+    4.35 to 3.32 and 2.46 and winter canopy interception evaporation by 0.019 and 0.060 mm per day while winter
+    ground evaporation rose only 0.006 and 0.011, taking winter ET from -18.8% to -20.7% and -28.3% of its target
+    (stem 20261020zp, et_component_summary_e11.txt); the graph reaches neither QVegEvap_col nor EVAPGrnd_col from
+    SLA1 within three edges'
+  found: 2026-10-21
+  review: accepted
+  review_note: 'agent, 2026-10-21, cycle-end review: every citation re-read at 32f5f8c9 (the round binary) in the
+    worktree that built it, with each enclosing routine read from the source; the binding condition (capacity-limited,
+    rain not snow) is stated in the claim; the edge is direct in leaf area'
+  source_commit: 32f5f8c9
+  promoted_from: use_cases/EcoSIM_Lusignan/reports/20261020k_R2_cycle10_sla1_down_lifts_the_first_gpp_peak_and_costs_winter_et/graph_gap_candidates.yaml#G21
+  promoted_at: '2026-10-21'
+- id: ecosim-024
+  from: mechanism:Demand_Proportional_Phosphate_Share
+  relation: affects
+  to: output:UPTK_PO4_FLX_pft
+  source:
+  - f90src/Plant_bgc/NutUptakeMod.F90:449-453 (UptakeMineralPhosporhus)
+  - f90src/Plant_bgc/NutUptakeMod.F90:1136 (UptakeH2PO4)
+  claim: A plant type's phosphate uptake is capped at its demand share of each soil layer's H2PO4 pool, so it falls
+    when another population's demand rises on the same pool. FPO4X is the population's previous-hour demand over
+    the layer's summed demand, floored at FracMinRoot4Uptake_rpvr, when the layer's summed demand is above ZEROS
+    (NutUptakeMod.F90:449-453); otherwise it takes FracPRoot4Uptake. UptakeH2PO4 then caps uptake at FPO4X times
+    the pool above the population's minimum concentration (NutUptakeMod.F90:1136). The edge holds per soil layer
+    and per root population.
+  prompted_by: 'EcoSIM_Kougarok R1 c00: removing the cool recycled forcing years from the spin-up raised the lichen''s
+    2016 phosphorus uptake 1.727 to 2.212 times while the graminoid''s fell to 0.129 to 0.402 of V0''s on a total
+    that changed by 1.094 to 1.314 (stems 20261126a, 20261126e)'
+  found: 2026-11-26
+  review: accepted
+  review_note: 'Reviewed by the agent at the end of cycle 0 (2026-11-26): NutUptakeMod.F90 lines 446-454 and 1133-1138
+    reread at commit 32f5f8c9 in the model checkout; line 450 sets FPO4X to AMAX1(FracMinRoot4Uptake_rpvr, RootH2PO4DmndSoilPrev_pvr/RH2PO4EcoDmndSoilPrev_vr(L))
+    when the layer''s demand exceeds ZEROS, and line 1136 caps H2POX at FPO4X times the pool above H2POM. The condition
+    (the layer''s summed demand above ZEROS) is stated in the claim.'
+  source_commit: 32f5f8c9
+  promoted_from: use_cases/EcoSIM_Kougarok/reports/20261126a_R1_c00_Cycle_Report_The_Lichen_Takes_The_Phosphorus/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-11-26'
+- id: ecosim-025
+  from: mechanism:Snowmelt_Infiltration_Limit
+  relation: affects
+  to: output:SNOWPACK_col
+  source:
+  - f90src/HydroTherm/SnowPhys/SnowPhysMod.F90:414-418 (SnowPackIterationMM)
+  - f90src/HydroTherm/SnowPhys/SnowPhysMod.F90:293 (SnowPackIterationMM)
+  claim: 'Where litter covers part of the surface (FracSurfByLitR_col above ZEROL), the meltwater the lowest snow
+    layer discharges enters the top soil''s micropores and macropores only up to their air-filled volume times the
+    time step, and the remainder goes to the litter (SnowPhysMod.F90:414-418). The layer also keeps liquid water
+    equal to 0.05 of its dry snow (SnowPhysMod.F90:293). Either way the discharge leaves the layer: what a frozen,
+    saturated top soil cannot take goes to the litter. The condition is a litter-covered surface; without litter
+    the flow is not capped by the soil''s air-filled volume.'
+  prompted_by: 'EcoSIM_Kougarok R1 c00: 177 of 940 Morris cases keep a snowpack through five or more summers from
+    1942; in the June 1942 melt their water table stayed at the surface and the pack''s density climbed to 920-924
+    kg m-3 (stems 20261126c, 20261126d)'
+  found: 2026-11-26
+  review: rejected
+  review_note: 'Reviewed by the agent at the end of cycle 0 (2026-11-26): SnowPhysMod.F90 lines 280-305 and 400-427
+    reread at commit 32f5f8c9; lines 414-415 cap WatFlowSno2MicP and WatFlowSno2MacP at VLairMicP1_vr and VLairMacP1_vr
+    times dts_wat inside the branch FracSurfByLitR_col > ZEROL, line 418 sends the rest to the litter, and the else
+    branch (lines 421-427) applies no air-volume cap. Rejected at the self-review of 2026-11-26 (log 20261126m):
+    the cap only divides the lowest layer''s discharge between the top soil and the litter (line 418 gives the litter
+    WatFloInSnoMax minus the soil''s share), so these lines give no route by which a full top soil keeps water in
+    the pack, and the edge to SNOWPACK_col is not supported. What turns the buried columns'' pack to ice is open
+    (board task T26).'
+  source_commit: 32f5f8c9
+  promoted_from: use_cases/EcoSIM_Kougarok/reports/20261126a_R1_c00_Cycle_Report_The_Lichen_Takes_The_Phosphorus/graph_gap_candidates.yaml#G2
+  promoted_at: '2026-11-26'
+- id: ecosim-026
+  from: mechanism:Plant_Autotrophic_Respiration
+  relation: affects
+  to: output:SHOOT_NONSTC_pft
+  source:
+  - f90src/Plant_bgc/PlantBranchMod.F90:3191-3192 (ComputRAutoAfEmergence)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3205 (ComputRAutoAfEmergence)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3220-3222 (ComputRAutoAfEmergence)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3270 (ComputRAutoAfEmergence)
+  - f90src/Plant_bgc/PlantBranchMod.F90:887 (UpdatePhotosynthates)
+  - f90src/Plant_bgc/PlantPhenolMod.F90:466 (StagePlantPhenology)
+  - f90src/IOutils/HistData/HistUpdatePlant.F90:130 (update_hist_plants)
+  claim: A branch's autotrophic respiration is paid from its nonstructural carbon, the reserve SHOOT_NONSTC_pft
+    reports. After emergence, respiration from the reserve is VMXC times the branch's nonstructural carbon times
+    the temperature, CNPG and water terms (PlantBranchMod.F90:3191-3192), maintenance is RmSpecPlant times TFN5
+    times the shoot's structural N mass (:3205), and the shortfall of the first against the second, RMxess_brch,
+    drives remobilization and senescence (:3220-3222). The carbon spent, the lesser of maintenance and supply plus
+    growth and N-assimilation respiration (:3270), is subtracted from the branch's nonstructural carbon (:887);
+    the branches are summed per plant type (PlantPhenolMod.F90:466) and that sum is SHOOT_NONSTC_pft (HistUpdatePlant.F90:130).
+    Before emergence the same form applies with the top root layer's temperature function (PlantBranchMod.F90:3395).
+  prompted_by: 'EcoSIM_Kougarok R1 c02: raising the moss''s leaf P:C ceiling tripled its 1950-1957 reserve (median
+    4.194 against 1.377) and delayed its first production stop from 1959 to 1967, each stop with leaves standing
+    and the reserve drained (stems 20261126x, 20261126z)'
+  found: 2026-11-26
+  review: accepted
+  review_note: 'Reviewed by the agent at the end of cycle 2 (2026-11-26): every cited line reread at commit 32f5f8c9
+    in the model checkout. ComputRAutoAfEmergence sets RCO2NonstC_brch from VMXC times the branch''s nonstructural
+    carbon (3191-3192), RCO2Maint_brch from RmSpecPlant times TFN5 times ShootStructN_brch (3205), RMxess_brch as
+    the shortfall (3220-3222) and the carbon spent (3270); UpdatePhotosynthates subtracts it from CanopyNonstElms_brch
+    (887); StagePlantPhenology sums the branches (PlantPhenolMod.F90:466) and update_hist_plants writes the sum
+    to SHOOT_NONSTC_pft (HistUpdatePlant.F90:130). The condition (after emergence; before it the same form with
+    the root layer''s temperature function, PlantBranchMod.F90:3395) is stated in the claim.'
+  source_commit: 32f5f8c9
+  promoted_from: use_cases/EcoSIM_Kougarok/reports/20261126c_R1_c02_Cycle_Report_The_Graminoids_Gate_Opens_And_The_Moss_Still_Busts/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-11-26'
+- id: ecosim-027
+  from: parameter:CPLF
+  relation: controls
+  to: mechanism:Plant_Autotrophic_Respiration
+  source:
+  - f90src/IOutils/PlantInfoMod.F90:1838 (ReadPlantTraitTable)
+  - f90src/Plant_bgc/GrosubsMod.F90:465 (StagePlantForGrowth)
+  - f90src/Plant_bgc/PlantBranchMod.F90:501 (UpdateBranchAllometry)
+  - f90src/Plant_bgc/PlantBranchMod.F90:518 (UpdateBranchAllometry)
+  - f90src/Plant_bgc/PlantBranchMod.F90:520 (UpdateBranchAllometry)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3241 (ComputRAutoAfEmergence)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3242 (ComputRAutoAfEmergence)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3243 (ComputRAutoAfEmergence)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3288 (ComputRAutoAfEmergence)
+  claim: The leaf P:C ceiling is read as CPLF into rPCLeaf_tab (PlantInfoMod.F90:1838) and enters CPLFW weighted
+    by the leaf-sheath litter fractions (GrosubsMod.F90:465), which sets CPLFB after emergence (PlantBranchMod.F90:501);
+    the leaf phosphorus cost of growth, CPLFM and CPLFX, scales with it (:518, :520). Both sit in the denominator
+    of the phosphorus limit on growth respiration, RFP1 = PPOOLB*YCO2Gro_brch/(CPSHX+CPLFM+CPLFX*CNPG) (:3241),
+    which AMIN1 takes with the nitrogen limit and then with the carbon supply (:3242-3243); the result, RgroCO2_ltd,
+    is the growth term of the branch's autotrophic respiration Rauto_brch (:3288). Lowering CPLF therefore raises
+    growth respiration per gram of nonstructural phosphorus WHEN phosphorus is the binding limit (RFP1 the AMIN1
+    minimum); where nitrogen or carbon binds, CPLF does not enter growth respiration. The P analogue of ecosim-017's
+    nitrogen limit.
+  prompted_by: 'EcoSIM_Kougarok R1 c03: lowering CPLF_1 from 0.00476 to 0.00381 took the evergreen from dead by
+    1956 (case 360) to the ensemble''s one persistent stand (case 361), and four Morris falls of CPLF_1 brought
+    it alive into 1955 (stems 20261126za, 20261126zb, trajectory_steps_c03i1.txt and skiptest_summary_c03i1.txt);
+    the graph rag/graphs/ecosim-cb243228.json holds no edge from CPLF to Plant_Autotrophic_Respiration'
+  found: 2026-11-27
+  review: accepted
+  review_note: 'agent, 2026-11-27, cycle-end review: every citation re-read at 32f5f8c9 (the round binary); the
+    condition (phosphorus the binding AMIN1 limit, after emergence; before emergence the same form runs in ComputRAutoB4Emergence
+    at :3438) is stated in the claim'
+  source_commit: 32f5f8c9
+  promoted_from: use_cases/EcoSIM_Kougarok/reports/20261127b_R1_c03_Cycle_Report_The_Evergreens_Two_Leaf_Ceilings_Work_Only_Together/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-11-27'
+- id: ecosim-028
+  from: parameter:CPLF
+  relation: controls
+  to: mechanism:Leaf_Area_Expansion
+  source:
+  - f90src/Plant_bgc/GrosubsMod.F90:465 (StagePlantForGrowth)
+  - f90src/Plant_bgc/PlantBranchMod.F90:501 (UpdateBranchAllometry)
+  - f90src/Plant_bgc/PlantBranchMod.F90:518 (UpdateBranchAllometry)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3241 (ComputRAutoAfEmergence)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3243 (ComputRAutoAfEmergence)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3266 (ComputRAutoAfEmergence)
+  - f90src/Plant_bgc/PlantBranchMod.F90:384 (BranchBiomAllocate)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3580 (GrowLeavesOnBranch)
+  claim: Through the same phosphorus limit (CPLFW at GrosubsMod.F90:465, CPLFB at PlantBranchMod.F90:501, CPLFM
+    at :518, RFP1 at :3241, the carbon-limited minimum RgroCO2_ltd at :3243), the carbon used for growth is RNonstC4Groth_brch
+    = RgroCO2_ltd/YCO2Gro_brch (:3266), leaf carbon growth is a fixed share of it (:384), and leaf area grows in
+    proportion to leaf carbon growth (:3580). Lowering CPLF therefore raises leaf area expansion per gram of nonstructural
+    phosphorus WHEN phosphorus is the binding limit; where nitrogen or carbon binds, CPLF does not enter the growth
+    rate. The P analogue of ecosim-017.
+  prompted_by: 'EcoSIM_Kougarok R1 c03: the same Morris step (case 360 to 361) and skip-test (stems 20261126za,
+    20261126zb); the graph rag/graphs/ecosim-cb243228.json reaches LEAF_C_pft from CPLF directly and holds no edge
+    from CPLF to Leaf_Area_Expansion'
+  found: 2026-11-27
+  review: accepted
+  review_note: 'agent, 2026-11-27, cycle-end review: every citation re-read at 32f5f8c9 (the round binary); the
+    condition (phosphorus the binding AMIN1 limit, after emergence) is stated in the claim'
+  source_commit: 32f5f8c9
+  promoted_from: use_cases/EcoSIM_Kougarok/reports/20261127b_R1_c03_Cycle_Report_The_Evergreens_Two_Leaf_Ceilings_Work_Only_Together/graph_gap_candidates.yaml#G2
+  promoted_at: '2026-11-27'
+- id: ecosim-029
+  from: parameter:CHL
+  relation: depends_on
+  to: parameter:CNLF
+  source:
+  - f90src/Plant_bgc/StomatesMod.F90:423 (C3Photosynthesis)
+  - f90src/Plant_bgc/StomatesMod.F90:461 (C3Photosynthesis)
+  - f90src/Plant_bgc/StomatesMod.F90:462 (C3Photosynthesis)
+  - f90src/Plant_bgc/StomatesMod.F90:324 (C3FixCO2)
+  - f90src/Plant_bgc/PlantBranchMod.F90:392 (BranchBiomAllocate)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3561 (GrowLeavesOnBranch)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3562 (GrowLeavesOnBranch)
+  claim: In C3 photosynthesis the chlorophyll share CHL (LeafProtein2Chl_pft) sets chlorophyll density as a share
+    of the leaf's protein per area, MesophyllChlDensity = CHL x ProteinCLeafAreaDensity / 3.5 (StomatesMod.F90:423),
+    from which the light-saturated electron transport and the light-limited carboxylation follow (:461-462); the
+    C3 rate is the lesser of the CO2-limited Rubisco rate and that light-limited rate (:324). Leaf protein accumulates
+    at the lesser of an N route and a P route (PlantBranchMod.F90:3561-3562), the N route being new leaf N per gram
+    of leaf carbon, CNLFB x (ZPLFM + ZPLFD x CNPG), CNLFB set by CNLF after emergence (:392). So the effect of CHL
+    on gross fixation scales with the protein the CNLF route allows WHEN nitrogen is the lesser route and the light
+    limb binds. Holds in the C3 branch (ICTYP 3); the C4 branch uses a different form (:564, :620).
+  prompted_by: 'EcoSIM_Kougarok R1 c04: raising CHL_1 from 0.16 to 0.20 on base 377 delayed the evergreen''s collapse
+    by one year (V2), while on the balanced leaf of V1 the same step added 5 % (V3 98.47 against V1 93.83 gC m-2);
+    stems 20261127f (arm_values_c04.txt) and 20261127k (evergreen_carbon_budget_summary_c04.txt); the graph rag/graphs/ecosim-cb243228.json
+    holds no depends_on between CHL and CNLF'
+  found: 2026-11-27
+  review: accepted
+  review_note: 'agent, 2026-11-27, cycle-end review: every citation re-read at 32f5f8c9 (the round binary); the
+    condition (nitrogen the lesser protein route, the light limb binding, C3 (ICTYP 3 for every plant type here,
+    branch_sites_CHL.txt of stem 20261127k)) is stated in the claim'
+  source_commit: 32f5f8c9
+  promoted_from: use_cases/EcoSIM_Kougarok/reports/20261127c_R1_c04_Cycle_Report_Balanced_Leaf_Protein_Routes_Keep_The_Evergreen_Alive/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-11-27'
+- id: ecosim-030
+  from: parameter:CHL
+  relation: depends_on
+  to: parameter:CPLF
+  source:
+  - f90src/Plant_bgc/StomatesMod.F90:423 (C3Photosynthesis)
+  - f90src/Plant_bgc/StomatesMod.F90:461 (C3Photosynthesis)
+  - f90src/Plant_bgc/StomatesMod.F90:324 (C3FixCO2)
+  - f90src/Plant_bgc/PlantBranchMod.F90:401 (BranchBiomAllocate)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3561 (GrowLeavesOnBranch)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3562 (GrowLeavesOnBranch)
+  claim: Through the same chlorophyll density (StomatesMod.F90:423), light-saturated rate (:461) and C3 minimum
+    (:324), and the same protein minimum (PlantBranchMod.F90:3561-3562), the P route of leaf protein is new leaf
+    P per gram of leaf carbon, CPLFB x (ZPLFM + ZPLFD x CNPG), CPLFB set by CPLF after emergence (:401). So the
+    effect of CHL on gross fixation scales with the protein the CPLF route allows WHEN phosphorus is the lesser
+    route and the light limb binds, as on base 377, whose route ratio is 1.1121. Holds in the C3 branch (ICTYP 3).
+  prompted_by: 'EcoSIM_Kougarok R1 c04: the same arms (stems 20261127f, 20261127k); base 377''s P route is the lesser
+    (base377_leaf_traits.txt of stem 20261127f); the graph rag/graphs/ecosim-cb243228.json holds no depends_on between
+    CHL and CPLF'
+  found: 2026-11-27
+  review: accepted
+  review_note: 'agent, 2026-11-27, cycle-end review: every citation re-read at 32f5f8c9 (the round binary); the
+    condition (phosphorus the lesser protein route, the light limb binding, C3 (ICTYP 3)) is stated in the claim'
+  source_commit: 32f5f8c9
+  promoted_from: use_cases/EcoSIM_Kougarok/reports/20261127c_R1_c04_Cycle_Report_Balanced_Leaf_Protein_Routes_Keep_The_Evergreen_Alive/graph_gap_candidates.yaml#G2
+  promoted_at: '2026-11-27'
+- id: ecosim-031
+  from: parameter:SLA1
+  relation: controls
+  to: mechanism:Canopy_Radiative_Transfer
+  source:
+  - f90src/Plant_bgc/PlantBranchMod.F90:3579 (GrowLeavesOnBranch)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3580 (GrowLeavesOnBranch)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3581 (GrowLeavesOnBranch)
+  - f90src/Plant_bgc/SurfaceRadiationMod.F90:821 (DownwellSweep)
+  - f90src/Plant_bgc/SurfaceRadiationMod.F90:884 (DownwellSweep)
+  - f90src/Plant_bgc/SurfaceRadiationMod.F90:1480 (DownwellRadiationCanopyZL)
+  - f90src/Plant_bgc/SurfaceRadiationMod.F90:1482 (DownwellRadiationCanopyZL)
+  claim: SLA1 sets the leaf area each gram of new leaf carbon adds, SpecAreaLeafGrowth = EtiolationCoeff x SLA1
+    x dMC**SLA2 x TurgEff4LeafPetolExpansion, and LeafAreaGrowth = new leaf carbon x that area (PlantBranchMod.F90:3579-3581).
+    The canopy's light is swept through its layers from the top down (SurfaceRadiationMod.F90:821); a layer's direct-beam
+    transmittance is 1 minus the absorption accumulated above it (:884), and each layer's interception uses every
+    plant type's effective leaf area there, LeafAreaZsecLive x ClumpFactorNow, sunlit through the transmittance
+    from the layer above (:1480, :1482). So one plant type's SLA1 sets the light that reaches every type whose leaves
+    lie in the layers beneath its own, as well as its own interception. Holds where the types share a column and
+    one type's leaves lie above the other's; it carries no information about a type whose leaves lie above.
+  prompted_by: 'EcoSIM_Kougarok R1 c05: under case 361''s two trait sets the lichen (peak height 0.016 m) held at
+    or above 1 gC m-2 every July 1954-2012 beneath an evergreen 1.4-1.8 m tall, then lost its production after the
+    evergreen''s peak leaf area rose from 2.297 to 3.238 between 2000 and 2005; the evergreen''s realized leaf area
+    per carbon is 1.94-3.39 times the site''s measured (stem 20261127t, readings_c05_lichen.txt, realized_sla_summary_c05.txt)'
+  found: 2026-11-27
+  review: accepted
+  review_note: 'agent, 2026-11-27, cycle-end review: every citation re-read at 32f5f8c9 (the round binary): the
+    specific-area law and leaf-area growth (PlantBranchMod.F90:3579-3581), the top-down sweep and its transmittance
+    (SurfaceRadiationMod.F90:821, :884, source_canopy_light_32f5f8c9.txt of stem 20261127t), and the per-layer effective
+    leaf area sunlit through the layer above (:1480, :1482); the condition (one type''s leaves above the other''s
+    in a shared column) is stated in the claim'
+  source_commit: 32f5f8c9
+  promoted_from: use_cases/EcoSIM_Kougarok/reports/20261127d_R1_c05_Cycle_Report_Case_361s_Trait_Sets_Delay_The_Lichens_Loss/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-11-27'
+- id: ecosim-032
+  from: mechanism:Symbiotic_N2_Fixation
+  relation: affects
+  to: output:UPTK_NH4_FLX_pft
+  source:
+  - f90src/Plant_bgc/NoduleBGCMod.F90:833-841 (RootNodulBiochemistry)
+  - f90src/Plant_bgc/NutUptakeMod.F90:1378-1380 (GetUptakeCapcity)
+  - f90src/Plant_bgc/NutUptakeMod.F90:765-766 (UptakeNH4)
+  claim: A root nodule exchanges nonstructural N with its host root along their N-to-C gradient, so the N it fixes
+    passes to the host root's nonstructural pool (NoduleBGCMod.F90:833-841). The host's NH4 uptake capacity per
+    plant is scaled by FZUP (NutUptakeMod.F90:765-766), which falls as the root's nonstructural N rises against
+    its carbon (NutUptakeMod.F90:1378-1380). So fixation lowers the fixing type's own soil NH4 uptake. Holds for
+    a type with INTYP 1 to 3 (root nodules); the graph has the fixation mechanism reach root-nodule fixation but
+    no uptake output.
+  prompted_by: 'EcoSIM_Kougarok R1 c08 V1 (deciduous shrub INTYP 1 on base 377_exp_c07V4): the nodulating deciduous
+    shrub took less soil N than V0''s in every year from 1990 to 2005, 0.0491 against 0.0813 in 2005 (readings_c08_evergreen_divergence.txt
+    of log 20261128p), while kb_network reported INTYP NOT REACHABLE to UPTK_NH4_FLX_pft'
+  found: 2026-11-28
+  review: accepted
+  review_note: 'agent, cycle 8 end: citations read at 32f5f8c9 this session (git show; the uptake and inhibition
+    lines in source_protein_share_rootzone_32f5f8c9.txt of log 20261128p, the exchange lines read for this entry);
+    holds for a root-nodule type, INTYP 1 to 3, as the claim states'
+  source_commit: 32f5f8c9
+  promoted_from: use_cases/EcoSIM_Kougarok/reports/20261128c_R1_c08_Cycle_Report_Root_Nodules_And_A_Deeper_Root_Zone_Each_Feed_One_Shrub_At_The_Others_Cost/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-11-28'
+- id: ecosim-033
+  from: parameter:NJ
+  relation: controls
+  to: mechanism:MichaelisMenten_Nutrient_Uptake
+  source:
+  - f90src/IOutils/readimod.F90:454 (readTopoNC)
+  - f90src/IOutils/readimod.F90:460 (readTopoNC)
+  - f90src/Plant_bgc/NutUptakeMod.F90:216 (RootMycoO2NutrientUptake)
+  claim: NJ is read as the column's largest number of rooting layers (readimod.F90:454) and NK = NJ + 1 (:460);
+    the root uptake loop runs over layers NU to NK (NutUptakeMod.F90:216). So NJ sets the soil layers whose mineral
+    N and P root uptake can reach. The graph has NJ control only the root mass balance and root carbon.
+  prompted_by: 'EcoSIM_Kougarok R1 c08 V3 (NJ 6 to 8 on base 377_exp_c07V4): the evergreen took 0.035 g N m-2 yr-1
+    from layers 7 to 9 over 2005-2016, where V0 took none, and drew layers 7 and 8 down from 1.053 and 1.7 to 0.0534
+    and 0.2423 g N m-3 (readings_c08_rootzone_layers.txt of log 20261128p), while kb_network reported NJ NOT REACHABLE
+    to UPTK_NH4_FLX_pft'
+  found: 2026-11-28
+  review: accepted
+  review_note: 'agent, cycle 8 end: citations read at 32f5f8c9 this session (source_protein_share_rootzone_32f5f8c9.txt
+    of log 20261128p holds the readimod lines; the uptake loop read for this entry); unconditional'
+  source_commit: 32f5f8c9
+  promoted_from: use_cases/EcoSIM_Kougarok/reports/20261128c_R1_c08_Cycle_Report_Root_Nodules_And_A_Deeper_Root_Zone_Each_Feed_One_Shrub_At_The_Others_Cost/graph_gap_candidates.yaml#G2
+  promoted_at: '2026-11-28'
+- id: ecosim-034
+  from: parameter:CNSTK
+  relation: controls
+  to: mechanism:Stage_Prescribed_Allocation
+  source:
+  - f90src/Plant_bgc/PlantBranchMod.F90:521-526 (UpdateBranchAllometry)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3237-3243 (ComputRAutoAfEmergence)
+  - f90src/Plant_bgc/PlantBranchMod.F90:384-386 (BranchBiomAllocate)
+  claim: The N cost of a branch's growth per unit of nonstructural carbon used, CNSHX, carries the stalk's term
+    PART(stalk)*StalkBiomGrowthYld*rNCStalk_pft, rNCStalk_pft being CNSTK (PlantBranchMod.F90:521-526), and growth
+    respiration is capped at RFN1 = ZPOOLB*YCO2Gro_brch/(CNSHX+CNLFM+CNLFX*CNPG), the branch's nonstructural N over
+    that cost, then by the smaller of the N cap, the P cap and the unlimited growth respiration (:3237-3243). The
+    capped growth is what the stage partition distributes to leaf, petiole, stalk and reserve (:384-386). So CNSTK
+    sets how much growth of every organ a given nonstructural N buys. Holds where the N cap is the binding minimum,
+    and only while the stalk's partition is not zero (after floral initiation, with SNL1 not 0, per the seed's note
+    on DMSTK); the graph has DMSTK control this mechanism from the same lines and CNSTK only the tissue stoichiometry.
+  prompted_by: 'EcoSIM_Kougarok R1 c09 V1 (the evergreen''s CNSTK 0.004 to 0.003 on base 377_exp_c07V4): the evergreen''s
+    July 2016 leaf rose from 36.64 to 83.01 and its stalk C on 1 January 2016 from 1981.16 to 2464.89 (arm_values_c09.txt
+    of log 20261128s; readings_c09_rethink.txt of log 20261128x), while kb_network reported CNSTK NOT REACHABLE
+    to LEAF_C_pft'
+  found: 2026-11-28
+  review: accepted
+  review_note: 'agent, cycle 9 end: citations read at 32f5f8c9 this session (source_growth_n_cap_32f5f8c9.txt and
+    source_stalk_maintenance_32f5f8c9.txt of log 20261128x, written by git show); conditional on the N cap binding
+    and a non-zero stalk partition, as the claim states'
+  source_commit: 32f5f8c9
+  promoted_from: use_cases/EcoSIM_Kougarok/reports/20261128d_R1_c09_Cycle_Report_A_Cheaper_Stalk_Grows_The_Evergreen_And_Starves_The_Lichen/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-11-28'
+- id: ecosim-035
+  from: parameter:CNSTK
+  relation: controls
+  to: mechanism:Root_Growth_Allocation
+  source:
+  - f90src/Plant_bgc/GrosubsMod.F90:446-468 (StagePlantForGrowth)
+  - f90src/Plant_bgc/PlantMathFuncMod.F90:282 (is_plant_woody_vascular)
+  - f90src/Plant_bgc/RootMod.F90:743-755 (Grow2ndRootAxes)
+  claim: For a plant type on the tree branch of StagePlantForGrowth (turnover pattern IBTYP not 0, IGTYP above 1
+    with I2EXP 1 per is_plant_woody_vascular, and stalk carbon above zero; GrosubsMod.F90:446-448, PlantMathFuncMod.F90:282),
+    the root's woody share is above 0 (GrosubsMod.F90:457, :462) and root growth's N:C is CNRTW = woody share*rNCStalk_pft
+    + fine share*rNCRoot_pft (:468). Secondary root growth takes CNRTW times its growth carbon as N, capped by the
+    nonstructural N available, and spends 1.70 times that N on its assimilation (RootMod.F90:746-755). So CNSTK
+    sets the N each gram of a woody type's new root takes and the respiration that N costs; the root's growth carbon
+    itself is set before those lines (:743, :751). Not for a non-woody type, and the leaf's growth N:C never takes
+    it, since both branches set the leaf's fine share to 1 (GrosubsMod.F90:450, :455). The graph has CNRT, the fine
+    root's N:C, control this mechanism and CNSTK not.
+  prompted_by: 'EcoSIM_Kougarok R1 c09 V1: the community''s July 2016 root carbon rose from 73.17 to 101.4 (arm_values_c09.txt
+    of log 20261128s) with the evergreen and the deciduous shrub on the tree branch by their flags (readings_c09_woody_flags.txt
+    of log 20261128x); the share of that rise this route carries is not separated'
+  found: 2026-11-28
+  review: accepted
+  review_note: 'agent, cycle 9 end: citations read at 32f5f8c9 this session (source_leaf_woody_share_32f5f8c9.txt,
+    source_woody_vascular_32f5f8c9.txt and source_root_growth_n_32f5f8c9.txt of log 20261128x); conditional on the
+    tree branch, as the claim states'
+  source_commit: 32f5f8c9
+  promoted_from: use_cases/EcoSIM_Kougarok/reports/20261128d_R1_c09_Cycle_Report_A_Cheaper_Stalk_Grows_The_Evergreen_And_Starves_The_Lichen/graph_gap_candidates.yaml#G2
+  promoted_at: '2026-11-28'
+- id: ecosim-036
+  from: mechanism:Node_Leaf_Phenology
+  relation: affects
+  to: output:STALK_C_pft
+  source_commit: 877c66dd
+  source:
+  - f90src/Plant_bgc/PlantPhenolMod.F90:1105 (UpdateBranchNodeNumber)
+  - f90src/Plant_bgc/PlantPhenolMod.F90:1138 (UpdateBranchNodeNumber)
+  - f90src/Plant_bgc/PlantPhenolMod.F90:144-155 (Emerged_plant_Phenology)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3995-4000 (SenescenceBranch)
+  - f90src/Plant_bgc/PlantBranchMod.F90:4129-4134 (SenescenceBranch)
+  claim: A branch's leaf count grows by the leaf appearance rate, XRLA times a temperature function, each hour development
+    is active (PlantPhenolMod.F90:1105, :1138), and the highest growing leaf node follows it (:144-149). In an hour
+    in which that node advances the flag doRemobilization_brch is set (:151-155). Once the node is past 25 (MaxNodesPerBranch1),
+    node-age turnover kills the oldest node's leaf and petiole at fTCanopyGroth*XRLA per hour (PlantBranchMod.F90:3995-4000)
+    and, in an hour with the flag set, moves that node's internode structural carbon to the senescing stalk and
+    sets its vertical length to zero (:4129-4134). So the node phenology this mechanism names removes stalk as well
+    as leaf; the graph has it affect LEAF_C_pft and not STALK_C_pft. Holds only on a branch past 25 nodes, and only
+    while development is active (doSenescence_brch, PlantPhenolMod.F90:957-961).
+  prompted_by: 'EcoSIM_Kougarok R2 c00 X018 and X036 (XRLA_1 0.009 to 0.018 and 0.036 on base 1153): the evergreen''s
+    July 2016 stem fell from 3.488 to 0.71 and 0.8199 times its observation with its leaf (arm_readings_c00.txt
+    of log 20261202m), and its branch held no internode from 1941 and 1921 to 1971 against V0''s one (readings_c00_b1153_x_node_state.txt
+    of log 20261203c), while kb_network reported XRLA NOT REACHABLE to STALK_C_pft'
+  found: 2026-12-03
+  review: accepted
+  review_note: 'agent, cycle 0 end: citations read at 877c66dd, the round''s cycle-0 binary, this session (source_node_turnover_877c66dd.txt
+    and flag_search_doRemobilization_877c66dd.txt of log 20261203c, written by git show and git grep) and passed
+    by graph_gaps.py check with the source gate; conditional on a branch past 25 nodes and active development, as
+    the claim states'
+  promoted_from: use_cases/EcoSIM_Kougarok/reports/20261203a_R2_c00_Cycle_Report_A_Later_Floral_Initiation_Lowers_The_Deciduous_Stem_And_Node_Turnover_Shrinks_The_Evergreen/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-12-03'
+- id: ecosim-037
+  from: parameter:GROUPX
+  relation: controls
+  to: mechanism:Stage_Prescribed_Allocation
+  source_commit: 877c66dd
+  source:
+  - f90src/IOutils/PlantInfoMod.F90:514-521 (ReadPlantProperties)
+  - f90src/Plant_bgc/PlantPhenolMod.F90:1148-1151 (UpdateBranchNodeNumber)
+  - f90src/Plant_bgc/PlantBranchMod.F90:632-637 (CalcPartitionCoeff)
+  claim: 'The maturity group is GROUPX less the node number at planting, divided by MaxNodesPerBranch (25) for a
+    type whose turnover pattern IBTYP is not 0 (PlantInfoMod.F90:514-521). After floral initiation the branch''s
+    node number is normalised by it (PlantPhenolMod.F90:1148-1151), and before anthesis the stage partition sets
+    the leaf share to AMAX1(floor, 0.725 - FPART1 times that normalised number) and gives the stalk 0.60 of what
+    leaf and petiole leave (PlantBranchMod.F90:632-637). So GROUPX sets how fast the leaf share falls and the stalk''s
+    share grows. Holds only after floral initiation: at EcoSIM_Kougarok no 1 January restart from 1911 to 2019 records
+    one for either shrub, so how GROUPX moved the deciduous stem there is not settled by this route. The graph has
+    DMSTK and DMLF control this mechanism and GROUPX only Node_Leaf_Phenology.'
+  prompted_by: 'EcoSIM_Kougarok R2 c00 44 G14 and G25 (GROUPX_2 7 to 14 and 25 on base 44): the deciduous stem per
+    leaf fell to 0.4346 and 0.187 of V0''s (verdict_c00_b44.txt of log 20261202m), while kb_network reported GROUPX
+    NOT REACHABLE to STALK_C_pft'
+  found: 2026-12-03
+  review: accepted
+  review_note: 'agent, cycle 0 end: citations read at 32f5f8c9 (source_maturity_and_leaf_rate_32f5f8c9.txt of log
+    20261202l, source_partition_and_node_turnover_32f5f8c9.txt of log 20261202k) and passed by graph_gaps.py check
+    with the source gate; at 877c66dd, the round''s cycle-0 binary, the first two ranges are identical and the partition
+    lines sit one line lower, 633-638; conditional on floral initiation, as the claim states'
+  promoted_from: use_cases/EcoSIM_Kougarok/reports/20261203a_R2_c00_Cycle_Report_A_Later_Floral_Initiation_Lowers_The_Deciduous_Stem_And_Node_Turnover_Shrinks_The_Evergreen/graph_gap_candidates.yaml#G2
+  promoted_at: '2026-12-03'
+- id: ecosim-038
+  from: mechanism:Canopy_Radiative_Transfer
+  relation: affects
+  to: output:Canopy_PAR_pft
+  source_commit: 877c66dd
+  source:
+  - f90src/Plant_bgc/SurfaceRadiationMod.F90:821 (DownwellSweep)
+  - f90src/Plant_bgc/SurfaceRadiationMod.F90:866 (DownwellSweep)
+  - f90src/Plant_bgc/SurfaceRadiationMod.F90:1265 (AccumulateRadation4CanopyL)
+  - f90src/Plant_bgc/SurfaceRadiationMod.F90:954 (UpwellSweep)
+  - f90src/Plant_bgc/SurfaceRadiationMod.F90:1016-1017 (UpwellSweep)
+  - f90src/IOutils/HistData/HistUpdatePlant.F90:189 (update_hist_plants)
+  - f90src/IOutils/HistData/HistRegisterPlant.F90:220 (register_hist_plants)
+  claim: The radiation pass runs down the canopy layers from the top (DownwellSweep, SurfaceRadiationMod.F90:821)
+    and, in each layer, adds the PAR each plant type's leaves, stalks and standing dead absorb there to RadPARCanopyAbsorption_pft
+    (AccumulateRadation4CanopyL, :1265, called per layer at :866); it then runs back up from the bottom (UpwellSweep,
+    :954) and adds the PAR each type absorbs from the radiation scattered upward (:1016-1017). The history writes
+    that sum as Canopy_PAR_pft in umol m-2 s-1 (HistUpdatePlant.F90:189), registered as a time-averaged field (HistRegisterPlant.F90:220).
+    It is the PAR each type absorbs where it stands in the canopy, so it carries the shading of a short type by
+    taller ones, which frcPARabs_pft, an area share (SurfaceRadiationMod.F90:598), does not. Written when a run
+    names it in hist_fincl1, as round 2 does; the lines are in source_radiation_sweeps_877c66dd.txt of log 20261203m.
+  prompted_by: 'EcoSIM_Kougarok R2 c01 inner-loop iteration 2 (log 20261203i): the moss absorbed 95.25 to 118.7
+    umol m-2 s-1 of PAR per unit leaf in June-August 2016 in cases 40-48 against 235.7 to 245.2 in cases 1219-1229
+    (readings_matched_light_c01i2.txt), read from Canopy_PAR_pft, while kb_network gave that output node no edge'
+  found: 2026-12-03
+  review: accepted
+  review_note: 'Re-verified at 877c66dd at cycle 1''s end (source_radiation_sweeps_877c66dd.txt and source_canopy_par_877c66dd.txt
+    of logs 20261203m and 20261203i): the top-down loop (:821), the per-layer accumulation (:866, :1265), the bottom-up
+    loop (:954) and its accumulation (:1016-1017), the history write (:189) and the registration (:220). The edge
+    holds unconditionally; the output is written only when a run names it in hist_fincl1.'
+  promoted_from: use_cases/EcoSIM_Kougarok/reports/20261203b_R2_c01_Cycle_Report_A_Balanced_Protein_Raise_Lifts_The_Moss_And_A_Lone_One_Loses_It/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-12-03'
+- id: ecosim-039
+  from: mechanism:SOM_Hydrolysis
+  relation: affects
+  to: output:DOP_vr
+  source_commit: 877c66dd
+  source:
+  - f90src/Microbial_bgc/Box_Micmodel/MicBGCFGMod.F90:1361-1364 (SolidOMDecomposition)
+  - f90src/Microbial_bgc/Box_Micmodel/MicBGCFGMod.F90:1405 (SolidOMDecomposition)
+  - f90src/Microbial_bgc/Box_Micmodel/MicBGCFGMod.F90:1628 (RedistDecompProduct)
+  - f90src/IOutils/HistData/HistUpdateSoil.F90:68 (update_hist_soil)
+  - f90src/IOutils/HistData/HistUpdateSoil.F90:77-78 (update_hist_soil)
+  - f90src/IOutils/HistData/HistRegisterSoilBGC.F90:260-262 (register_hist_soil_bgc)
+  claim: Solid organic matter is hydrolysed at SolidOMAct*AMIN1(0.5, SPOSC*RHydrolysisScalCmpK) for carbon, and
+    its N and P at the same fraction of their substrate, divided by the microbial N and P limitation factors (MicBGCFGMod.F90:1361-1364).
+    The hydrolysed C, N and P less the humified part enter dissolved organic matter (RDecmpProdDOM, :1405), added
+    to the complex's DOM by element (:1628). The history sums the layer's dissolved organic matter over complexes
+    (sumDOML, HistUpdateSoil.F90:68) and writes its P per volume as DOP_vr, beside its N as DON_vr (:77-78); DOP_vr
+    is registered in g P m-3, inactive unless a run names it (HistRegisterSoilBGC.F90:260-262). The graph links
+    SOM_Hydrolysis to DON_vr and DOC_vr and not to DOP_vr, which the same lines write. The lines are in source_sposc_hydrolysis_877c66dd.txt
+    and source_hydrolysis_to_dop_877c66dd.txt of log 20261203v.
+  prompted_by: 'EcoSIM_Kougarok R2 c02 Phase 6 (log 20261203v): in arm S (SPOSC 2.0 times the compiled defaults)
+    every plant type''s phosphorus uptake rose over 1990-2016 (the moss''s median 0.004291 against V0''s 0.002797,
+    the deciduous shrub''s 0.06037 against 0.01644; readings_status_c02p6.txt), and the knowledge-graph query gave
+    SPOSC no route to plant P'
+  found: 2026-12-03
+  review: accepted
+  review_note: 'Re-verified at 877c66dd at cycle 2''s end (source_sposc_hydrolysis_877c66dd.txt and source_hydrolysis_to_dop_877c66dd.txt
+    of log 20261203v): the hydrolysis of C, N and P (:1361-1364), its products entering dissolved organic matter
+    (:1405; the whole hydrolysed amount where there is no humification, :1413), their addition to the complex''s
+    DOM (:1628), and the history''s DOP_vr from the layer''s summed DOM (HistUpdateSoil.F90:68, :78), written as
+    DON_vr is (:77). The edge holds unconditionally; the output is written only when a run names it.'
+  promoted_from: use_cases/EcoSIM_Kougarok/reports/20261203c_R2_c02_Cycle_Report_The_Moss_Balance_Lifts_It_At_The_Vascular_Plants_Cost_And_The_Soil_Supply_Does_Not/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-12-03'
+- id: ecosim-040
+  from: mechanism:Root_Nonstructural_P_Uptake_Feedback
+  relation: affects
+  to: output:UPTK_PO4_FLX_pft
+  source:
+  - f90src/Plant_bgc/NutUptakeMod.F90:1378-1385 (GetUptakeCapcity)
+  - f90src/Plant_bgc/NutUptakeMod.F90:1117-1118 (UptakeH2PO4)
+  claim: A root population's H2PO4 uptake falls as its nonstructural phosphorus rises against its nonstructural
+    carbon and nitrogen. GetUptakeCapcity sets FPUP to the lesser of the root's nonstructural C concentration over
+    that concentration plus its nonstructural P concentration over PCKI, and its nonstructural N concentration over
+    that concentration plus its P concentration over PZKI (NutUptakeMod.F90:1381-1382); UptakeH2PO4 multiplies the
+    maximum H2PO4 uptake by AMIN1(FCUP,FPUP) (NutUptakeMod.F90:1117-1118). The edge holds per root layer and population,
+    and only while the root's nonstructural C concentration is above ZERO; otherwise FPUP is 0 (NutUptakeMod.F90:1378,
+    :1383-1385).
+  prompted_by: 'EcoSIM_Kougarok R2 c06: lowering the graminoid''s CPLF_3 to 0.008, 0.0065 and 0.005 on L2Hi''s configuration
+    cut its mean 1995-2009 phosphorus uptake by 0.0004658, 0.00188 and 0.003624 g P m-2 yr-1 against V0 while the
+    stand''s changed by -0.0004275 to +0.00466 (p_uptake_shares_c06p6.txt of stem 20261205s), and the Phase 6 query
+    found no graph route from leaf stoichiometry to phosphate uptake (kb_network.md of the same stem)'
+  found: 2026-12-06
+  review: accepted
+  review_note: 'Reviewed by the agent at the end of cycle 6 (2026-12-06): NutUptakeMod.F90 lines 1378-1385 and 1117-1118
+    reread at commit 877c66dd in the model checkout (git show 877c66dd:f90src/Plant_bgc/NutUptakeMod.F90); line
+    1381 sets FPUP to the AMIN1 of the C and N ratios with the root''s nonstructural P in each denominator, and
+    line 1118 multiplies the maximum H2PO4 uptake UPMXP by AMIN1(FCUP,FPUP). The condition (the root''s nonstructural
+    C concentration above ZERO, line 1378; FPUP 0 otherwise, lines 1383-1385) is stated in the claim.'
+  source_commit: 877c66dd
+  promoted_from: use_cases/EcoSIM_Kougarok/reports/20261206a_R2_c06_Cycle_Report_The_Graminoid_Leaf_P_Ceiling_Has_Two_Routes_And_The_Moss_Loses_Its_Phosphorus/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-12-06'
+- id: ecosim-041
+  from: parameter:CPLF
+  relation: controls
+  to: mechanism:Root_Nonstructural_P_Uptake_Feedback
+  source:
+  - f90src/Plant_bgc/GrosubsMod.F90:465 (StagePlantForGrowth)
+  - f90src/Plant_bgc/PlantBranchMod.F90:502 (UpdateBranchAllometry)
+  - f90src/Plant_bgc/PlantBranchMod.F90:519-521 (UpdateBranchAllometry)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3269 (ComputRAutoAfEmergence)
+  - f90src/Plant_bgc/PlantBranchMod.F90:890 (UpdatePhotosynthates)
+  - f90src/Plant_bgc/PlantNonstElmDynMod.F90:610-611 (ShootRootElmTransfer)
+  - f90src/Plant_bgc/PlantNonstElmDynMod.F90:620-622 (ShootRootElmTransfer)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3241-3244 (ComputRAutoAfEmergence)
+  claim: The leaf P ceiling sets how much nonstructural phosphorus a branch's growth draws, and so how much reaches
+    the roots' uptake feedback. The plant type's leaf P:C rPCLeaf_pft enters CPLFW (GrosubsMod.F90:465), which becomes
+    the branch's CPLFB (PlantBranchMod.F90:502); the leaf's P cost per unit growth, CPLFM and CPLFX, is proportional
+    to CPLFB (PlantBranchMod.F90:519, :521); growth takes RNonstC4Groth_brch*(CPSHX+CPLFM+CPLFX*CNPG) of the branch's
+    nonstructural P, capped at the pool (PlantBranchMod.F90:3269), and the pool is debited by it (PlantBranchMod.F90:890).
+    The branch's nonstructural N and P move to each root layer along the gradient of their concentrations relative
+    to C (PlantNonstElmDynMod.F90:610-611, :620-622), where the root's nonstructural P concentration sets FPUP.
+    So a lower CPLF leaves more nonstructural P per unit of growth and lowers the root's H2PO4 uptake. Condition
+    - this holds while the branch's growth is limited by carbon or nitrogen; when the phosphorus limit RFP1 is the
+    smaller of the nutrient limits and below the carbon-limited rate (PlantBranchMod.F90:3241-3244), growth takes
+    the whole pool whatever CPLF is, and a lower CPLF grows more leaf from it instead (ecosim-028).
+  prompted_by: 'EcoSIM_Kougarok R2 c06: lowering the graminoid''s CPLF_3 to 0.008, 0.0065 and 0.005 on L2Hi''s configuration
+    cut its mean 1995-2009 phosphorus uptake by 0.0004658, 0.00188 and 0.003624 g P m-2 yr-1 against V0 (p_uptake_shares_c06p6.txt
+    of stem 20261205s)'
+  found: 2026-12-06
+  review: accepted
+  review_note: 'Reviewed by the agent at the end of cycle 6 (2026-12-06): GrosubsMod.F90 line 465, PlantBranchMod.F90
+    lines 502, 519-521, 890, 3241-3244, 3267 and 3269, and PlantNonstElmDynMod.F90 lines 610-611 and 620-622 reread
+    at commit 877c66dd in the model checkout. Line 3269 scales the P growth takes by CPLFM and CPLFX and caps it
+    at the pool, line 890 debits the pool by it, and lines 610-611 and 620-622 move N and P from branch to root
+    along the gradient. The condition, that the route acts only while RFP1 does not bind (when it binds, RgroCO2_ltd
+    at line 3244 and RNonstC4Groth_brch at line 3267 make the draw at line 3269 equal the pool), is stated in the
+    claim.'
+  source_commit: 877c66dd
+  promoted_from: use_cases/EcoSIM_Kougarok/reports/20261206a_R2_c06_Cycle_Report_The_Graminoid_Leaf_P_Ceiling_Has_Two_Routes_And_The_Moss_Loses_Its_Phosphorus/graph_gap_candidates.yaml#G2
+  promoted_at: '2026-12-06'
+- id: ecosim-042
+  from: parameter:CPLF
+  relation: controls
+  to: mechanism:Stage_Prescribed_Allocation
+  source:
+  - f90src/Plant_bgc/PlantBranchMod.F90:502 (UpdateBranchAllometry)
+  - f90src/Plant_bgc/PlantBranchMod.F90:519-521 (UpdateBranchAllometry)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3241-3244 (ComputRAutoAfEmergence)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3267 (ComputRAutoAfEmergence)
+  - f90src/Plant_bgc/PlantBranchMod.F90:385 (BranchBiomAllocate)
+  claim: The leaf P ceiling caps how much growth a branch's nonstructural phosphorus pays for, and that capped growth
+    is what the stage partition gives the leaf. CPLFB, the branch's copy of CPLF (PlantBranchMod.F90:502), scales
+    the leaf's P cost per unit growth CPLFM and CPLFX (:519, :521), the denominator of RFP1 = PPOOLB*YCO2Gro_brch/(CPSHX+CPLFM+CPLFX*CNPG)
+    (:3242), which AMIN1 takes with the nitrogen limit and then with the carbon-limited rate (:3243-3244); the nonstructural
+    carbon used for growth is RNonstC4Groth_brch = RgroCO2_ltd/YCO2Gro_brch (:3267), and the leaf's carbon growth
+    is its partition share of it times its growth yield, RNonstC4Groth_brch*PART(ibrch_leaf)*DMLFB (:385). Lowering
+    CPLF therefore raises the leaf carbon grown from the same nonstructural phosphorus while RFP1 is the binding
+    limit; where nitrogen or carbon binds, CPLF does not enter the growth rate. The phosphorus analogue of ecosim-034's
+    nitrogen route for CNSTK.
+  prompted_by: 'EcoSIM_Kougarok R2 c06: lowering the graminoid''s CPLF_3 from 0.010714 to 0.008 on L2Hi''s configuration
+    raised its July 2016 leaf carbon from 34.26 to 45.72 g C m-2 (arm_scores_c06_r02.csv of stem 20261205o), and
+    the mechanism graph drew CPLF''s growth route (ecosim-027, ecosim-028) reaching no leaf-carbon output'
+  found: 2026-12-06
+  review: accepted
+  review_note: 'Reviewed by the agent at the end of cycle 6 (2026-12-06): PlantBranchMod.F90 lines 385, 502, 519-521,
+    3241-3244 and 3267 reread at commit 877c66dd in the model checkout. Line 3242 puts CPLFM and CPLFX in RFP1''s
+    denominator, lines 3243-3244 take the minimum with RFN1 and RCO2Y, line 3267 divides the capped rate by the
+    growth yield, and line 385 gives the leaf PART(ibrch_leaf)*DMLFB of it. The condition (RFP1 the binding limit)
+    is stated in the claim. The edge follows ecosim-034, which models a stalk N cost in RFN1 as a control on Stage_Prescribed_Allocation
+    by the same lines.'
+  source_commit: 877c66dd
+  promoted_from: use_cases/EcoSIM_Kougarok/reports/20261206a_R2_c06_Cycle_Report_The_Graminoid_Leaf_P_Ceiling_Has_Two_Routes_And_The_Moss_Loses_Its_Phosphorus/graph_gap_candidates.yaml#G3
+  promoted_at: '2026-12-06'
+- id: ecosim-043
+  from: mechanism:Leaf_Area_Expansion
+  relation: affects
+  to: output:Canopy_PAR_pft
+  source:
+  - f90src/Plant_bgc/SurfaceRadiationMod.F90:842-862 (DownwellSweep)
+  - f90src/Plant_bgc/SurfaceRadiationMod.F90:866 (DownwellSweep)
+  - f90src/Plant_bgc/SurfaceRadiationMod.F90:884 (DownwellSweep)
+  - f90src/Plant_bgc/SurfaceRadiationMod.F90:1480-1483 (DownwellRadiationCanopyZL)
+  claim: A plant type's leaf area lowers the PAR absorbed by the types whose leaves sit in the canopy layers beneath
+    it, as well as setting its own. Sweeping the canopy top-down, DownwellSweep loops over every plant type in each
+    layer (D1500, SurfaceRadiationMod.F90:842-862), calling DownwellRadiationCanopyZL, where each type intercepts
+    in proportion to its effective leaf area in that layer, its live leaf area times its clumping factor (:1480),
+    lit by the fraction of the direct beam not yet absorbed above (:1482); AccumulateRadation4CanopyL then sums
+    the layer's interception over the types (:866), and the direct beam passed to the next layer down is one minus
+    the cumulative absorbed fraction (:884). So leaf area added by Leaf_Area_Expansion in an upper layer reduces
+    the PAR the lower layers' leaves absorb, which enters Canopy_PAR_pft through the radiative transfer (ecosim-038).
+    The edge holds per canopy layer, between a type with leaves above and a type with leaves below; a type alone
+    in its layers is affected only through its own area.
+  prompted_by: 'EcoSIM_Kougarok R2 c07: raising the graminoid''s CPLF_3 from 0.0107143 to 0.015 on L2Hi''s configuration
+    lowered its 2016 peak leaf area from 0.954 to 0.7167 while the moss''s June-August absorbed PAR rose from 23.81
+    to 29.36 (stand_status_summary_c07p5.txt of stem 20261207c), and the cycle''s Phase 6 query found no edge into
+    Canopy_PAR_pft (kb_network.md of log 20261207g)'
+  found: 2026-12-07
+  review: accepted
+  review_note: 'Reviewed by the agent at the end of cycle 7 (2026-12-07): SurfaceRadiationMod.F90 at commit 877c66dd
+    in the model checkout reread at lines 742 (the DownwellSweep routine), 842 and 862 (the D1500 loop over NZ=1,NP),
+    866 (the AccumulateRadation4CanopyL call), 884 (TAU_DirectSunLit(L) = 1 - FractionDirRadAbsorbtCum) and 1480-1483
+    in DownwellRadiationCanopyZL (EffLeafArea = LeafAreaZsecLive_lpft(N)*ClumpFactorNow_pft(NZ), lit by TAU_DirectSunLit(L+1)).
+    The codebase wiki states the same sweep (plant_bgc/photosynthesis_and_respiration.md, Sunlit and shaded fractions).
+    The condition (a type with leaves above another''s) is stated in the claim. The measured rise in the moss''s
+    PAR prompted the read and does not justify the edge; the source does.'
+  source_commit: 877c66dd
+  promoted_from: use_cases/EcoSIM_Kougarok/reports/20261207a_R2_c07_Cycle_Report_A_Raised_Graminoid_Leaf_P_Ceiling_Brings_The_Moss_Into_Its_Band/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-12-07'
+- id: ecosim-044
+  from: mechanism:Plant_Autotrophic_Respiration
+  relation: affects
+  to: output:SHOOT_C_pft
+  source:
+  - f90src/Plant_bgc/PlantBranchMod.F90:3241-3244 (ComputRAutoAfEmergence)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3267 (ComputRAutoAfEmergence)
+  - f90src/Plant_bgc/PlantBranchMod.F90:385-391 (BranchBiomAllocate)
+  - f90src/IOutils/HistData/HistUpdatePlant.F90:191 (update_hist_plants)
+  claim: The growth respiration a branch is allowed, after maintenance and limited by its nonstructural N and P,
+    sets the carbon its shoot organs grow by, and so the shoot carbon the history writes. Growth respiration is
+    limited to RgroCO2_ltd = AMIN1(RCO2Y, AMIN1(RFN1, RFP1)) (PlantBranchMod.F90:3241-3244), the nonstructural carbon
+    used in growth is RNonstC4Groth_brch = RgroCO2_ltd/YCO2Gro_brch (:3267), and each shoot organ's structural growth
+    is that carbon times its partition coefficient and growth yield, leaf, petiole or sheath, stalk, reserve, husk,
+    ear and grain (:385-391). SHOOT_C_pft is ShootElms_pft(ielmc), the branch sum of those shoot pools and the canopy
+    nonstructural pool, over the column area (HistUpdatePlant.F90:191). The edge holds for every plant type after
+    emergence; before emergence the same quantities come from ComputRAutoB4Emergence.
+  prompted_by: 'EcoSIM_Kougarok R2 c08: raising the lichen''s leaf N ceiling CNLF_4 from 0.0361714 to 0.04 on R150
+    lowered its 1935 production from 0.7451 to 0.4238 g C m-2 yr-1 and its July 2016 thallus carbon from 11.27 to
+    3.544 (lichen_leaf_economy_summary_c08p6.txt of stem 20261207n, verdict_c08_r02.txt of stem 20261207j), and
+    the cycle''s Phase 6 query found no edge from any tested trait into SHOOT_C_pft (kb_network.md of log 20261207n)'
+  found: 2026-12-07
+  review: accepted
+  review_note: 'Reviewed by the agent at the end of cycle 8 (2026-12-07): PlantBranchMod.F90 and HistUpdatePlant.F90
+    at commit 877c66dd in the EcoSIM checkout were read at the cited lines; RgroCO2_ltd at :3244, RNonstC4Groth_brch
+    at :3267 and the organ growth at :385-391 hold as stated, and HistUpdatePlant.F90:191 writes SHOOT_C_pft from
+    ShootElms_pft(ielmc). The condition, after emergence, is stated in the claim.'
+  source_commit: 877c66dd
+  promoted_from: use_cases/EcoSIM_Kougarok/reports/20261207b_R2_c08_Cycle_Report_The_Lichens_Chlorophyll_Share_Lifts_It_To_Its_Bands_Edge/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-12-07'
+- id: ecosim-045
+  from: mechanism:Plant_Autotrophic_Respiration
+  relation: affects
+  to: output:STALK_C_pft
+  source:
+  - f90src/Plant_bgc/PlantBranchMod.F90:3241-3244 (ComputRAutoAfEmergence)
+  - f90src/Plant_bgc/PlantBranchMod.F90:3267 (ComputRAutoAfEmergence)
+  - f90src/Plant_bgc/PlantBranchMod.F90:387 (BranchBiomAllocate)
+  - f90src/Plant_bgc/PlantBranchMod.F90:414 (BranchBiomAllocate)
+  - f90src/Plant_bgc/PlantBalMod.F90:300 (SumCanopyBiome)
+  - f90src/IOutils/HistData/HistUpdatePlant.F90:198 (update_hist_plants)
+  claim: The growth respiration a branch is allowed, after maintenance and limited by its nonstructural N and P,
+    sets the carbon its stalk grows by, and so the stalk carbon the history writes. Growth respiration is limited
+    to RgroCO2_ltd = AMIN1(RCO2Y, AMIN1(RFN1, RFP1)) (PlantBranchMod.F90:3241-3244), the nonstructural carbon used
+    in growth is RNonstC4Groth_brch = RgroCO2_ltd/YCO2Gro_brch (:3267), the stalk's share is that carbon times its
+    partition coefficient and the stalk growth yield (:387), and it is added to the branch's stalk structural carbon
+    (:414). StalkStrutElms_pft is the branch sum (PlantBalMod.F90:300) and STALK_C_pft is it over the column area
+    (HistUpdatePlant.F90:198). The edge holds for every plant type after emergence; before emergence the same quantities
+    come from ComputRAutoB4Emergence.
+  prompted_by: 'EcoSIM_Kougarok R2 c09 exploration (log 20261207r): on the round''s Morris steps the deciduous stem
+    rises with the deciduous shrub''s leaf P ceiling CPLF_2, a median of +0.274 in log10 per step (steps_summary_r.txt
+    of that log''s folder), and the knowledge-base query found no route from CPLF to STALK_C_pft within two edges
+    (kb_network.md there)'
+  found: 2026-12-08
+  review: accepted
+  review_note: 'Reviewed by the agent at the end of cycle 9 (2026-12-08): PlantBranchMod.F90, PlantBalMod.F90 and
+    HistUpdatePlant.F90 at commit 877c66dd in the EcoSIM checkout were read at the cited lines; RgroCO2_ltd at :3244,
+    RNonstC4Groth_brch at :3267, the stalk growth at :387, its addition to StalkStrutElms_brch at :414, the branch
+    sum at PlantBalMod.F90:300 and the write of STALK_C_pft at HistUpdatePlant.F90:198 hold as stated. The condition,
+    after emergence, is stated in the claim.'
+  source_commit: 877c66dd
+  promoted_from: use_cases/EcoSIM_Kougarok/reports/20261208a_R2_c09_Cycle_Report_The_Lichen_Enters_Its_Band_And_The_Moss_Gives_Way/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-12-08'
+- id: ecosim-046
+  from: parameter:VRNXI
+  relation: controls
+  to: mechanism:Stage_Prescribed_Allocation
+  source:
+  - f90src/IOutils/PlantInfoMod.F90:529-531 (ReadPlantProperties)
+  - f90src/Plant_bgc/PlantBranchMod.F90:759-760 (CalcPartitionCoeff)
+  - f90src/Plant_bgc/PlantBranchMod.F90:781-786 (CalcPartitionCoeff)
+  - f90src/Modelpars/PlantBGCPars.F90:214
+  claim: For a plant type that is not a perennial evergreen, a branch's leaf-off hour requirement HourReq4LeafOff_brch
+    is VRNXI itself (PlantInfoMod.F90:529-531). Once a perennial branch's leaf-off hours reach FracHour4LeafoffRemob(IWTYP)
+    times that requirement (PlantBranchMod.F90:759-760; the fraction is 0.5 for every type but the evergreen's 0.75,
+    PlantBGCPars.F90:214), the stage partition of a perennial that is not evergreen moves half of the leaf and petiole
+    shares to the stalk and half to the reserve and sets the leaf and petiole shares to zero (:781-786). So VRNXI
+    sets when in the autumn the partition stops building leaf and starts building stalk and reserve. Holds for perennial
+    types that are not evergreen, and the redirect check sits outside the floral-initiation block that ends at :728,
+    so it acts whether or not the branch has initiated flowering. The graph has VRNXI control Node_Leaf_Phenology
+    only.
+  prompted_by: 'EcoSIM_Kougarok R2 c10 X330 to X150 (VRNXI_2 371.91 to 330, 290, 240, 190 and 150 on A100): the
+    deciduous stem fell by 0.0641 to 0.4350 in log10 and its ratio to the leaf rose at X330, X290 and X240 (verdict_c10_r02.txt
+    of log 20261208d), while kb_network reported VRNXI NOT REACHABLE to SHOOT_C_pft (kb_network.md of log 20261208i)
+    and, in the cycle''s Phase 3, to STALK_C_pft (kb_network.md of log 20261208b)'
+  found: 2026-12-08
+  review: accepted
+  review_note: 'Reviewed by the agent at the end of cycle 10 (2026-12-08): PlantInfoMod.F90, PlantBranchMod.F90
+    and PlantBGCPars.F90 at commit 877c66dd in the EcoSIM checkout were read at the cited lines this session (source_leafoff_877c66dd.txt
+    of log 20261208i and source_vrnxi_dmstk_877c66dd.txt of log 20261208b, written by git show); the IF-block structure
+    of CalcPartitionCoeff was read from 705 to 800 to place the redirect outside the floral-initiation block. The
+    conditions, a perennial type that is not evergreen, are stated in the claim.'
+  source_commit: 877c66dd
+  promoted_from: use_cases/EcoSIM_Kougarok/reports/20261208c_R2_c10_Cycle_Report_A_Shorter_Leaf_Off_Season_Lowers_The_Deciduous_Stem_And_Hands_The_Moss_Its_Phosphorus/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-12-08'

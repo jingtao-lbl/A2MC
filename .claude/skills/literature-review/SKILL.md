@@ -8,6 +8,11 @@ modes:
   nutrient_pathway: any
   scope: [any]
   summary: "paper-search-mcp review → cited synthesis; PARAMETER-BOUNDS mode yields a citation-backed range table for a Phase-0 param list."
+gates:                     # the checkers that judge this skill's steps; the field runs nothing
+  - tool: tools/check_bound_source.py   # check 17: every parameter bound records where it came from
+    when: commit
+    blocks: true
+    args: --staged
 ---
 
 # Literature Review (A2MC)

@@ -1,0 +1,71 @@
+# `.claude_memory/`: this project's own auto-memory bucket
+
+Cross-session memory for __PROJECT__. It holds `MEMORY.md` (the index an agent loads at session start) plus one file per memory.
+
+This is **auto-memory**: durable facts an agent should recall in a later session. It is not a log (`../logs/` or `<area>/logs/`), not a design note, and not the task board (`../PROJECT_STATE.json`).
+
+## How the sharing works
+
+Claude Code reads memory from a path it derives from the working directory, `~/.claude/projects/<cwd-key>/memory/`. That path differs on every machine and for every person, so it cannot be committed. Instead **each person symlinks their harness bucket for this repository to this directory**:
+
+```
+~/.claude/projects/<cwd-key>/memory  ->  <clone>/__PROJECT__/.claude_memory
+```
+
+Then a memory written by anyone travels to everyone else by `git push` and `git pull`, with history and conflict detection instead of silent clobbering.
+
+```bash
+bash __PROJECT__/scripts/setup_memory.sh          # show what it would do
+bash __PROJECT__/scripts/setup_memory.sh --wire   # do it (idempotent; backs up an existing bucket)
+```
+
+The symlink lives under `~/.claude` and is **not** committed. Only the files in this directory are.
+
+## Read this before you wire it
+
+**Wiring makes this bucket your agent's memory for this repository: everything it saves while working here lands in a committed, visible folder.** That is the point, and it is also the risk. An observation about how *you* like to work, or a path on *your* machine, is not something the project needs.
+
+The rule for what belongs here: **a fact that is true for the project, not for you.** `scripts/check_memory.py` rejects personal host paths outright, and the project's pre-commit hook runs it on every commit that stages a memory.
+
+## Frontmatter, required on every memory
+
+```markdown
+---
+name: reference_the_fact_in_snake_case
+description: One line, written so a reader can tell from the index alone whether to open it.
+author: <your roster id>
+scope: project | process | hpc | <an area id on the board>
+type: reference | feedback | project
+source: logs/YYYYMMDDx_Topic_In_Title_Case.md
+---
+
+The fact itself. Link related memories with [[their_name]].
+```
+
+- **`name` must equal the filename stem.** A divergence makes `[[links]]` unresolvable, and nothing else catches it.
+- **`author`** is your roster id, so a claim's origin is traceable. `python3 __PROJECT__/scripts/whoami.py` prints yours.
+- **`source`** names the log, document or commit the fact came from. A memory with no source is an assertion; one with a source is checkable.
+- **`shared: true`** is optional. Add it when several people write here, as an explicit statement that the memory belongs to everyone.
+- **snake_case filenames, no hyphens.** Hyphens are reserved for model names (`ELM-FATES`), so a hyphen in an identifier always means a model, never a word break.
+
+## The index
+
+`MEMORY.md` is loaded every session, so it has to stay short and accurate: one line per memory, `- [Title](file.md) — hook`. Never put memory content in it. `scripts/check_memory.py` fails if a memory is missing from the index or the index points at a file that does not exist.
+
+## Working discipline
+
+- **Pull before, push after.** Memory is in git, and more than one session writes it.
+- **Do not silently edit someone else's memory.** Correct it, keep the original `author`, and say what changed and why in the body. If you disagree rather than are correcting, write your own memory and `[[link]]` theirs.
+- **Delete a memory that turns out to be wrong.** A stale memory is worse than a missing one, because it is recalled with the same confidence as a true one. When a memory is refuted, remove it and record the refutation in a log.
+- **Stage memory changes deliberately**, by path, not swept into a `git add -A` alongside unrelated work.
+
+## What does not belong here
+
+- Anything that changes week to week. Task state is `../PROJECT_STATE.json`; what happened is a log.
+- Anything personal to one person or one machine.
+- Anything a calibration round's reproducibility depends on: that belongs to the case under `../../use_cases/`.
+- A procedure with steps. That is a skill, in `../.claude/skills/`.
+
+## Relationship to the framework's own bucket
+
+The A2MC framework keeps its development memory in its own repository, so this repository's root has no `.claude_memory/`, and `tools/check_memory_bucket.py`, which scans the root only, does not look here. The two buckets are independent, with different frontmatter and different audiences. Use `scripts/check_memory.py` for this one.

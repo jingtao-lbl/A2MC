@@ -3,7 +3,7 @@
 The autonomous agent resumes from a per-run `workflow_state_{sTAG}.json` (the WorkflowState
 dataclass in orchestrator.py). The interactive (offline) agent has no run and no session_id —
 it works continuously across days, keyed by calibration ROUND — so its resume brain is a
-per-round singleton `use_cases/{site}/memory/workflow_state_offline_r{RR}.json`.
+per-round singleton `use_cases/<Model>_<Case>/memory/workflow_state_offline_r{RR}.json`.
 
 This is a SUBSET of WorkflowState (position/coordinate fields) + offline-only planning fields:
 evidence is stored as POINTERS to topic-stems (the calibration logs hold the detail), plus
@@ -418,7 +418,8 @@ class WorkflowStateOffline:
         return self
 
     def set_housekeeping(self, kb_curated=False, scripts_reviewed=False,
-                         open_questions_path="", bound_debt_recorded=False, date=None):
+                         open_questions_path="", bound_debt_recorded=False, date=None,
+                         graph_gaps_built=None):
         """Record that the POST-ROUND housekeeping ran (T1.2).
 
         Runs AT or AFTER the human gate, never before: curating knowledge is a Tier-3 write and
@@ -426,6 +427,11 @@ class WorkflowStateOffline:
         this too, with a FULLER checklist rather than a skipped one -- convergence is the
         CAMPAIGN boundary and hands work to nobody, so every omission there is permanent
         (PI, 2026-08-25; see the round-close decision log).
+
+        `graph_gaps_built` records `round-housekeeping` step 5b: True once the model's accepted
+        knowledge-graph gaps are in its graph, False when some were left unbuilt (each then named
+        in the open-questions list), None when not recorded. `check_workflow_state_offline.py`
+        compares it with the model's gap file.
         """
         self.data["housekeeping"] = {
             "done_at": date or datetime.now().strftime("%Y-%m-%d"),
@@ -433,6 +439,7 @@ class WorkflowStateOffline:
             "scripts_reviewed": bool(scripts_reviewed),
             "open_questions_path": str(open_questions_path),
             "bound_debt_recorded": bool(bound_debt_recorded),
+            "graph_gaps_built": None if graph_gaps_built is None else bool(graph_gaps_built),
         }
         return self
 
@@ -671,11 +678,15 @@ class WorkflowStateOffline:
         #
         # `not rc_done` is what keeps this from firing after a redesign: the post-redesign
         # `run_phase("design")` is reached only once the close AND the housekeeping are recorded.
+        # The detail names the condition that FIRED. `_round_is_closing` is true for a round-ending
+        # Phase-6 decision as well as for the limit, and a message naming only the limit told a
+        # case converging at cycle 2 of 10 that its middle loop was exhausted (2026-11-28).
         if not rc_done and self._round_is_closing(d, dec):
+            why = (f"Phase-6 '{dec}' ends the round" if dec in ("converge", "redesign_6to0", "stop_model_dev")
+                   else "the middle loop is at its limit (experiment_count == max_experiments)")
             return NextAction("close", "round_close",
-                              "the middle loop is at its limit (experiment_count == "
-                              "max_experiments) — write the round close before anything else, so "
-                              "the Phase-6 gate is decided with the report in hand")
+                              f"{why} — write the round close before anything else, so the "
+                              f"Phase-6 gate is decided with the report in hand")
 
         if phase in self.RUNNABLE_PHASES:
             return NextAction("run_phase", phase, f"execute the {phase} phase skill")

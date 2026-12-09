@@ -89,9 +89,11 @@ What IS inherited from the base namelist is everything with no A2MC slot — `gr
 
 ## Where the cases run — HPC or this machine
 
-`A2MC_EXEC_MODE` selects the execution path. It defaults to `hpc` and everything about that path is unchanged; local mode is additive.
+`A2MC_EXEC_MODE` selects the execution path, `hpc` or `local`. It is a fact about the machine, so the agent asks the user at setup (`a2mc-init`) and writes it into `a2mc_noncime_config.sh`; a case's site config may override it. Unset is refused, not guessed. Local mode is additive: `hpc` reaches none of its code.
 
-| | `hpc` (default) | `local` |
+**`local` is only for a workstation with no scheduler, such as a Mac.** On a machine where a scheduler's submit command (`sbatch`, `qsub` or `bsub`) is on `PATH`, `exec_mode` in `models/base.py` refuses it before any case is made or run: there the cases would run on a login node, and simulations never run on a login node.
+
+| | `hpc` | `local` |
 |---|---|---|
 | submission | `sbatch` per case | background processes, `xargs -P` worker pool |
 | run template | `runtemplates/hpc_standalone.sh.tmpl` | `runtemplates/local_serial.sh.tmpl` |

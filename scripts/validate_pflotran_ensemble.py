@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Validate a materialized PFLOTRAN ensemble before submission — a hard pre-submit gate.
 
-The PFLOTRAN-specific parallel of `scripts/validate_adapter_ensemble.py`, which is written for a
+The PFLOTRAN-specific parallel of `scripts/validate_ecosim_ensemble.py`, which is written for a
 model whose parameter surface is a **NetCDF PFT file** and cannot describe this one. Two things in
 that script are structural, not incidental:
 
@@ -17,8 +17,13 @@ the adapter validator.
 
 WHAT IT CHECKS, per case
 ------------------------
-  1. STRUCTURE   — the case dir exists and holds its deck, `submit.sh`, and every static input the
-                   deck needs beside it (mesh, side sets, restart checkpoint, rainfall, database).
+  1. STRUCTURE   — the case dir exists and holds its deck, `submit.sh`, and every input file the
+                   BASE DECK NAMES (mesh, side sets, restart checkpoint, rainfall, database). The
+                   names are read from the deck (`deck_input_files`), so no case's files are
+                   written here: a file after `FILE`, `FILENAME` or `DATABASE`, or after `TYPE
+                   UNSTRUCTURED...`. A relative name is looked for in the case dir, where
+                   PFLOTRAN runs. A file-like word after any other card is printed as "not
+                   checked", so a card form this does not know is visible.
   2. DECK VALUES — for every calibrated (leaf, sub-address): the case deck's value equals the
                    matrix cell, exponentiated for the log10-sampled names, to the writer's own
                    `%.10g` precision. Catches a wrong value, a wrong parameter, or a wrong column.
@@ -43,6 +48,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -54,16 +60,41 @@ sys.path.insert(0, str(REPO))
 from scripts.create_adapter_parameter_sample import parse_pft_param_list  # noqa: E402
 from models.pflotran.backend import PFLOTRANBackend  # noqa: E402
 from models.pflotran.parameter_parser import PFLOTRANParameterParser  # noqa: E402
+from models.registry import concept_from_env  # noqa: E402
 
-# Static inputs the miniLEO deck resolves RELATIVE TO THE WORKING DIRECTORY, so each must sit in
-# the case dir. A missing one aborts part-way through a run that Slurm may still call COMPLETED
-# (the run template warns about the same thing at launch time; this catches it before submission).
-REQUIRED_INPUTS = (
-    "savannah_river.dat",
-    "rainfall_PERTH_spinup3224h.txt",
-    "mesh_rotated10_0.025_ugi.h5",
-    "pflotran-presteadystate_restart_1-11.h5",
-)
+# A deck resolves the files it names RELATIVE TO THE WORKING DIRECTORY, so each must sit in the case
+# dir. A missing one aborts part-way through a run that Slurm may still call COMPLETED (the run
+# template warns about the same thing at launch time; this catches it before submission).
+#
+# The cards whose next word is an input file. `TYPE UNSTRUCTURED <mesh>` and its variants are
+# matched by the word before the file starting UNSTRUCTURED.
+FILE_CARDS = ("FILE", "FILENAME", "DATABASE")
+# A word that looks like a file name: its last path component has a letter before its final dot
+# and ends in a short extension that starts with a letter. That leaves out numbers such as 0.025,
+# 1.d0 and 5.e-3, and keeps `./thermo.dat` and `../shared/mesh.h5`.
+_FILE_NAME = re.compile(r"^[A-Za-z0-9_.-]*[A-Za-z][A-Za-z0-9_.-]*\.[A-Za-z][A-Za-z0-9]{0,4}$")
+
+
+def _is_file_word(word: str) -> bool:
+    return bool(re.fullmatch(r"[A-Za-z0-9_./-]+", word)) and bool(_FILE_NAME.match(word.rsplit("/", 1)[-1]))
+
+
+def deck_input_files(deck_text: str):
+    """(files the deck names as input, other file-like words): each a list of (line number, name).
+
+    Comments (`#` and `!` to the end of the line) are dropped first. The second list is what this
+    function does not recognise as an input: it is reported, never checked.
+    """
+    inputs, other = [], []
+    for n, line in enumerate(deck_text.splitlines(), 1):
+        words = re.split(r"[#!]", line, 1)[0].split()
+        for i, w in enumerate(words):
+            if not _is_file_word(w):
+                continue
+            before = words[i - 1].upper() if i else ""
+            name = w[2:] if w.startswith("./") else w
+            (inputs if before in FILE_CARDS or before.startswith("UNSTRUCTURED") else other).append((n, name))
+    return inputs, other
 
 
 def _case_name(pattern: str, n) -> str:
@@ -83,7 +114,8 @@ def _expected_edits(backend, names, row, base_params):
     return out
 
 
-def _check_case(case_dir: Path, deck_name: str, base_text: str, base_params, expected, binary):
+def _check_case(case_dir: Path, deck_name: str, base_text: str, base_params, expected, binary,
+                inputs=()):
     """Return a list of failure strings (empty = the case is clean)."""
     bad = []
     deck = case_dir / deck_name
@@ -93,9 +125,9 @@ def _check_case(case_dir: Path, deck_name: str, base_text: str, base_params, exp
         return [f"case dir missing: {case_dir}"]
     if not deck.is_file():
         return [f"deck missing: {deck}"]
-    for f in REQUIRED_INPUTS:
-        if not (case_dir / f).is_file():
-            bad.append(f"static input not staged: {f}")
+    for f in inputs:
+        if not (Path(f) if Path(f).is_absolute() else case_dir / f).is_file():
+            bad.append(f"input file the deck names is not staged: {f}")
     submit = case_dir / "submit.sh"
     if not submit.is_file():
         bad.append("submit.sh missing")
@@ -159,7 +191,7 @@ def _check_case(case_dir: Path, deck_name: str, base_text: str, base_params, exp
     return bad
 
 
-def main() -> int:
+def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     env = os.environ.get
@@ -167,7 +199,7 @@ def main() -> int:
     ap.add_argument("--matrix", default=env("A2MC_ENSEMBLE_MATRIX_FILE"))
     ap.add_argument("--run-root", default=env("A2MC_OUTPUT_DIR"))
     ap.add_argument("--base-param", default=env("A2MC_BASE_PARAM_FILE"))
-    ap.add_argument("--case-pattern", default=env("A2MC_CASE_NAME_PATTERN", "miniLEO_case{N}"))
+    ap.add_argument("--case-pattern", default=env("A2MC_CASE_NAME_PATTERN"))
     ap.add_argument("--start", type=int, default=1)
     ap.add_argument("--end", type=int, default=0, help="0 = every row in the matrix")
     ap.add_argument("--baseline-index", type=int, default=0)
@@ -175,10 +207,11 @@ def main() -> int:
                     help="require the V0 baseline case and assert its deck is byte-identical "
                          "to the base. A round whose V0 exists only as a matrix row cannot "
                          "answer 'does the base still reproduce?'")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
 
     for name, val in (("--param-list", args.param_list), ("--matrix", args.matrix),
-                      ("--run-root", args.run_root), ("--base-param", args.base_param)):
+                      ("--run-root", args.run_root), ("--base-param", args.base_param),
+                      ("--case-pattern", args.case_pattern)):
         if not val:
             print(f"ERROR: {name} not set (source the site config first)", file=sys.stderr)
             return 2
@@ -187,8 +220,10 @@ def main() -> int:
     run_root = Path(args.run_root)
     base_text = base.read_text(errors="replace")
     base_params = PFLOTRANParameterParser().parse(base)
+    named, unknown = deck_input_files(base_text)
+    inputs = sorted({name for _n, name in named})
     backend = PFLOTRANBackend()
-    binary = os.environ.get("A2MC_PFLOTRAN_BINARY", "")
+    binary = concept_from_env("pflotran", "BINARY") or ""
 
     names, lo, hi = parse_pft_param_list(args.param_list)[:3]
     X = np.loadtxt(args.matrix)
@@ -205,6 +240,10 @@ def main() -> int:
 
     print(f"Run root:    {run_root}")
     print(f"Base deck:   {base} ({len(base_params)} addressable cards)")
+    print(f"Input files: {len(inputs)} named by the deck: {', '.join(inputs) or '(none)'}")
+    if unknown:
+        print("             not checked, file-like words after a card this does not know: "
+              + ", ".join(f"{name} (line {n})" for n, name in unknown))
     print(f"Param list:  {len(names)} params  |  matrix {X.shape[0]} x {X.shape[1]}")
     print(f"Validating:  cases {start}..{end}"
           + (f" + V0 baseline (case {args.baseline_index})" if args.expect_baseline else ""))
@@ -223,7 +262,7 @@ def main() -> int:
     # member's, not less: it is the case every other result is measured against.
     if args.expect_baseline:
         bl = run_root / _case_name(args.case_pattern, args.baseline_index)
-        bad = _check_case(bl, base.name, base_text, base_params, {}, binary)
+        bad = _check_case(bl, base.name, base_text, base_params, {}, binary, inputs)
         if (bl / base.name).is_file() and (bl / base.name).read_text(errors="replace") != base_text:
             bad.append("baseline deck is NOT byte-identical to the base deck")
         if bad:
@@ -244,7 +283,8 @@ def main() -> int:
         except (KeyError, ValueError) as e:
             failures[cname] = [f"cannot derive expected edits: {e}"]
             continue
-        bad = _check_case(run_root / cname, base.name, base_text, base_params, expected, binary)
+        bad = _check_case(run_root / cname, base.name, base_text, base_params, expected, binary,
+                          inputs)
         if bad:
             failures[cname] = bad
 

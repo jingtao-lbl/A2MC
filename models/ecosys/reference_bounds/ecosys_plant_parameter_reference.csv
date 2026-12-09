@@ -1,0 +1,97 @@
+# ecosys plant-type parameters: the model-level literature record (models/ecosys/reference_bounds/README.md).
+# One row per real field of the plant-type file (the integer type flags are switches and have no bound).
+# lower_bound and upper_bound are in FILE units; a blank window means no measured counterpart (see bound_source).
+# documented_value is Grant's value in the model description; shipped_min and shipped_max span the eight shipped types.
+# This is a reference for a case's own list (a seed not its evidence); a case's list has one row per plant slot.
+name,pft,record,units,documented_value,shipped_min,shipped_max,lower_bound,upper_bound,central,bound_source,note
+ZTYPI,,1,none,,0,1.5,,,,provisional: a model index of thermal adaptation (1 arctic to 5 tropical) that shifts every temperature function by 2.667 K per unit,shipped types use 0 to 1.5
+VCMX,,2,umol C g-1 s-1,45,45,45,28,65,47,literature: C3 Rubisco kcat 1.9 to 4.2 per site per s converted at 8 sites per 520 to 550 kDa (Orr 2016 https://doi.org/10.1104/pp.16.00750; Bouvier 2021 https://doi.org/10.1093/molbev/msab079),C3; C4 60 to 110; file value per g Rubisco protein before the x2.5 on read; part B
+VOMX,,2,umol O g-1 s-1,9.5,9.5,9.5,9.5,19,12.6,literature: VOMX/VCMX 0.21 to 0.42 from in vivo and in vitro Kc Ko and compensation point (Bernacchi 2001 https://doi.org/10.1111/j.1365-3040.2001.00668.x; Bouvier 2021 https://doi.org/10.1093/molbev/msab079),at VCMX 45; must also pass the joint compensation-point check of the review; part B
+VCMX4,,2,umol g-1 s-1,150,0,0,,,380,provisional: one purified maize PEPC specific activity 23 U/mg (Mares 1979 https://doi.org/10.1135/cccc19791835 abstract only); indicative 150 to 700,C4 only; inactive in all shipped types; part B
+XKCO2,,2,uM,12.5,12.5,12.5,7,25,13,literature: aqueous Rubisco Kc at 25 C (Orr 2016 https://doi.org/10.1104/pp.16.00750; Bouvier 2021 https://doi.org/10.1093/molbev/msab079),C3; C4 19 to 40; part B
+XKO2,,2,uM,500,500,500,200,600,450,literature: aqueous Rubisco Ko at 25 C (Bouvier 2021 https://doi.org/10.1093/molbev/msab079; Flamholz 2019 https://doi.org/10.1021/acs.biochem.9b00237),part B
+XKCO24,,2,uM,3.0,0,0,1.5,6,3,literature: PEPC Km on an aqueous CO2 basis at pH near 7.2 (Boyd 2015 https://doi.org/10.1104/pp.15.00586),C4 only; inactive in all shipped types; part B
+RUBP,,2,fraction,0.125,0.125,0.125,0.06,0.34,0.20,literature: fraction of leaf N in Rubisco (Sage 1987 https://doi.org/10.1104/pp.85.2.355 abstract only; Rogers 2017 https://doi.org/10.1111/nph.14740),C3; C4 0.05 to 0.09; confounded with VCMX; part B
+PEPC,,2,fraction,0.025,0,0,0.02,0.05,0.03,literature: PEPC 2 to 5 percent of leaf N in one C4 species (Sage 1987 https://doi.org/10.1104/pp.85.2.355 abstract only),C4 only; inactive in all shipped types; part B
+ETMX,,2,umol e- g-1 s-1,450,405,450,180,480,340,literature: light-saturated electron transport per g chlorophyll from fitted per-chlorophyll capacities (Graefe 2022 https://doi.org/10.3389/fpls.2022.889709),two studies; confounded with CHL; part B
+CHL,,2,fraction,0.025,0.025,0.025,0.01,0.06,0.026,literature: chlorophyll pigment per g leaf protein from leaf chlorophyll and N (Walker 2018 https://doi.org/10.1104/pp.17.01401),confounded with ETMX; part B
+CHL4,,2,fraction,0.05,0,0,,,,provisional: no measurement maps to the C4 mesophyll share of leaf chlorophyll on a leaf-N basis,C4 only; inactive in all shipped types; part B
+FCO2,,2,ratio,0.70,0.7,0.7,0.67,0.90,0.75,literature: C3 intercellular to ambient CO2 0.7 to 0.9 (Morison and Gifford 1983 https://doi.org/10.1104/pp.71.4.789) and global C3 leaf value 0.67 (Keller 2017 https://doi.org/10.5194/bg-14-2641-2017),C3 at no water stress; documented C4 value 0.45; claims verified in part E
+ALBR,,3,fraction,,0.1,0.15,0.12,0.31,0.25,literature: leaf shortwave reflectance from band-combined spectral databases (Majasalmi 2019 https://doi.org/10.5194/gmd-12-3923-2019),woody 0.22 to 0.28 and graminoid 0.12 to 0.15 in cold biomes; part A
+ALBP,,3,fraction,,0.05,0.075,0.04,0.11,0.08,literature: leaf PAR reflectance (Majasalmi 2019 https://doi.org/10.5194/gmd-12-3923-2019),part A
+TAUR,,3,fraction,,0.1,0.15,0.15,0.28,0.21,literature: leaf shortwave transmittance (Majasalmi 2019 https://doi.org/10.5194/gmd-12-3923-2019),part A
+TAUP,,3,fraction,,0.05,0.075,0.03,0.08,0.05,literature: leaf PAR transmittance (Majasalmi 2019 https://doi.org/10.5194/gmd-12-3923-2019),part A
+XRNI,,4,h-1,,0.015,0.015,,,,provisional: a node initiation rate in real hours at 25 C under the model's temperature function; field plastochrons are in thermal time,divided by 25 on read when IBTYP is not 0
+XRLA,,4,h-1,,0.009,0.009,,,,provisional: a leaf appearance rate in real hours at 25 C; field phyllochrons are in thermal time,divided by 25 on read when IBTYP is not 0
+CTC,,4,degC,,-10,0,,,,provisional: a model chilling threshold,
+VRNLI,,4,h,,24,750,,,,provisional: hours counted under the model's leaf-out rules,
+VRNXI,,4,h,,150,720,,,,provisional: hours counted under the model's leaf-off rules,
+WDLF,,4,ratio,,1,5,,,,literature: graminoid blades at least 14 and broad dicot leaves about 1.3 to 4.5 (Schrader 2021 https://doi.org/10.1093/aob/mcab078); no single window across types,the shipped graminoid 5 is below; leaf length sets canopy height so check height first; part A
+PB,,4,none,,0.1,10,,,,provisional: a nonstructural C threshold for a new branch,IBTYP 0 only
+GROUPX,,5,nodes,,6.5,9,,,,provisional: a model development-stage counter,divided by 25 on read when IBTYP is not 0
+XTLI,,5,nodes,,2.5,2.5,,,,provisional: a model development-stage counter,divided by 25 on read when IBTYP is not 0
+XDL,,5,h,,-1,-1,,,,provisional: a switch at -1 (use the site's maximum day length); if set positive bounded by 0 and that maximum,never sample -1
+XPPD,,5,node h-1,,0.5,0.5,,,,provisional: a model photoperiod sensitivity,
+SLA1,,6,m2 g-1,,0.00167,0.0083,,,,provisional: coefficient of a leaf-area power law with exponent -0.33; measured SLA does not map,
+SSL1,,6,m g-1,,0.0125,0.125,,,,provisional: coefficient of a petiole-length power law with exponent -0.50,
+SNL1,,6,m g-1,,0.015,0.8,,,,provisional: coefficient of an internode-length power law with exponent -0.67,
+CLASS(1),,7,fraction,,0,0.25,,,,literature: sample the four classes as a mean leaf angle of 35 to 68 degrees through an ellipsoidal distribution (Li 2025 https://doi.org/10.1111/1365-2435.70087; Majasalmi 2019 https://doi.org/10.5194/gmd-12-3923-2019),fraction in 0 to 22.5 degrees; the four should sum to 1; part A
+CLASS(2),,7,fraction,,0,0.25,,,,literature: as CLASS(1) (Li 2025 https://doi.org/10.1111/1365-2435.70087),fraction in 22.5 to 45 degrees; part A
+CLASS(3),,7,fraction,,0.25,0.5,,,,literature: as CLASS(1) (Li 2025 https://doi.org/10.1111/1365-2435.70087),fraction in 45 to 67.5 degrees; part A
+CLASS(4),,7,fraction,,0.25,0.5,,,,literature: as CLASS(1) (Li 2025 https://doi.org/10.1111/1365-2435.70087),fraction in 67.5 to 90 degrees; part A
+CFI,,7,none,,0.45,1,0.45,1.0,0.75,literature: foliage clumping index (Chen 1999 https://doi.org/10.3334/ornldaac/294) converted as Omega/(1-0.025 LAI),conifer 0.45 to 0.65 and deciduous 0.65 to 0.90; graminoid moss and lichen provisional; part A
+ANGBR,,7,degrees,,90,90,,,,provisional: a canopy geometry choice,
+ANGSH,,7,degrees,,0,90,,,,provisional: a canopy geometry choice,
+STMX,,8,number,,0.1,10,,,,provisional: a crop-derived reproductive sink term,
+SDMX,,8,number,,0.1,10,,,,provisional: a crop-derived reproductive sink term,
+GRMX,,8,g,,0.001,10,,,,provisional: acts only in the product STMX x SDMX x GRMX,seed-mass syntheses give context only; part D
+GRDM,,8,g C,,0.001,10,,,,provisional: the planting-stock carbon of a type (times plant density the whole initial plant C) and the reserve a reseeded perennial restarts from; not a seed mass for perennials,part D
+GFILL,,8,g seed-1 h-1,,2.5e-06,0.02,,,,provisional: a grain fill rate from reserves,
+WTSTDI,,8,g C m-2,,0,2500,,,,provisional: an initial condition of a run (dead standing biomass at planting) not a trait,
+RRAD1M(1),,9,m,0.0001,0.0001,0.001,,,,provisional: the root-diameter range EcoSIM attributed to the fine-root database paper is not in that paper (part E claim 12),radius in m
+RRAD2M(1),,9,m,0.0001,5e-06,0.0002,,,,provisional: as RRAD1M (part E claim 12),radius in m; moss and lichen use rhizoid-scale 5e-06
+PORT(1),,9,m3 m-3,,0,0.25,0,0.55,,literature: upper bound 0.55 for wetland roots (Colmer 2003 https://doi.org/10.1046/j.1365-3040.2003.00846.x); the lower bound 0 is for roots without aerenchyma,claim verified in part E; documented 0.1 to 0.5
+PR,,9,g C g C-1,,0.1,0.1,,,,provisional: a nonstructural C threshold for a new primary root axis,
+RSRR(1),,9,m2 MPa-1 h-1,10000,10000,10000,,,,provisional: a resistivity normalized by the model's root and soil geometry; documented 1.0E+04 (Doussan 1998 https://doi.org/10.1006/anbo.1997.0540),
+RSRA(1),,9,m2 MPa-1 h-1,4000000000,4e+09,4e+10,,,,provisional: a Poiseuille-form resistivity per root length; documented 4.0E+09 deciduous and 1.0E+10 coniferous (Larcher 2001),evergreen and conifer types ship 4.0E+10
+PTSHT,,9,none,,0.001,0.05,,,,provisional: a phenomenological shoot-root exchange rate,
+RTFQ,,9,m-1,,250,250,,,,provisional: a composite generator of secondary axes,
+UPMXZH(1),,10,g m-2 h-1,0.005,0,0.005,0.001,0.015,0.004,literature: NH4 Imax per root surface (Leadley 1997 via Zhu 2016 https://doi.org/10.1002/2016jg003554; Marion 1990 https://doi.org/10.1111/j.1600-0587.1990.tb00588.x),per m2 root surface; moss and lichen provisional; part C
+UPKMZH(1),,10,uM,0.40,0.4,0.4,0.06,3.5,0.4,literature: NH4 uptake Km 4 to 250 uM (Kronzucker 1996 https://doi.org/10.1104/pp.110.3.773; Marion 1990 https://doi.org/10.1111/j.1600-0587.1990.tb00588.x),g N per m3 of water; cold biome 0.28 to 3.5; part C
+UPMNZH(1),,10,uM,0.0125,0.0125,0.0125,0.006,0.06,0.0125,literature: NH4 Cmin (Brix 2002 https://doi.org/10.1093/jxb/erf106),g N per m3 of water; part C
+UPMXZO(1),,11,g m-2 h-1,0.005,0,0.005,0.0005,0.012,0.003,literature: NO3 Imax (Kronzucker 1995 https://doi.org/10.1104/pp.109.1.319; Brix 2002 https://doi.org/10.1093/jxb/erf106),weakly constrained; needleleaf 0.0001 to 0.002; woody types at or below UPMXZH; part C
+UPKMZO(1),,11,uM,0.35,0.35,0.35,0.06,1.4,0.35,literature: NO3 uptake Km 4 to 100 uM (Kronzucker 1995 https://doi.org/10.1104/pp.109.1.319),g N per m3 of water; part C
+UPMNZO(1),,11,uM,0.03,0.03,0.03,0.015,0.06,0.03,literature: NO3 Cmin (Warncke 1974 https://doi.org/10.2134/jeq1974.00472425000300010009x; Brix 2002 https://doi.org/10.1093/jxb/erf106),g N per m3 of water; part C
+UPMXPO(1),,12,g m-2 h-1,0.005,0.001,0.001,0.0004,0.008,0.002,literature: H2PO4 Imax per root surface (Ampong 2026 https://doi.org/10.1186/s12870-026-09577-5; Kelly 2001 https://doi.org/10.1093/forestscience/47.3.397),per m2 root surface; part C
+UPKMPO(1),,12,uM,0.125,0.075,0.075,0.028,0.51,0.12,literature: H2PO4 uptake Km 0.9 to 16.4 uM (Ampong 2026 https://doi.org/10.1186/s12870-026-09577-5; Van Tichelen 2000 https://doi.org/10.1034/j.1399-3054.2000.110113.x),g P per m3 of water; part C
+UPMNPO(1),,12,uM,0.002,0.002,0.002,0.002,0.03,0.008,literature: H2PO4 Cmin (Ampong 2026 https://doi.org/10.1186/s12870-026-09577-5),g P per m3 of water; roots alone about 0.005 at least; part C
+OSMO,,13,MPa,-1.25,-1.25,-1.25,,,,provisional: the full-hydration osmotic potential without the nonstructural-C solutes the code adds; the values EcoSIM cited are turgor-loss points (part E claims 17 and 18),documented turgor 1.25 MPa at zero water potential
+RCS,,13,none,-5.0,-5,0,,,,provisional: a stomatal shape parameter fitted in the model's own study (Grant and Flanagan 2007 https://doi.org/10.1029/2006jg000302),0 for moss and lichen
+RSMX,,13,s m-1,5000,150,5000,,,8300,provisional: centred on 1/(gmin x 0.0245) with gmin 4.9 mmol per m2 per s the mean of 221 species (Duursma 2018 https://doi.org/10.1111/nph.15395); no range stated in the text,vascular plants only; for moss and lichen the whole CO2 resistance
+DMLF,,14,g g-1,0.72,0.72,0.76,,,,provisional: one leaf construction-cost study gives 0.80 to 0.83 (Wullschleger 1997 https://doi.org/10.1006/anbo.1997.0434); the EcoSIM source could not be verified (part E claim 7),documented Yg 0.28 (Waring and Running 1998)
+DMSHE,,14,g g-1,0.76,0.76,0.76,0.70,0.85,0.78,literature: construction costs of non-foliar tissue (Martinez 2002 https://doi.org/10.1046/j.1365-3040.2002.00848.x; Poorter 1997 https://doi.org/10.1016/b978-012083490-7/50003-7),part D
+DMSTK,,14,g g-1,0.80,0.8,0.8,,,,provisional: stem yields 0.79 to 0.82 derived from grapevine stem composition (Vivin 2003 not in Crossref); the EcoSIM source could not be verified (part E claim 7),documented Yg 0.20 for wood
+DMRSV,,14,g g-1,,0.88,0.88,0.85,0.95,0.90,literature: construction costs of storage compounds (Poorter 1997 https://doi.org/10.1016/b978-012083490-7/50003-7),EcoSIM's lower edge 0.67 has no support; part D
+DMHSK,,14,g g-1,,0.76,0.76,,,,provisional: a crop reproductive organ,
+DMEAR,,14,g g-1,,0.76,0.76,,,,provisional: a crop reproductive organ,
+DMGR,,14,g g-1,,0.88,0.88,0.62,0.90,0.80,literature: seed construction costs by composition (Poorter 1997 https://doi.org/10.1016/b978-012083490-7/50003-7),lipid-rich seeds at the low end; part D
+DMRT,,14,g g-1,0.76,0.76,0.76,0.63,0.81,0.70,literature: measured fine-root construction costs 1.41 to 1.80 g glucose per g (Martinez 2002 https://doi.org/10.1046/j.1365-3040.2002.00848.x) converted as Yg = 0.456/(0.4 CC),documented Yg 0.24 for root; converted in part D
+DMND,,14,g g-1,0.67,0.72,0.72,0.40,0.70,0.55,literature: bacterial growth efficiency of free-living bacteria as a proxy (del Giorgio 1998 https://doi.org/10.1146/annurev.ecolsys.29.1.503),a proxy for nodule bacteroids and lichen cyanobacteria; part D
+CNLF,,15,g N g C-1,0.10,0.04,0.1,0.021,0.26,,literature: realized leaf N:C 0.021 to 0.085 of shrubs (Zhao 2018 https://doi.org/10.5194/bg-15-2033-2018; leaf C 0.469 from Ma 2018 https://doi.org/10.5194/bg-15-693-2018) mapped to the maximum as [lowest; highest/0.33],the file value is the maximum and the realized ratio is 0.33 to 1 of it; claims verified in part E
+CNSHE,,15,g N g C-1,,0.02,0.02,0.015,0.05,0.03,literature: petiole N and C (Niinemets 2007 https://doi.org/10.1093/aob/mcm107),part D
+CNSTK,,15,g N g C-1,,0.004,0.01,,,,provisional: realized stalk N:C; the EcoSIM source could not be verified (part E claim 6),shipped 0.004 woody and 0.01 non-woody
+CNRSV,,15,g N g C-1,,0.02,0.02,0.01,0.04,0.02,provisional: a working window; the numbers EcoSIM cited are not in its sources (part D),part D
+CNHSK,,15,g N g C-1,,0.02,0.02,,,,provisional: a crop reproductive organ,
+CNEAR,,15,g N g C-1,,0.02,0.02,,,,provisional: a crop reproductive organ,
+CNGR,,15,g N g C-1,,0.02,0.04,0.04,0.09,0.07,literature: seed N across 446 grassland species (Hu 2026 https://doi.org/10.1016/j.pld.2026.03.006 abstract only),a maximum; grain holds 0.75 to 1 of it; part D
+CNRT,,15,g N g C-1,,0.02,0.025,0.012,0.036,0.024,provisional: plus or minus 50 percent around fine-root N 10.84 mg/g (Wang 2019 https://doi.org/10.1111/1365-2435.13434) over root C 0.456 (Ma 2018 https://doi.org/10.5194/bg-15-693-2018); the spread across groups could not be verified,realized; part E claim 4
+CNND,,15,g N g C-1,0.1,0.1,0.125,0.12,0.25,0.21,literature: bacterial biomass N:C (Zimmerman 2014 https://doi.org/10.1111/1462-2920.12329),a maximum that sets N2 fixation demand; bacterial biomass as a proxy; part D
+CPLF,,16,g P g C-1,,0.004,0.01,0.0015,0.027,,literature: realized leaf P:C 0.0015 to 0.0088 of shrubs (Zhao 2018 https://doi.org/10.5194/bg-15-2033-2018) mapped to the maximum as [lowest; highest/0.33],the file value is the maximum; claims verified in part E
+CPSHE,,16,g P g C-1,,0.002,0.002,0.0015,0.004,0.0025,provisional: petiole P from N:P ratios of other organs (part D),part D
+CPSTK,,16,g P g C-1,,0.0004,0.001,0.0002,0.003,,literature: woody 0.0002 to 0.0025 and non-woody 0.0005 to 0.003 from twig and bark P (Wang 2022 https://doi.org/10.1016/j.fecs.2022.100049; Gong 2024 https://doi.org/10.1016/j.scitotenv.2023.168327),part D
+CPRSV,,16,g P g C-1,,0.002,0.002,0.001,0.004,0.002,provisional: a working window from proxies (part D),part D
+CPHSK,,16,g P g C-1,,0.002,0.002,,,,provisional: a crop reproductive organ,
+CPEAR,,16,g P g C-1,,0.002,0.002,,,,provisional: a crop reproductive organ,
+CPGR,,16,g P g C-1,,0.002,0.004,0.005,0.013,0.011,literature: seed P across 446 grassland species (Hu 2026 https://doi.org/10.1016/j.pld.2026.03.006 abstract only),a maximum; part D
+CPRT,,16,g P g C-1,,0.002,0.0025,0.001,0.003,0.0021,provisional: plus or minus 50 percent around fine-root P 0.94 mg/g (Wang 2019 https://doi.org/10.1111/1365-2435.13434) over root C 0.456,realized; part E claim 4
+CPND,,16,g P g C-1,0.01,0.01,0.0125,0.01,0.06,0.035,literature: bacterial biomass P:C (Zimmerman 2014 https://doi.org/10.1111/1462-2920.12329),a maximum; bacterial biomass as a proxy; part D

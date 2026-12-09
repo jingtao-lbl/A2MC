@@ -17,7 +17,9 @@
 #
 #   --tree     the model source checkout (a git repo; branch/commit are read from it)
 #   --binary   the built executable, ABSOLUTE or relative to --tree
-#   --archive  archive root; the copy lands in <archive>/<label>_<shortsha>/
+#   --archive  archive root; the copy lands in <archive>/<label>_<shortsha>/. Defaults, when a
+#              case's site config is sourced, to $A2MC_BINARY_ARCHIVE_ROOT/<Model>/build_archive for
+#              its A2MC_MODEL, the folder name taken from the model's spec.py.
 #   --label    archive label; defaults to the checked-out branch.
 #   --commit   commit the binary was built from; defaults to the tree's HEAD.
 #
@@ -42,13 +44,26 @@ while [ $# -gt 0 ]; do
     --archive) ARCHIVE="$2"; shift 2;;
     --label)   LABEL="$2"; shift 2;;
     --commit)  COMMIT="$2"; shift 2;;
-    -h|--help) sed -n '2,33p' "$0"; exit 0;;
+    -h|--help) sed -n '2,36p' "$0"; exit 0;;
     *) echo "ERROR: unknown argument '$1'" >&2; exit 2;;
   esac
 done
+# --archive defaults to the sourced case's model folder under the archive root. The manifest tool
+# resolves it, so the folder name comes from the model's spec and an unset root is refused by name.
+if [ -z "$ARCHIVE" ] && [ -n "${A2MC_MODEL:-}" ]; then
+  PY="${A2MC_VENV:+$A2MC_VENV/bin/python3}"; PY="${PY:-python3}"
+  ARCHIVE=$("$PY" "$(dirname "$0")/binary_archive_manifest.py" --archive-dir "$A2MC_MODEL") || {
+    echo "ERROR: no --archive given, and the archive folder could not be resolved (above)" >&2; exit 2; }
+fi
 [ -n "$TREE" ] && [ -n "$BINARY" ] && [ -n "$ARCHIVE" ] || {
-  echo "ERROR: --tree, --binary and --archive are required (see --help)" >&2; exit 2; }
-[ -d "$TREE/.git" ] || { echo "ERROR: '$TREE' is not a git checkout" >&2; exit 2; }
+  echo "ERROR: --tree and --binary are required, and --archive unless a case's site config is sourced (see --help)" >&2; exit 2; }
+# Ask git, not the filesystem: in a `git worktree` (how a build is kept off another checkout's
+# shared build tree) `.git` is a FILE pointing at the main clone, so a directory test refuses it.
+# And require --tree to BE the checkout's top level: a directory nested in some other repository
+# also answers rev-parse, and its binary would be filed under that repository's branch and commit.
+TOP=$(git -C "$TREE" rev-parse --show-toplevel 2>/dev/null) || TOP=""
+[ -n "$TOP" ] && [ "$(cd "$TOP" && pwd -P)" = "$(cd "$TREE" && pwd -P)" ] || {
+  echo "ERROR: '$TREE' is not the top level of a git checkout${TOP:+ (it sits inside $TOP)}" >&2; exit 2; }
 
 case "$BINARY" in /*) EXE="$BINARY";; *) EXE="$TREE/$BINARY";; esac
 [ -f "$EXE" ] || { echo "ERROR: no executable at $EXE" >&2; exit 1; }

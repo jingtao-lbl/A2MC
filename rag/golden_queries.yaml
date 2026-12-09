@@ -151,6 +151,25 @@ profiles:
       - name: ground_albedo
         query: "What does the grid-file soil albedo ALBS control in EcoSIM?"
         must_contain_any: ["AlbedoGrnd", "SoilAlbedo_col"]
+      # One per patch, tagged with its commit: each asserts text only that patch added, so a build
+      # that lost the patch's knowledge fails here (tools/check_model_rag_queries.py refuses a
+      # milestone patch with no tagged query). Proposed 2026-10-28 and accepted by the PI the same day.
+      - name: patch_0340d71b_balance_bottom_root_layers
+        patch: 0340d71b
+        query: "Over which root layers does the EcoSIM plant mass balance sum the bottom-layer root stocks (MaxNumRootLays or NK)?"
+        must_contain: ["MAX(MaxNumRootLays"]
+      - name: patch_0340d71b_root_litterfall_mechanism
+        patch: 0340d71b
+        query: "What happens to roots when a plant dies or is replanted: root litterfall and replanting?"
+        must_contain: ["Plant_Death_Root_Litterfall_And_Replanting"]
+      - name: patch_9136415c_layer_nk_root_accounting
+        patch: 9136415c
+        query: "Is there a switch that extends root and litter accounting down to soil layer NK instead of the root-layer count?"
+        must_contain: ["root_accounting_to_nk"]
+      - name: patch_32f5f8c9_canopy_psi_floor
+        patch: 32f5f8c9
+        query: "Is the canopy water potential floored at PSIHY during the canopy water update, and which namelist switch controls it?"
+        must_contain: ["bound_canopy_psi"]
     pft_identity: {}
 
   # ---------------------------------------------------------------------------
@@ -208,4 +227,131 @@ profiles:
         query: "Which minerals supply calcium and retain aluminium in the miniLEO deck?"
         must_not_contain: ["Gibbsite", "gibbsite", "Anorthite", "anorthite"]
     # PFLOTRAN has no PFT axis; its grouping axis is the mesh region.
+    pft_identity: {}
+  ats-88356cde:
+    collection: ats_knowledge
+    queries:
+      # The scored target of the first ATS case: outlet discharge is the time-integrated
+      # surface-water_flux over the external sides, the deck's "net runoff" observation.
+      - name: outlet_discharge_is_surface_water_flux
+        query: "Which ATS variable measures watershed outlet discharge, and how is it observed?"
+        must_contain_any: ["surface-water_flux", "net runoff", "external_sides"]
+      - name: van_genuchten_retention
+        query: "How does the van Genuchten water retention curve work in ATS?"
+        must_contain_any: ["van Genuchten", "WRMVanGenuchten", "residual saturation"]
+      - name: priestley_taylor_alphas
+        query: "Which parameters control evapotranspiration in ATS?"
+        must_contain_any: ["Priestley-Taylor", "pt_alpha", "alpha of transpiration"]
+      - name: manning_coefficient_controls_overland_flow
+        query: "Which Manning parameter sets overland flow roughness in ATS?"
+        must_contain_any: ["manning_coefficient", "Manning coefficient", "Manning exponent"]
+      - name: degree_day_snowmelt
+        query: "How is snowmelt computed in ATS?"
+        must_contain_any: ["snow melt rate", "melt rate", "273.15"]
+      # HALLUCINATION GUARDS for the two claims the wiki carried from a LATER ATS commit and
+      # corrected at 88356cde (dev log 20261105g): at this commit the ELM-ATS C API does not
+      # initialize Kokkos, and the three-component surface energy balance has no
+      # IsDifferentiableWRT override.
+      - name: elm_ats_api_does_not_initialize_kokkos
+        query: "Does the ELM-ATS C API initialize Kokkos in ats_create?"
+        must_not_contain: ["ats_kokkos_init = true"]
+      - name: seb_three_component_has_no_isdifferentiable_switch
+        query: "How are derivatives handled in the three-component surface energy balance evaluator?"
+        must_not_contain: ["IsDifferentiableWRT` returns false"]
+      # The deck's factory key decides the porosity law, not the parameter name: the seed once
+      # cited the Leijnse model, which the Hubbard Brook deck does not build (dev log 20261105h).
+      - name: compressible_porosity_builds_the_plain_model
+        query: "Which porosity model does the deck factory key compressible porosity build in ATS?"
+        must_contain: ["CompressiblePorosityModel"]
+      # Which deck keys no evaluator reads: 05_constitutive_relations/parameter_keys.md says it of two
+      # land-cover keys ("no such member"), and since seed v0.3's per-parameter notes the seed says it of
+      # surface-porosity too ("read by no evaluator"); either is a correct answer.
+      - name: keys_no_evaluator_reads
+        query: "Which ATS deck keys are set but never read by any evaluator?"
+        must_contain_any: ["no such member", "read by no evaluator"]
+    # ATS has no PFT axis; its grouping axis is the material region.
+    pft_identity: {}
+  dvmdostem-a0d37bcb:
+    collection: dvmdostem_knowledge
+    queries:
+      # The first parameter the developers calibrate, against gross primary production with the
+      # nitrogen feedback off (wiki 10_restart_and_calibration/developers_calibration_procedure.md).
+      - name: cmax_sets_gross_primary_production
+        query: "Which DVM-DOS-TEM parameter sets the maximum rate of photosynthesis, and which output is it calibrated against?"
+        must_contain_any: ["cmax"]
+      - name: a_parameter_block_is_read_by_position
+        query: "Is a line of cmt_calparbgc.txt identified by its label or by its position in the block when the model reads the parameter file?"
+        must_contain_any: ["by position", "pfll2data", "position", "order"]
+      - name: run_status_is_the_models_verdict
+        query: "How do I know whether a DVM-DOS-TEM pixel ran successfully?"
+        must_contain_any: ["run_status"]
+      - name: litterfall_parameters
+        query: "Which parameters control litterfall of vegetation carbon in DVM-DOS-TEM?"
+        must_contain_any: ["cfall"]
+      - name: maintenance_respiration_parameters
+        query: "Which parameters control plant maintenance respiration in DVM-DOS-TEM?"
+        must_contain_any: ["krb", "kra"]
+      - name: one_file_per_output_variable
+        query: "Which file does a DVM-DOS-TEM run write an output variable such as VEGC to?"
+        must_contain_any: ["output_spec.csv", "_yearly_", "one NetCDF file per variable", "one file per variable"]
+      - name: soil_decomposition_rate_parameters
+        query: "Which parameters set the decomposition rates of the soil carbon pools in DVM-DOS-TEM?"
+        must_contain_any: ["kdcrawc", "kdcsoma", "kdcsompr", "kdcsomcr"]
+      # Seed v0.2 (2026-11-19): the ground, canopy and fire parameter files.
+      - name: surface_temperature_n_factors
+        query: "Which DVM-DOS-TEM parameters turn air temperature into the ground surface temperature?"
+        must_contain_any: ["nfactor"]
+      - name: maximum_leaf_conductance
+        query: "Which DVM-DOS-TEM parameter is the maximum leaf conductance used for stomatal conductance and transpiration?"
+        must_contain_any: ["glmax"]
+      - name: fire_burn_depth_parameters
+        query: "Which DVM-DOS-TEM parameters set how much of the organic soil a fire burns?"
+        must_contain_any: ["foslburn", "vsmburn"]
+      # Seed v0.3 (2026-11-19): every output variable has an entry, including those never computed.
+      - name: hydraulic_conductivity_outputs_are_never_computed
+        query: "Are the DVM-DOS-TEM hydraulic conductivity outputs such as HKLAYER filled with a computed value?"
+        must_contain_any: ["HKLAYER", "missing value", "never"]
+      # Wiki patch (2026-11-20): NLOST's organic part leaves no pool, and the budget routes no output reports.
+      - name: nitrogen_budget_from_outputs_does_not_close
+        query: "Which part of the DVM-DOS-TEM NLOST output is not removed from any soil nitrogen pool?"
+        must_contain_any: ["Closing a nitrogen budget", "Only the `avlnlost` part leaves a pool", "subtracted from no pool"]
+    # The plant functional types of DVM-DOS-TEM are per community type (ten columns of a block),
+    # named in each block's header; there is no model-wide PFT identity to assert.
+    pft_identity: {}
+  ecosys-8e15619:
+    collection: ecosys_knowledge
+    queries:
+      # Facts the codebase wiki at 8e15619 established from the source, each with its citation there.
+      - name: plant_type_file_renamed_by_climate_zone
+        query: "Which site-file field gives the climate zone that ecosys appends to a plant-type file name?"
+        must_contain_any: ["IETYP"]
+      - name: evergreen_is_the_turnover_flag
+        query: "Which plant-type flag makes an ecosys plant type evergreen?"
+        must_contain_any: ["IBTYP"]
+      - name: symbiotic_fixation_is_gated_by_intyp
+        query: "Which plant-type field switches symbiotic N2 fixation in root nodules on or off in ecosys?"
+        must_contain_any: ["INTYP"]
+      - name: the_leap_year_rule
+        query: "How does ecosys decide whether a year is a leap year, and is 1900 one?"
+        must_contain_any: ["MOD(year,4)", "MOD(IDATA(3),4)", "divisible by 4", "no century rule"]
+      - name: runoff_roughness_needs_the_erosion_option
+        query: "Which ecosys site option must be 2 or 3 for the Manning roughness used by surface runoff to be set?"
+        must_contain_any: ["IERSNG"]
+      - name: cells_exchange_layer_by_index
+        query: "Between two neighbouring ecosys grid cells, which soil layer of one cell exchanges water with which layer of the other?"
+        must_contain_any: ["layer index", "by index", "index to layer index", "N6=L"]
+      - name: lateral_connection_switch
+        query: "Which ecosys site-file option controls lateral water exchange between grid cells?"
+        must_contain_any: ["NCNG"]
+      - name: ncng_3_breaks_snow_drift
+        query: "What happens to ecosys snow drift between grid cells when the site file sets NCNG=3 on a grid of more than one cell?"
+        must_contain_any: ["never set", "NaN"]
+      - name: per_cell_output_file_names
+        query: "Which file name does ecosys give the daily soil output of grid cell column 1 row 1 in 1800 for control file dc?"
+        must_contain_any: ["<XX><YY>", "010101800", ".txt"]
+      - name: maximum_carboxylation_parameter
+        query: "Which ecosys plant-type parameter is the specific maximum carboxylation rate of rubisco?"
+        must_contain_any: ["VCMX"]
+    # ecosys has no model-wide plant functional type identity: a cell's plant slots are whatever
+    # plant-type files its plant-management file names.
     pft_identity: {}

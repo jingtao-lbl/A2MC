@@ -26,7 +26,6 @@ from tools.bayesian_optimization.bo_replay import (  # noqa: E402
     build_pool,
     gate,
     hit_iteration,
-    parse_viable_if,
     run_bo,
     run_random,
 )
@@ -37,15 +36,22 @@ from tools.bayesian_optimization.objective import Target  # noqa: E402
 # The join -- the place a silent error would be worst
 # =============================================================================
 
-def _write_case_files(tmp_path, n_rows, cases, values):
+NONE = {"collapse": {"rule": "none"}}
+LOW_A = {"collapse": {"state": "live_C", "condition": "<=", "value": 0.0,
+                      "meaning": "live plant carbon is zero", "evidence": "x",
+                      "approved": "2026-10-30", "min_collapsed_runs": 1}}
+
+
+def _write_case_files(tmp_path, n_rows, cases, values, status=None, live_C=None):
     x = tmp_path / "X.txt"
     np.savetxt(x, np.arange(n_rows * 2, dtype=float).reshape(n_rows, 2))
     y = tmp_path / "Y.csv"
     with y.open("w", newline="") as fh:
         w = csv.writer(fh)
-        w.writerow(["case", "status", "a", "b"])
-        for c, (va, vb) in zip(cases, values):
-            w.writerow([c, "COMPLETED", va, vb])
+        w.writerow(["case", "status", "a", "b", "live_C"])
+        for i, (c, (va, vb)) in enumerate(zip(cases, values)):
+            w.writerow([c, (status or {}).get(c, "COMPLETED"), va, vb,
+                        (live_C or {}).get(c, 1.0)])
     t = tmp_path / "t.yaml"
     t.write_text("targets:\n  a: {observed: 10.0, uncertainty: 0.2}\n"
                  "  b: {observed: 20.0, uncertainty: 0.2}\n")
@@ -57,7 +63,7 @@ def test_case_i_joins_to_matrix_row_i_minus_1(tmp_path):
     the wrong parameters to a real result and every downstream number stays plausible."""
     x, y, t = _write_case_files(tmp_path, 4, [1, 2, 3, 4],
                                [(10, 20)] * 4)
-    pool = build_pool(x, y, t, ["a", "b"])
+    pool = build_pool(x, y, t, ["a", "b"], NONE)
     assert np.array_equal(pool.cases, [1, 2, 3, 4])
     assert np.array_equal(pool.X[0], [0.0, 1.0])      # case 1 -> row 0
     assert np.array_equal(pool.X[3], [6.0, 7.0])      # case 4 -> row 3
@@ -67,7 +73,7 @@ def test_the_BASELINE_case_has_no_matrix_row_and_is_dropped(tmp_path):
     """Case 0 is the unperturbed V0. Under `i - 1` it indexes -1, which in numpy is the LAST row
     of the design -- so keeping it would pair the baseline's result with the final design row."""
     x, y, t = _write_case_files(tmp_path, 3, [0, 1, 2], [(10, 20)] * 3)
-    pool = build_pool(x, y, t, ["a", "b"])
+    pool = build_pool(x, y, t, ["a", "b"], NONE)
     assert 0 not in pool.cases.tolist()
     assert len(pool) == 2
     assert np.array_equal(pool.X[0], [0.0, 1.0])
@@ -78,40 +84,42 @@ def test_a_case_number_beyond_the_design_is_REFUSED(tmp_path):
     happily until it ran off the end."""
     x, y, t = _write_case_files(tmp_path, 2, [1, 2, 9], [(10, 20)] * 3)
     with pytest.raises(SystemExit, match="outside the 2-row design"):
-        build_pool(x, y, t, ["a", "b"])
+        build_pool(x, y, t, ["a", "b"], NONE)
 
 
-def test_an_unscorable_row_never_enters_the_pool(tmp_path):
+def test_an_unresolved_row_is_refused_with_its_route_not_dropped(tmp_path):
+    """A finished run with a non-finite output, and a crash. Catches: either silently dropped from
+    the pool (the old behaviour for the first, which hid a probable model bug), or taught to the
+    classifier as not viable."""
     x, y, t = _write_case_files(tmp_path, 3, [1, 2, 3],
-                               [(10, 20), (float("nan"), 20), (12, 22)])
-    pool = build_pool(x, y, t, ["a", "b"])
-    assert pool.cases.tolist() == [1, 3]
-    assert np.isfinite(pool.V).all()
+                               [(10, 20), (float("nan"), 20), (12, 22)], status={3: "FAILED"})
+    with pytest.raises(SystemExit) as exc:
+        build_pool(x, y, t, ["a", "b"], NONE)
+    msg = str(exc.value)
+    assert "2 run(s) are unresolved" in msg and "1 outside_limits (cases 2)" in msg
+    assert "1 crash (cases 3)" in msg and "model-evolution" in msg
 
 
 # =============================================================================
 # Viability
 # =============================================================================
 
-def test_parse_viable_if_reads_each_operator_and_refuses_a_bare_string():
-    assert parse_viable_if("NPP>1.0") == ("NPP", ">", 1.0)
-    assert parse_viable_if("NPP>=1.0") == ("NPP", ">=", 1.0)
-    assert parse_viable_if("x<2") == ("x", "<", 2.0)
-    assert parse_viable_if(None) is None
-    with pytest.raises(SystemExit, match="no comparison operator"):
-        parse_viable_if("NPP alive")
+def test_the_declared_collapse_splits_the_pool_and_a_poor_fit_does_not(tmp_path):
+    """Case 1 collapsed by the declared state; case 3 has a poor `a` but is alive. Catches: the
+    split taken from a scored target (case 3 would be dropped as a failure), and a state column
+    read as a scored output."""
+    x, y, t = _write_case_files(tmp_path, 3, [1, 2, 3], [(0.0, 20), (10, 20), (0.5, 20)],
+                               live_C={1: 0.0})
+    pool = build_pool(x, y, t, ["a", "b"], LOW_A)
+    assert pool.viable.tolist() == [False, True, True]
+    assert pool.Yt.shape == (3, 2)
 
 
-def test_viable_if_naming_an_unscored_target_is_refused(tmp_path):
+def test_a_declared_rule_needs_its_state_column(tmp_path):
     x, y, t = _write_case_files(tmp_path, 2, [1, 2], [(10, 20)] * 2)
-    with pytest.raises(SystemExit, match="not a scored target"):
-        build_pool(x, y, t, ["a", "b"], viable_if="zzz>1")
-
-
-def test_viable_if_splits_the_pool_on_the_named_target(tmp_path):
-    x, y, t = _write_case_files(tmp_path, 3, [1, 2, 3], [(0.0, 20), (10, 20), (0.5, 20)])
-    pool = build_pool(x, y, t, ["a", "b"], viable_if="a>1.0")
-    assert pool.viable.tolist() == [False, True, False]
+    rule = {"collapse": dict(LOW_A["collapse"], state="soil_C")}
+    with pytest.raises(SystemExit, match="`soil_C`, which the table does not carry"):
+        build_pool(x, y, t, ["a", "b"], rule)
 
 
 # =============================================================================

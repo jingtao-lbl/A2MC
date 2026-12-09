@@ -94,6 +94,7 @@ Document discoveries and lessons learned during calibration.
 | `config/calibration_rounds.yaml` | Per-round record (parameters, ensembles, outcome) |
 | `parameters/*.csv` | Morris/Sobol parameter list |
 | `validation/targets.yaml` | Calibration targets + reduce/window + cost config. See `docs/24_Generic_Obs_Comparison_Plan.md` |
+| `CASE_STATE.json`, `TODO.md` | The case board (open items that outlive a round or that only a person can close) and the to-do list generated from it, written by `tools/case_state.py` when the case is created; change both only through that tool |
 
 ---
 

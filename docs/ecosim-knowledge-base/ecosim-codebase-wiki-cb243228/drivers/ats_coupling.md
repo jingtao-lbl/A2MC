@@ -1,5 +1,5 @@
 ---
-**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `0340d71b` (see the wiki `index.md`, Patches applied)
+**Source pin:** EcoSIM commit `cb243228` (jingtao-lbl/EcoSIM `fix/r2-plant-balance`; upstream `09eb674a` + 2 fix commits) · patched to `32f5f8c9` (see the wiki `index.md`, Patches applied)
 **Scope:** `f90src/ATSUtils/` (8 files), `drivers/ATSEcoSIM/`, and the ATS-specific branches in `f90src/Main/InitEcoSIM.F90`, `f90src/Modelpars/PlantBGCPars.F90`, `f90src/Prescribed_pheno/PrescribePhenolMod.F90`, `f90src/Plant_bgc/UptakesMod.F90`
 **Last verified:** 2026-10-15
 ---
@@ -71,8 +71,8 @@ So under ATS the plant model, when on, always runs in prescribed-phenology (SP) 
 | Leaf angle classes | uniform | `f90src/Prescribed_pheno/PrescribePhenolMod.F90:222` |
 | Live plant population | `PlantPopuLive_pft = 0.6` ("temporary set TEST values, assuming trees") | `f90src/Prescribed_pheno/PrescribePhenolMod.F90:254-257` |
 | Mycorrhizal root types | `Myco_pft = 1` | `f90src/ATSUtils/ATSEcoSIMAdvanceMod.F90:122` |
-| Root axial and radial resistance | `Root2ndAxialResist_pft = 500`, `RootRadialResist_pft = 4.0e5` | `f90src/Plant_bgc/UptakesMod.F90:482-485` (routine `UpdateRootProperty`, SP branch) |
-| Root radii | secondary 2.0e-4 m, primary 1.0e-3 m | `f90src/Plant_bgc/UptakesMod.F90:486-493` |
+| Root axial and radial resistance | `Root2ndAxialResist_pft = 500`, `RootRadialResist_pft = 4.0e5` | `f90src/Plant_bgc/UptakesMod.F90:483-486` (routine `UpdateRootProperty`, SP branch) |
+| Root radii | secondary 2.0e-4 m, primary 1.0e-3 m | `f90src/Plant_bgc/UptakesMod.F90:487-494` |
 | Soil hydraulic conductivity for root uptake | 0.000571, placeholder | `f90src/ATSUtils/ATSEcoSIMAdvanceMod.F90:195` |
 | Wilting point, field capacity | 0.25, 0.5 | `f90src/ATSUtils/ATSEcoSIMAdvanceMod.F90:207-208` |
 | Latitude, solar noon | 40°, 12 h | `f90src/ATSUtils/ATSEcoSIMAdvanceMod.F90:145-146` |

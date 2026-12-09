@@ -15,7 +15,7 @@ round's `*_all_variables_monthly_*.nc` from `$A2MC_EXTRACTED_DATA`; site specifi
 so the same tool serves every round and site.
 
 Usage (standalone):
-    source a2mc_config.sh; source use_cases/<site>/config/<round_config>.sh
+    source a2mc_config.sh; source use_cases/<Model>_<Case>/config/<round_config>.sh
     python tools/plot_ensemble_cases.py --combined          # 519-yr ADSP+RGSP+TRANS axis
     python tools/plot_ensemble_cases.py --plot-years 2010-2019   # TRANS-only
     # optional overrides: --pft-ids 7,9,10  --round-label R4  --output-dir <dir>

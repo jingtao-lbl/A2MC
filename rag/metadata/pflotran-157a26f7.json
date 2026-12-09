@@ -2,20 +2,255 @@
   "metadata_schema_version": 1,
   "profile_name": "pflotran-157a26f7",
   "adapter": "pflotran",
-  "built_at": "2026-10-01T00:03:50.649339+00:00",
+  "built_at": "2026-11-19T04:21:00.626223+00:00",
   "model_commit_built": "157a26f73e4c939a22ffe6eb60155fb9a3d36ff9",
+  "kb_commit": "157a26f73e4c939a22ffe6eb60155fb9a3d36ff9",
+  "patches": [],
   "wiki_subdir": "pflotran-codebase-wiki-157a26f7",
-  "param_file": null,
+  "param_file": "docs/pflotran-knowledge-base/example_deck_157a26f7/pflotran.in",
   "output_cdl": null,
   "curated_yaml": "models/pflotran/curated_seed.yaml",
   "layers_built": [
     "vector",
     "graph"
   ],
+  "index_update": {
+    "mode": "proportional",
+    "added": 1,
+    "text_changed": 12,
+    "metadata_changed": 0,
+    "deleted": 0,
+    "unchanged": 1362,
+    "duplicate_ids_skipped": 0
+  },
   "vector_only_reason": null,
   "stats": {
-    "chunk_count": 1374,
+    "chunk_count": 1375,
     "graph_nodes": 378,
-    "graph_edges": 181
-  }
+    "graph_edges": 216
+  },
+  "build_history": [
+    {
+      "built_at": "2026-11-18T23:48:05.139175+00:00",
+      "kb_commit": "157a26f73e4c939a22ffe6eb60155fb9a3d36ff9",
+      "index": "proportional",
+      "reason": "rate and cumulative columns of one coupler quantity share their parameter edges",
+      "added": {
+        "nodes": 0,
+        "edges": 35,
+        "chunk_sources": 0
+      },
+      "changed": {
+        "nodes": 0,
+        "edges": 0,
+        "chunk_sources": 0
+      },
+      "retired": {
+        "nodes": 0,
+        "edges": 0,
+        "chunk_sources": 0
+      },
+      "added_items": {
+        "edges": [
+          [
+            "parameter:AFFINITY_THRESHOLD",
+            "affects",
+            "output:east Al+++ [mol/h]"
+          ],
+          [
+            "parameter:ALPHA",
+            "affects",
+            "output:east Water Mass [kg]"
+          ],
+          [
+            "parameter:DIFFUSION_COEFFICIENT",
+            "affects",
+            "output:east SiO2(aq) [mol/h]"
+          ],
+          [
+            "parameter:GAS_PRESSURE",
+            "affects",
+            "output:east Water Mass [kg]"
+          ],
+          [
+            "parameter:GAS_RESIDUAL_SATURATION",
+            "affects",
+            "output:east Water Mass [kg]"
+          ],
+          [
+            "parameter:GAS_SATURATION",
+            "affects",
+            "output:east Water Mass [kg]"
+          ],
+          [
+            "parameter:LIQUID_RESIDUAL_SATURATION",
+            "affects",
+            "output:east Water Mass [kg]"
+          ],
+          [
+            "parameter:LIQUID_SATURATION",
+            "affects",
+            "output:east Water Mass [kg/h]"
+          ],
+          [
+            "parameter:LONGITUDINAL_DISPERSIVITY",
+            "affects",
+            "output:east Ca++ [mol/h]"
+          ],
+          [
+            "parameter:LONGITUDINAL_DISPERSIVITY",
+            "affects",
+            "output:east SiO2(aq) [mol/h]"
+          ],
+          [
+            "parameter:M",
+            "affects",
+            "output:east Water Mass [kg]"
+          ],
+          [
+            "parameter:PERMEABILITY_CRITICAL_POROSITY",
+            "affects",
+            "output:east Water Mass [kg]"
+          ],
+          [
+            "parameter:PERMEABILITY_MIN_SCALE_FACTOR",
+            "affects",
+            "output:east Water Mass [kg]"
+          ],
+          [
+            "parameter:PERMEABILITY_POWER",
+            "affects",
+            "output:east Water Mass [kg]"
+          ],
+          [
+            "parameter:RATE_CONSTANT",
+            "affects",
+            "output:east Al+++ [mol/h]"
+          ],
+          [
+            "parameter:RATE_CONSTANT",
+            "affects",
+            "output:east Ca++ [mol/h]"
+          ],
+          [
+            "parameter:RATE_CONSTANT",
+            "affects",
+            "output:east H+ [mol/h]"
+          ],
+          [
+            "parameter:RATE_CONSTANT",
+            "affects",
+            "output:east HPO4-- [mol/h]"
+          ],
+          [
+            "parameter:RATE_CONSTANT",
+            "affects",
+            "output:east Mg++ [mol/h]"
+          ],
+          [
+            "parameter:RATE_CONSTANT",
+            "affects",
+            "output:east Na+ [mol/h]"
+          ],
+          [
+            "parameter:RATE_CONSTANT",
+            "affects",
+            "output:east SiO2(aq) [mol/h]"
+          ],
+          [
+            "parameter:SURFACE_AREA_VOL_FRAC_POWER",
+            "affects",
+            "output:east Ca++ [mol/h]"
+          ],
+          [
+            "parameter:SURFACE_AREA_VOL_FRAC_POWER",
+            "affects",
+            "output:east SiO2(aq) [mol/h]"
+          ],
+          [
+            "parameter:surface_area",
+            "affects",
+            "output:east Ca++ [mol/h]"
+          ],
+          [
+            "parameter:surface_area",
+            "affects",
+            "output:east HPO4-- [mol/h]"
+          ],
+          [
+            "parameter:surface_area",
+            "affects",
+            "output:east Mg++ [mol/h]"
+          ],
+          [
+            "parameter:surface_area",
+            "affects",
+            "output:east SiO2(aq) [mol/h]"
+          ],
+          [
+            "parameter:value",
+            "affects",
+            "output:east Ca++ [mol/h]"
+          ],
+          [
+            "parameter:value",
+            "affects",
+            "output:east H+ [mol/h]"
+          ],
+          [
+            "parameter:value",
+            "affects",
+            "output:east HPO4-- [mol/h]"
+          ],
+          [
+            "parameter:value",
+            "affects",
+            "output:east SiO2(aq) [mol/h]"
+          ],
+          [
+            "parameter:vol_frac",
+            "affects",
+            "output:east Ca++ [mol/h]"
+          ],
+          [
+            "parameter:vol_frac",
+            "affects",
+            "output:east HPO4-- [mol/h]"
+          ],
+          [
+            "parameter:vol_frac",
+            "affects",
+            "output:east Mg++ [mol/h]"
+          ],
+          [
+            "parameter:vol_frac",
+            "affects",
+            "output:east Na+ [mol/h]"
+          ]
+        ]
+      }
+    },
+    {
+      "built_at": "2026-11-19T04:21:00.626223+00:00",
+      "kb_commit": "157a26f73e4c939a22ffe6eb60155fb9a3d36ff9",
+      "index": "proportional",
+      "reason": "four wiki corrections of 2026-11-18: FOLLOW_FLOW, MEMBRANE_FILTER, DMDA wording",
+      "added": {
+        "nodes": 0,
+        "edges": 0,
+        "chunk_sources": 0
+      },
+      "changed": {
+        "nodes": 0,
+        "edges": 0,
+        "chunk_sources": 4
+      },
+      "retired": {
+        "nodes": 0,
+        "edges": 0,
+        "chunk_sources": 0
+      },
+      "added_items": {}
+    }
+  ]
 }

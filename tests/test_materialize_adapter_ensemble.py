@@ -46,6 +46,13 @@ def _write_param_list(path, rows):
 
 def _run_main(monkeypatch, argv):
     from scripts import materialize_adapter_ensemble as mod
+    # The backends refuse an unset run mode (v2.664); "hpc" only chooses the run script written.
+    monkeypatch.setenv("A2MC_EXEC_MODE", "hpc")
+    # An EcoSIM ensemble: nothing from a case sourced in this shell may reach it.
+    from models.base import CONCEPT_ROLES, concept_name
+    monkeypatch.setenv("A2MC_MODEL", "ecosim")
+    for role in CONCEPT_ROLES:
+        monkeypatch.delenv(concept_name(role), raising=False)
     monkeypatch.setattr(sys, "argv", ["materialize_adapter_ensemble.py"] + argv)
     return mod.main()
 

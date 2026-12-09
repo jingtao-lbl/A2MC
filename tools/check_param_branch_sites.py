@@ -21,7 +21,13 @@ branch is live -- only the run's own type flags do -- so it names the flags in t
 and makes the reader choose, rather than choosing for them.
 
 EXIT: 0 = single site, citing it is safe. 1 = MULTIPLE routines read it; a one-line citation is a
-      coin flip until the selecting flag is resolved. 2 = not found.
+      coin flip until the selecting flag is resolved. 2 = not found. 3 = could not answer: no
+      checkout given, or the checkout is not EcoSIM's (an unsupported model).
+
+EcoSIM ONLY. It resolves a parameter through EcoSIM's plant-parameter reader, `ncd_getvar(pft_nfid,
+'<NAME>', ...)`. On another model's checkout that reader does not exist, and "not read by any
+ncd_getvar call" would read as a finding about the parameter, so the tool says the model is
+unsupported instead.
 
 Run:  python tools/check_param_branch_sites.py CHL --model-path $A2MC_MODEL_PATH \
           [--pft-file <the case's pft_file_in>]
@@ -73,8 +79,14 @@ def main() -> int:
     ap.add_argument("--pft-file", default=None, help="a case's pft_file_in; reports its type flags")
     a = ap.parse_args()
     if not a.model_path:
-        raise SystemExit("no --model-path and $A2MC_MODEL_PATH is unset")
+        print("could not run: no --model-path and $A2MC_MODEL_PATH is unset", file=sys.stderr)
+        return 3
     root = a.model_path
+    if not (Path(root) / ".git").exists() or not sh(["git", "grep", "-l", "ncd_getvar(pft_nfid", "--", "*.F90"], root):
+        print(f"unsupported model: {root} is not an EcoSIM checkout (no `ncd_getvar(pft_nfid, ...)` "
+              f"plant-parameter read in its tracked Fortran). This tool resolves a parameter through EcoSIM's "
+              f"reader only.", file=sys.stderr)
+        return 3
 
     var = fortran_name(a.param, root)
     if not var:

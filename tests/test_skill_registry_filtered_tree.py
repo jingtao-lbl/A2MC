@@ -71,6 +71,12 @@ HARD = [
     # Only ever raised while checking STRICT, so it can never be softened by construction -- but it
     # is listed here so the classification is a recorded decision rather than an omission.
     "MARKER-CONTRADICTION: this tree has `.a2mc-downstream` AND `memory/dev_logs*/`",
+    # Hard: the skills AND rag/milestones.json both ship (`rag/` is on both legs' INCLUDE list), so
+    # a profile name written into a shipped skill is as wrong downstream as here.
+    "PROFILE-LITERAL: 'rebuild-rag' SKILL.md:12 passes `--profile ecosim-2dea74d9`",
+    # Hard: the pre-commit hook, the build scripts and the agent hooks with their settings all ship,
+    # so a gate declared at a moment where nothing runs its tool is wrong in every tree.
+    "GATES: 'x' declare(s) tools/check_y.py at `commit`, but nothing runs it then",
 ]
 SOFT = [
     "CHANGELOG: 'plotting' SKILL.md has no `## Changelog` section",
@@ -79,6 +85,8 @@ SOFT = [
     "DEAD-SKILL-REF: 'curate-knowledge' references skill `log` which has no dir",
     "RECIPROCITY: 'plotting' declares 'build-surrogate' reciprocal but no such skill exists",
     "MODES DRIFT: CLAUDE.md marks 'compare-calibration-rounds' as FATES",
+    # Soft: a gate may name a `visibility: private` tool, which the sync leaves behind.
+    "GATES-TOOL: 'x' declare(s) the gate tools/check_private.py, which does not exist",
 ]
 
 
