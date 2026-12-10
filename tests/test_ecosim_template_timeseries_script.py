@@ -30,7 +30,7 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 SCRIPT = REPO / "use_cases/EcoSIM_template/scripts/plot_sim_vs_obs_timeseries.py"
-REF_CASE = Path("/global/cfs/cdirs/m5199/jingtao/EcoSIM_BioCON_fe075014/DIEL_hourly/HR_BEST")
+REF_CASE = Path("~/EcoSIM_BioCON_fe075014/DIEL_hourly/HR_BEST")
 REF_TARGETS = REPO / "use_cases/EcoSIM_BioCON/validation/targets.yaml"
 
 spec = importlib.util.spec_from_file_location("plot_sim_vs_obs_timeseries", SCRIPT)

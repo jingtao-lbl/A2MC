@@ -189,7 +189,7 @@ def test_the_longest_family_stem_wins_and_a_forward_declaration_is_not_a_class()
 
 
 def test_the_committed_seed_passes_against_the_anchor():
-    anchor = Path("/global/cfs/cdirs/m4218/jingtao/ats_at_88356cde")
+    anchor = Path("~/ats_at_88356cde")
     if not anchor.is_dir():
         pytest.skip("the ATS anchor checkout is not on this machine")
     assert cs.check(cs.DEFAULT_SEED, anchor, cs.DEFAULT_DECK, cs.DEFAULT_WIKI) == []

@@ -29,7 +29,7 @@ sys.path.insert(0, str(REPO))
 
 # A finished 77-year case of EcoSIM_Kougarok's round-1 smoke run (log 20261124f), with the case's
 # own targets file, which carries a target that subtracts a variable.
-REF_CASE = Path("/global/cfs/cdirs/m5199/jingtao/EcoSIM_Kougarok_32f5f8c9/smoke_r01_corners46lit_20261124/smoke_case1")
+REF_CASE = Path("~/EcoSIM_Kougarok_32f5f8c9/smoke_r01_corners46lit_20261124/smoke_case1")
 REF_TARGETS = REPO / "use_cases/EcoSIM_Kougarok/validation/targets.yaml"
 
 

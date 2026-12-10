@@ -4,7 +4,7 @@
 
 **Model:** `dvmdostem`  (source extensions: .cpp, .h, .py)
 **Wiki:** `docs/dvmdostem-knowledge-base/dvmdostem-codebase-wiki-a0d37bcb`
-**Source:** `/global/cfs/cdirs/m5199/jingtao/dvm-dos-tem`
+**Source:** `~/dvm-dos-tem`
 
 ---
 

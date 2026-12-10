@@ -17,7 +17,8 @@ What would make these FAIL:
   * a sourced config (round wrappers included) whose shared value differs from the model's own;
   * a backend that accepts a missing or mismatched binding, another model's values, or a value for
     a concept its model does not bind;
-  * A2MC code (backends, scripts, tools, case job scripts) reading a per-model name directly.
+  * A2MC code (backends, scripts, tools, case job scripts) reading a per-model name directly;
+  * the config scan missing a model template's config, which every copy of the framework carries.
 
 Author: Jing Tao with Claude on Perlmutter
 """
@@ -58,7 +59,13 @@ def _configs():
     """Every tracked config that sets a model's own concept variable."""
     out = [p for p in _git_ls("use_cases/*/config/*.sh")
            if any(OWN_ASSIGN.match(l) for l in (REPO / p).read_text().splitlines())]
-    assert len(out) >= 15, f"found only {len(out)} configs setting a concept; the scan went blind"
+    # The scan must find every model template's config, which every copy of the framework carries.
+    # A count of the development repository's cases is the wrong floor: no downstream copy has them.
+    templates = [p for p in _git_ls("use_cases/*_template/config/*_config.sh",
+                                    "use_cases/TEMPLATE/config/*_template_config.sh")
+                 if re.match(r"use_cases/(?:(?:EcoSIM|PFLOTRAN|ATS)_template/|TEMPLATE/config/(?:ecosim|pflotran|ats)_)", p)]
+    missing = sorted(set(templates) - set(out))
+    assert templates and not missing, f"the scan found {len(out)} configs and missed {missing}; it went blind"
     return out
 
 
@@ -157,6 +164,8 @@ def test_a_case_of_another_model_leaves_nothing_behind():
     shell, the EcoSIM backend must not see PFLOTRAN's module loads."""
     first = "use_cases/PFLOTRAN_miniLEO/config/pflotran_minileo_config.sh"
     second = "use_cases/EcoSIM_BioCON/config/ecosim_biocon_config.sh"
+    if not all((REPO / p).is_file() for p in (first, second)):
+        pytest.skip("needs two of the development repository's cases, which a copy of the framework does not carry")
     assert _sourced(first).get("A2MC_MODEL_MODULES"), "premise: the first case sets modules"
     env = _sourced(first, second)
     assert env["A2MC_MODEL"] == "ecosim"
@@ -167,6 +176,8 @@ def test_a_case_of_another_model_leaves_nothing_behind():
 
 
 def test_a_round_wrapper_rebinds_what_it_overrides():
+    if not (REPO / "use_cases/EcoSIM_Lusignan/config/ecosim_lusignan_config_r2.sh").is_file():
+        pytest.skip("needs a development repository case, which a copy of the framework does not carry")
     base = _sourced("use_cases/EcoSIM_Lusignan/config/ecosim_lusignan_config.sh")
     r2 = _sourced("use_cases/EcoSIM_Lusignan/config/ecosim_lusignan_config_r2.sh")
     for role in ("BINARY", "BINARY_SHA256", "COMMIT"):

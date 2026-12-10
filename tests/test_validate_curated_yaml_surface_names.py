@@ -6,18 +6,26 @@ DVM-DOS-TEM's parameter files hold one block per community type, and a label can
 differently from block to block. Its parser's `parse` returns one community type; `surface_names`
 returns every label of every block, and tools/validate_curated_yaml.py adds them to its surface.
 
+It needs the DVM-DOS-TEM adapter, so it skips in a copy of the framework that does not carry it, such
+as a project repository given only its own models.
+
 Author: Jing Tao with Claude on Perlmutter
 """
 import os
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "tools"))
 
 import validate_curated_yaml as v  # noqa: E402
-from models.dvmdostem.parameter_parser import DvmdostemParameterParser  # noqa: E402
+
+DvmdostemParameterParser = pytest.importorskip(
+    "models.dvmdostem.parameter_parser",
+    reason="the DVM-DOS-TEM adapter is not in this copy of the framework").DvmdostemParameterParser
 
 TWO_BLOCKS = """// CMT01 // first
 //A B C D E F G H I J // names: comments

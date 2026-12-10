@@ -4,7 +4,7 @@
 
 Every script in `tools/` and `scripts/`, with the first line of its own docstring or header comment, and **which agent-facing document or hook names it**. A script named by no skill, memory, reference doc, phase `CLAUDE.md`, top-level doc or hook is an **ORPHAN**: a candidate to be cited from the skill that should own it, or to be retired. `tools_reference.md` is the hand-written narrative reference for a subset; this is the complete one-line lookup.
 
-**308 scripts** (283 CLI, 25 library) · **17 orphans** (5 %)
+**309 scripts** (284 CLI, 25 library) · **17 orphans** (5 %)
 
 ---
 
@@ -76,10 +76,10 @@ Every script in `tools/` and `scripts/`, with the first line of its own docstrin
 | `tools/check_offline_log_evidence.py` | CLI | Evidence gate for offline (interactive-agent) phase logs — docs/33 §3a (meta-validation | `skill:calibration-discipline`, `skill:calibration-goal`, `skill:calibration-log` +14 |
 | `tools/check_param_branch_sites.py` | CLI | Enumerate EVERY source site that reads a model parameter, with its enclosing subroutine | `hook:remind-kb-before-source.py`, `skill:diagnose-forensics`, `skill:phase3-diagnosis` +3 |
 | `tools/check_param_list_against_base.py` | CLI | Check a parameter list against the base parameter files its rows will be written into | `skill:ats-run-workflow`, `skill:dvmdostem-run-workflow`, `skill:ecosim-run-workflow` +5 |
-| `tools/check_partition_health.sh` | CLI | Report the partition state behind a user's PENDING jobs, and the blocking REASON census | `skill:dvmdostem-run-workflow`, `skill:phase0-design` |
+| `tools/check_partition_health.sh` | CLI | Report the partition state behind a user's PENDING jobs, and the blocking REASON census | `skill:dvmdostem-run-workflow`, `skill:ecosys-run-workflow`, `skill:phase0-design` |
 | `tools/check_pflotran_seed_citations.py` | CLI | check_pflotran_seed_citations.py - verify every citation in the PFLOTRAN | `skill:build-rag-from-scratch`, `skill:inject-knowledge`, `skill:onboard-model` +7 |
 | `tools/check_pflotran_tested_params_in_kb.py` | CLI | Check that every parameter a case TESTS is covered by the PFLOTRAN knowledge base: deck, graph, seed, citations and wiki | `skill:pflotran-run-workflow`, `skill:phase0-design`, `skill:validate-rag-chain` +2 |
-| `tools/check_phase0_run_tracking.py` | CLI | A round cannot leave Phase 0 without its full ensemble's run record in the Phase-0 stem folder | `hook:remind-arm-monitoring.py`, `skill:ecosim-run-workflow`, `skill:phase0-design` +3 |
+| `tools/check_phase0_run_tracking.py` | CLI | A round cannot leave Phase 0 without its full ensemble's run record in the Phase-0 stem folder | `hook:remind-arm-monitoring.py`, `skill:ecosim-run-workflow`, `skill:phase0-design` +4 |
 | `tools/check_phase_script_docs.py` | CLI | check_phase_script_docs.py — verify each phases/phaseN_*/CLAUDE.md "Scripts in This | `hook:pre-commit` |
 | `tools/check_rag_coverage.py` | CLI | RAG coverage self-test (docs/33 §3c, meta-validation Phase 1). Catches the "a kb_source or a | `skill:build-rag-from-scratch`, `skill:rebuild-rag`, `skill:validate-rag-chain` +4 |
 | `tools/check_rag_index_committed.py` | CLI | Assert the COMMITTED RAG index matches the COMMITTED expected_counts | `skill:rebuild-rag`, `skill:sync-downstream`, `skill:validate-rag-chain` +4 |
@@ -93,7 +93,7 @@ Every script in `tools/` and `scripts/`, with the first line of its own docstrin
 | `tools/check_self_eval_report.py` | CLI | A scheduled self-review series that has ended owes a self-evaluation report | `hook:check-records-on-stop.py`, `skill:calibration-discipline`, `skill:self-evals` +1 |
 | `tools/check_settings_hook_commands.py` | CLI | Refuse a hook command in .claude/settings.json that names its hook without the project-directory variable | `skill:update-harness-config`, `hook:pre-commit`, `TODO.md` |
 | `tools/check_setup_ready.py` | CLI | Goal-conditional 'is this site ready for Phase 0?' preflight for A2MC setup | `hook:require-run-skill-before-submit.py`, `skill:a2mc-init`, `skill:ats-run-workflow` +22 |
-| `tools/check_setup_report.py` | CLI | Does a case have its model setup report, with every required section, a row for the round being designed, and a setup unchanged since its fingerprint? | `hook:require-setup-report-before-ensemble-design.py`, `skill:calibration-discipline`, `skill:onboard-case` +3 |
+| `tools/check_setup_report.py` | CLI | Does a case have its model setup report, with every required section, a row for the round being designed, and a setup unchanged since its fingerprint? | `hook:require-setup-report-before-ensemble-design.py`, `skill:calibration-discipline`, `skill:onboard-case` +4 |
 | `tools/check_skill_claims.py` | CLI | Verify a log's "Skills and memory invoked" claim against what was ACTUALLY invoked | `hook:require-run-skill-before-submit.py`, `skill:calibration-discipline`, `skill:calibration-log` +10 |
 | `tools/check_skill_model_lists.py` | CLI | Check that a skill naming one adapter model's run skill names every adapter model's run skill | `skill:a2mc-init`, `skill:model-evolution`, `skill:onboard-case` +9 |
 | `tools/check_skill_registry.py` | CLI | Mechanical skill-registry + contract health check for A2MC (no LLM, no deps) | `skill:add-skill`, `skill:add-tool`, `skill:calibration-discipline` +37 |
@@ -112,7 +112,7 @@ Every script in `tools/` and `scripts/`, with the first line of its own docstrin
 | `scripts/validate_ats_ensemble.py` | CLI | Validate a materialized ATS ensemble before submission: decks, input files, bounds, baseline and submit scripts | `skill:ats-run-workflow`, `skill:phase0-design` |
 | `scripts/validate_dvmdostem_ensemble.py` | CLI | Validate a materialized DVM-DOS-TEM ensemble before submission: parameter folders, run files, bounds, baseline, run scripts and output switches | `skill:dvmdostem-run-workflow`, `skill:phase0-design`, `skill:phase5-testing` +1 |
 | `scripts/validate_ecosim_ensemble.py` | CLI | Validate a materialized EcoSIM ensemble before submission — a hard pre-submit gate | `skill:ats-run-workflow`, `skill:diagnose-forensics`, `skill:ecosim-run-workflow` +3 |
-| `scripts/validate_ecosys_ensemble.py` | CLI | Validate a materialized ecosys ensemble before submission: decks, sampled values, untouched files, bounds, baseline, run scripts and output switches | `skill:ecosys-run-workflow`, `skill:phase0-design`, `skill:phase5-testing` +1 |
+| `scripts/validate_ecosys_ensemble.py` | CLI | Validate a materialized ecosys ensemble before submission: decks, sampled values, untouched files, bounds, baseline, run scripts and output switches | `skill:ecosys-run-workflow`, `skill:phase0-design`, `skill:phase5-testing` +2 |
 | `scripts/validate_model_ensemble.py` | CLI | Check a materialized ensemble against its sampled matrix, for any adapter model, before it is submitted | `skill:ats-run-workflow`, `skill:dvmdostem-run-workflow`, `skill:ecosim-run-workflow` +2 |
 | `scripts/validate_pflotran_ensemble.py` | CLI | Validate a materialized PFLOTRAN ensemble before submission — a hard pre-submit gate | `skill:pflotran-run-workflow`, `skill:phase0-design`, `skill:phase5-testing` +1 |
 | `tools/validate_adapter_parity.py` | CLI | Compare each model adapter's ModelSpec field population against its siblings | `skill:cherrypick-from-main`, `memory:feedback_per_model_scripts_not_generic`, `TODO.md` |
@@ -125,7 +125,7 @@ Every script in `tools/` and `scripts/`, with the first line of its own docstrin
 | `tools/validate_ecosim_wiki.py` | CLI | Validate the EcoSIM codebase wiki against the EcoSIM source: boundary, pins, namelist and field names | `skill:generate-codebase-wiki`, `skill:onboard-model`, `skill:validate-rag-chain` +1 |
 | `tools/validate_ecosys_wiki.py` | CLI | Validate the Ecosys codebase wiki against the Ecosys source: boundary, commit pins, and the model's own names | `skill:generate-codebase-wiki`, `memory:reference_per_model_kb_build_tools` |
 | `tools/validate_model_memory.py` | CLI | Validate a model's adaptive-memory store against what MemoryManager actually READS | `TODO.md` |
-| `tools/validate_model_targets.py` | CLI | Validate a backend-dispatched calibration targets.yaml against a model's output registry | `skill:cherrypick-from-main`, `skill:dvmdostem-run-workflow`, `skill:ecosim-run-workflow` +5 |
+| `tools/validate_model_targets.py` | CLI | Validate a backend-dispatched calibration targets.yaml against a model's output registry | `skill:cherrypick-from-main`, `skill:dvmdostem-run-workflow`, `skill:ecosim-run-workflow` +6 |
 | `tools/validate_model_wiki.py` | CLI | The shared part of the per-model codebase-wiki validators: the boundary and pin checks and the driver | `skill:onboard-model` |
 | `tools/validate_param_list.py` | CLI | Validate a FATES parameter-list CSV against the model parameter file (docs/37) | `skill:port-param-file`, `memory:feedback_verify_pft_identity_across_versions`, `TODO.md` |
 | `tools/validate_pflotran_wiki.py` | CLI | Validate the PFLOTRAN codebase wiki against the PFLOTRAN source: boundary, pins and deck cards | `skill:generate-codebase-wiki`, `skill:onboard-model`, `skill:validate-rag-chain` +1 |
@@ -295,7 +295,7 @@ Every script in `tools/` and `scripts/`, with the first line of its own docstrin
 | `tools/compare_rounds.py` | CLI | Cross-Round Comparison Tool for Subset Replay | `skill:compare-calibration-rounds` |
 | `tools/config.py` | CLI | A2MC Configuration Module | `skill:calibration-discipline`, `skill:offline-testing-workflow`, `skill:phase6-refinement` +14 |
 | `tools/config_graph.py` | CLI | Who SETS and who READS an A2MC_* configuration variable — the repo's own config graph | `skill:onboard-model`, `hook:pre-commit`, `TODO.md` |
-| `tools/cost_functions.py` | CLI | Cost Functions for A2MC Calibration | `skill:phase2-screening`, `memory:reference_calibration_vs_validation_data_taxonomy`, `CLAUDE.md` +3 |
+| `tools/cost_functions.py` | CLI | Cost Functions for A2MC Calibration | `skill:ecosys-run-workflow`, `skill:phase2-screening`, `memory:reference_calibration_vs_validation_data_taxonomy` +4 |
 | `tools/count_param_list.py` | CLI | Print the number of sampled parameters (Morris/Sobol columns) in a parameter list | `TODO.md` |
 | `tools/create_case.sh` | CLI | A2MC Create Case Script | `skill:ecosim-run-workflow`, `skill:offline-testing-workflow`, `skill:phase0-design` +11 |
 | `tools/create_use_case.py` | CLI | Scaffold a new use case directory from use_cases/TEMPLATE (or an existing case) | `skill:a2mc-init`, `skill:onboard-case`, `skill:onboard-model` +6 |
@@ -311,12 +311,12 @@ Every script in `tools/` and `scripts/`, with the first line of its own docstrin
 | `tools/ecosys_evaluate_case.py` | CLI | Score one finished Ecosys case against a case's targets.yaml, through the Ecosys backend's own reductions | `skill:ecosys-run-workflow`, `docs/a2mc_reference/skills_catalog.md` |
 | `tools/ecosys_validate_against_observations.py` | CLI | Compare an ecosys run with its case's validation data, month by month, through the shared validation driver | `skill:ecosys-run-workflow`, `skill:phase3-diagnosis`, `docs/a2mc_reference/skills_catalog.md` |
 | `tools/elm_ecosystem_variables.py` | lib | ELM ecosystem-level (site-scalar) output-variable registry for ECO_ targets | **ORPHAN** |
-| `tools/ensemble_auto_monitor.sh` | CLI | ensemble_auto_monitor.sh — A2MC generic HPC ensemble auto-monitor | `skill:arm-hpc-monitoring`, `skill:offline-testing-workflow`, `skill:phase0-design` +1 |
+| `tools/ensemble_auto_monitor.sh` | CLI | ensemble_auto_monitor.sh — A2MC generic HPC ensemble auto-monitor | `skill:arm-hpc-monitoring`, `skill:offline-testing-workflow`, `skill:phase0-design` +2 |
 | `tools/estab_exp_make_param_files.py` | CLI | PFT10 Establishment Experiment — Variant Param File Generator | `skill:offline-testing-workflow` |
-| `tools/evaluate_case.py` | lib | Evaluate a Single Case Against Validation Targets | `skill:a2mc-init`, `skill:onboard-case`, `memory:project_adapter_kit_branch_strategy` +3 |
+| `tools/evaluate_case.py` | lib | Evaluate a Single Case Against Validation Targets | `skill:a2mc-init`, `skill:onboard-case`, `memory:project_adapter_kit_branch_strategy` +4 |
 | `tools/fates_output_variables.py` | lib | FATES Output Variable Registry - Single Source of Truth | `memory:reference_calibration_vs_validation_data_taxonomy`, `docs/a2mc_reference/fates_data_reference.md` |
 | `tools/fates_utils.py` | lib | FATES Data Utilities for A2MC | `memory:feedback_performance_experiment_is_the_objective`, `memory:project_adapter_kit_branch_strategy`, `CLAUDE.md` +3 |
-| `tools/figure_provenance.py` | CLI | Save a figure together with its provenance and a caption draft, in one call | `hook:check-records-on-stop.py`, `skill:calibration-discipline`, `skill:plotting` +2 |
+| `tools/figure_provenance.py` | CLI | Save a figure together with its provenance and a caption draft, in one call | `hook:check-records-on-stop.py`, `skill:calibration-discipline`, `skill:plotting` +3 |
 | `tools/fill_param_list_columns.py` | CLI | Fill a parameter list's `default` column from the model checkout's parameter files and its `baseline` column from the case's base files | `skill:onboard-case`, `skill:onboard-model`, `skill:phase0-design` +1 |
 | `tools/graph_gaps.py` | CLI | Check and promote KNOWLEDGE-GRAPH GAP CANDIDATES: nodes and edges the model's graph lacks | `skill:inject-knowledge`, `skill:phase6-refinement`, `skill:query-knowledge-base` +4 |
 | `tools/harness_query.py` | CLI | Ask the harness what governs a path, what depends on a thing, and where a contract lives | `hook:remind-governing-checks.py`, `skill:add-skill`, `skill:create-project-agent` +5 |
@@ -357,8 +357,8 @@ Every script in `tools/` and `scripts/`, with the first line of its own docstrin
 | `tools/rag_selector.py` | CLI | rag_selector.py - Match a user's ELM-FATES checkout to a registered milestone | `memory:reference_per_model_kb_build_tools`, `docs/a2mc_reference/version_association_workflow.md` |
 | `tools/read_reduced.py` | CLI | read_reduced.py -- resolve the CORRECT time-axis reduction for a model output variable | `TODO.md` |
 | `tools/record_run_status.py` | CLI | record_run_status.py -- the per-simulation RUN LEDGER, written in real time by Phase 5 | `hook:check-records-on-stop.py`, `skill:arm-hpc-monitoring`, `skill:build-surrogate` +6 |
-| `tools/regen_ensemble_milestone_plot.sh` | CLI | regen_ensemble_milestone_plot.sh — A2MC generic milestone ensemble-plot regen | `skill:arm-hpc-monitoring`, `skill:compare-calibration-rounds`, `skill:phase0-design` +2 |
-| `tools/render_kg_html.py` | CLI | Render a RAG profile's knowledge graph as self-contained interactive HTML pages | `hook:remind-kg-html.py`, `skill:model-evolution`, `skill:onboard-model` +3 |
+| `tools/regen_ensemble_milestone_plot.sh` | CLI | regen_ensemble_milestone_plot.sh — A2MC generic milestone ensemble-plot regen | `skill:arm-hpc-monitoring`, `skill:compare-calibration-rounds`, `skill:phase0-design` +3 |
+| `tools/render_kg_html.py` | CLI | Render a RAG profile's knowledge graph as self-contained interactive HTML pages | `hook:remind-kg-html.py`, `skill:model-evolution`, `skill:onboard-model` +4 |
 | `tools/render_report_pdfs.sh` | CLI | Render a case's markdown reports to PDF, each beside its markdown with the same stem | `skill:markdown-to-pdf` |
 | `tools/reports/inject_speaker_notes.py` | CLI | Inject narration JSON into Marp slide deck as speaker notes | **ORPHAN** |
 | `tools/reports/verify_slides.py` | CLI | Verify a Marp slide deck PDF for content overflow | **ORPHAN** |
@@ -368,11 +368,12 @@ Every script in `tools/` and `scripts/`, with the first line of its own docstrin
 | `tools/round_paths.py` | CLI | Round-aware path resolution for A2MC calibration artifacts | **ORPHAN** |
 | `tools/score_adapter_variants.py` | CLI | Score a set of adapter-model experiment variants against a case's validation targets | `TODO.md` |
 | `tools/screen_model_ensemble.py` | CLI | Rank an ensemble's cases against the case's validation targets, from the Phase 1 Y matrix | `skill:ecosys-run-workflow`, `skill:onboard-model`, `skill:phase2-screening` +1 |
-| `tools/script_effects.py` | CLI | What a script WRITES, DELETES and EXECUTES, read from its code: the lines to know before running it | `hook:remind-read-script-before-run.py`, `memory:MEMORY`, `memory:feedback_read_a_script_end_to_end_before_running_or_editing` +1 |
+| `tools/script_effects.py` | CLI | What a script WRITES, DELETES and EXECUTES, read from its code: the lines to know before running it | `hook:remind-read-script-before-run.py`, `memory:MEMORY`, `memory:feedback_read_a_script_end_to_end_before_running_or_editing` +2 |
 | `tools/self_eval_report.py` | CLI | A self-evaluation report's data and figures: a review series' scores beside the work, the PI's messages and the context compactions, and its lapses dated one by one | `skill:calibration-discipline`, `skill:self-evals`, `TODO.md` |
-| `tools/self_eval_score.py` | CLI | Score a self-review log out of 100 from its tagged findings: each finding deducts its class's weight, scaled by who caught it | `hook:require-read-and-skill-before-write.py`, `skill:calibration-discipline`, `skill:self-evals` +3 |
+| `tools/self_eval_score.py` | CLI | Score a self-review log out of 100 from its tagged findings: each finding deducts its class's weight, scaled by who caught it | `hook:require-read-and-skill-before-write.py`, `skill:calibration-discipline`, `skill:self-evals` +4 |
 | `tools/session_report.py` | lib | Session Report Generator | `skill:calibration-log`, `CLAUDE.md`, `TODO.md` |
 | `tools/session_tmpdir.py` | lib | The TMPDIR a Claude Code session in this clone hands to the agent's shell -- one definition, read | `hook:block-forbidden-writes.py`, `hook:session-start.py`, `memory:feedback_no_temp_files_on_home_use_cfs` |
+| `tools/setup_fingerprint.py` | CLI | Record, or check against the current files, the fingerprint of a case's setup: every input its model declares as setup, hashed from the case's sourced config | `skill:onboard-case`, `skill:phase0-design`, `skill:round-housekeeping` +2 |
 | `tools/skill_graph.py` | CLI | The skill graph — answer "when I invoke skill X, which skills are related, and did I miss one?" | `TODO.md` |
 | `tools/skill_models.py` | CLI | Which models does a skill belong to, and which skills does a model list need? | `skill:add-skill`, `skill:create-project-agent`, `skill:port-param-file` +2 |
 | `tools/smoke_test_skills.py` | CLI | Tier-2 deterministic smoke harness for the A2MC interactive-agent skill layer | `skill:add-skill`, `skill:refine-skill`, `TODO.md` |
@@ -381,7 +382,7 @@ Every script in `tools/` and `scripts/`, with the first line of its own docstrin
 | `tools/subdaily_window_reduce.py` | lib | Growing-season, fixed-hour-window mean — a model-agnostic array reducer | `TODO.md` |
 | `tools/surrogate_build_ledger.py` | CLI | The record of one surrogate build: its declarations, its attempts, its one final test and its exit | `skill:build-surrogate`, `TODO.md` |
 | `tools/targets_loader.py` | lib | Generic validation-target loader (framework-level, site-agnostic) | `skill:onboard-model`, `memory:feedback_placeholder_targets_structure_not_values`, `TODO.md` |
-| `tools/validation_series.py` | lib | Read and check a case's validation spec: the observations a round compares with but never scores | `skill:phase3-diagnosis` |
+| `tools/validation_series.py` | lib | Read and check a case's validation spec: the observations a round compares with but never scores | `skill:phase3-diagnosis`, `TODO.md` |
 | `tools/verify_parameter_file.py` | CLI | Verify FATES Parameter File Against Ensemble Matrix | `skill:offline-testing-workflow`, `TODO.md` |
 | `tools/watch_slurm_array.sh` | CLI | Watch a SLURM job array and publish its state to a FILE, not only to a log | `hook:check-records-on-stop.py`, `skill:arm-hpc-monitoring`, `skill:ats-run-workflow` +4 |
 | `tools/whoami.py` | CLI | Who is this session working with? Resolve it, do not guess it | `hook:greet-on-setup.py`, `skill:a2mc-init`, `skill:calibration-log` +6 |

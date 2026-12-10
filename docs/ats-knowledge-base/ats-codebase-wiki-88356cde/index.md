@@ -85,7 +85,7 @@ Start with [`01_overview/index.md`](01_overview/index.md) for orientation, then 
 ## Provenance
 
 - Generation method: A2MC `codebase_wiki_generation_roadmap.md` Workflow A (greenfield), 7 parallel `general-purpose` Sonnet subagents.
-- Dispatch plan: `/Users/jingtao/Documents/Grant/2026_DOE_ECRP/Full-proposal/Memory/20260506a_ATS_RDycore_Wiki_Dispatch_Plan.md`
+- Dispatch plan: `~/Documents/Grant/2026_DOE_ECRP/Full-proposal/Memory/20260506a_ATS_RDycore_Wiki_Dispatch_Plan.md`
 - Verification: spot-checks on 5 random `(file:line)` citations all verified exactly.
 
 ## Validation status

@@ -25,7 +25,18 @@ set -euo pipefail
 
 A2MC_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MARKER=".a2mc-downstream"
+# The models a project can ask for: the listed names as a floor, which also holds where models/ is
+# absent, plus every adapter package in this release -- a folder under models/ with both spec.py and
+# backend.py, not `_*` -- so a model is known the day it is onboarded. The same rule as
+# tools/skill_models.py, which decides the skills. FATES and ELM are A2MC's built-in path, with no
+# package under models/.
 KNOWN_MODELS=(fates elm ecosim pflotran ats)
+for _b in "$A2MC_ROOT"/models/*/backend.py; do
+    [[ -f "$_b" ]] || continue
+    _m="$(basename "$(dirname "$_b")")"
+    [[ "$_m" == _* || ! -f "$A2MC_ROOT/models/$_m/spec.py" ]] && continue
+    [[ " ${KNOWN_MODELS[*]} " == *" $_m "* ]] || KNOWN_MODELS+=("$_m")
+done
 
 PROJECT="" ; DEST="" ; MODELS="" ; CALIBRATION="" ; REMOTE="" ; MODE="" ; DRY=false ; ALLOW_DIRTY=false ; BRANCH="main"
 
@@ -42,7 +53,7 @@ Usage:
   wrap_for_project_agent.sh --refresh --dest <path> [--branch <name>] [--allow-dirty] [--calibration yes|no]
   Both accept --dry-run.
 
-  --models       REQUIRED at --init. Comma-separated from: fates elm ecosim pflotran ats. Selects the
+  --models       REQUIRED at --init. Comma-separated: fates, elm, or any model under models/. Selects the
                  knowledge bases, rag/ and each model's graphs, index and metadata, the adapters,
                  case templates and model-specific skills. A project gets its own models' knowledge
                  and none of another's.
@@ -136,8 +147,11 @@ model_paths() {                       # $1 = model
     for tpl in "$A2MC_ROOT"/use_cases/*_template; do
         [[ -d "$tpl" ]] || continue
         local b; b="$(basename "$tpl")"
-        # ELM-FATES_template serves both fates and elm; match case-insensitively on the stem.
-        if [[ "${b,,}" == *"${m,,}"* ]]; then echo "use_cases/$b/"; fi
+        # ELM-FATES_template serves both fates and elm; match case-insensitively on the stem, with
+        # hyphens removed, since a folder carries the display name (DVM-DOS-TEM_template) and the
+        # model its key (dvmdostem).
+        local stem="${b//-/}"
+        if [[ "${stem,,}" == *"${m,,}"* ]]; then echo "use_cases/$b/"; fi
     done
     # RAG profiles are named <model>-<hash>, or api-<major>-<minor> for the FATES/ELM line. A
     # profile's index, graph and metadata travel only with its model: a project gets the knowledge

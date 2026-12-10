@@ -154,7 +154,7 @@ def test_the_command_line_exits_by_result(src, tmp_path, capsys):
     capsys.readouterr()
 
 
-REAL = Path("/global/cfs/cdirs/m5199/jingtao/dvm-dos-tem")
+REAL = Path("~/dvm-dos-tem")
 
 
 @pytest.mark.skipif(not (REAL / "src" / "CohortLookup.cpp").is_file(), reason="the model checkout is not on this machine")

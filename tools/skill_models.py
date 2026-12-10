@@ -28,10 +28,21 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SKILLS = ROOT / ".claude" / "skills"
 
-# The models a project can ask for. `elm` is here because a knowledge base carries that name even
-# though no skill declares it today; leaving it out would make a future `--models elm` silently
-# match nothing.
-MODELS = ("fates", "elm", "ecosim", "pflotran", "ats", "dvmdostem")
+def _adapter_models(root: Path = ROOT) -> tuple:
+    """Adapter packages under models/: a folder with both `spec.py` and `backend.py`, not `_template`.
+    The surrogate package has a spec and no backend; it is not a model a project asks for."""
+    return tuple(sorted(p.parent.name for p in (root / "models").glob("*/backend.py")
+                        if not p.parent.name.startswith("_") and (p.parent / "spec.py").is_file()))
+
+
+# The models a project can ask for. The listed names are a FLOOR, which also holds where models/ is
+# absent (a test fixture, a stripped copy); every adapter package on disk is ADDED to it, so a model
+# is known the day it is onboarded. A copied list alone left one out, so that model's run skill read
+# as model-agnostic and went to every project. FATES and ELM are A2MC's built-in path, with no
+# package under models/. `elm` is here because a knowledge base carries that name even though no
+# skill declares it today; leaving it out would make a future `--models elm` silently match nothing.
+_LISTED = ("fates", "elm", "ecosim", "pflotran", "ats", "dvmdostem")
+MODELS = _LISTED + tuple(m for m in _adapter_models() if m not in _LISTED)
 
 _SCOPE = re.compile(r"^\s*scope:\s*\[([^\]]*)\]", re.M)
 _FATES = re.compile(r"^\s*requires_fates:\s*true", re.M)

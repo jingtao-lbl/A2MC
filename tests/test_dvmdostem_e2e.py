@@ -205,8 +205,8 @@ def test_a_run_template_is_rendered_whole_or_refused(world, tmp_path):
         be.create_case("c_tmpl3", world["base"] / "parameters", dict(cfg, A2MC_HPC_WALLTIME="<HH:MM:SS>"))
 
 
-REAL_BIN = Path("/global/cfs/cdirs/m5199/jingtao/TEM/build_archive/develop_a0d37bcb/dvmdostem")
-REAL_BASE = Path("/global/cfs/cdirs/m5199/jingtao/TEM_runs/orientation")
+REAL_BIN = Path("~/TEM/build_archive/develop_a0d37bcb/dvmdostem")
+REAL_BASE = Path("~/TEM_runs/orientation")
 
 
 @pytest.mark.skipif(not (REAL_BIN.is_file() and (REAL_BASE / "parameters").is_dir()),

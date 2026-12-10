@@ -18,7 +18,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 HOOK = REPO / ".claude" / "hooks" / "remind-kb-before-source.py"
-SRC = "/global/cfs/cdirs/m5199/jingtao/EcoSIM-latest/f90src/Microbial_bgc/Box_Micmodel/MicBGCMod.F90"
+SRC = "~/EcoSIM-latest/f90src/Microbial_bgc/Box_Micmodel/MicBGCMod.F90"
 
 
 def _say(tool, tool_input, session=None, root=REPO):
@@ -73,7 +73,7 @@ def test_CONTROL_no_kb_reminder_while_onboarding(tmp_path):
 
 
 # ------------------------------------------------ the branch-sites line, for EcoSIM source
-OTHER_SRC = "/global/cfs/cdirs/m5199/jingtao/pflotran/src/pflotran/reaction_mineral.F90"
+OTHER_SRC = "~/pflotran/src/pflotran/reaction_mineral.F90"
 
 
 def test_reading_ecosim_source_names_the_branch_sites_check():

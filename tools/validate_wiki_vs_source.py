@@ -30,10 +30,10 @@ Read-only on all inputs; only writes the output Markdown report (if --output).
 
 Usage
 -----
-    /global/homes/j/jingtao/a2mc_env/bin/python tools/validate_wiki_vs_source.py \\
+    ~/a2mc_env/bin/python tools/validate_wiki_vs_source.py \\
         --model ecosim \\
         --wiki docs/ecosim-knowledge-base/ecosim-codebase-wiki-2dea74d9 \\
-        --source /global/cfs/cdirs/m5199/jingtao/EcoSIM \\
+        --source ~/EcoSIM \\
         --output docs/a2mc_reference/wiki_source_validation_ecosim.md
 
 Exit code: 0 = Green/Yellow, 1 = Red or a fatal input error.

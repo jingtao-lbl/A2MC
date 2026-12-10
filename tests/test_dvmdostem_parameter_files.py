@@ -137,7 +137,7 @@ def test_what_must_be_refused_is_refused(pdir, tmp_path):
     assert not out.exists()
 
 
-REAL = Path("/global/cfs/cdirs/m5199/jingtao/dvm-dos-tem/parameters")
+REAL = Path("~/dvm-dos-tem/parameters")
 
 
 @pytest.mark.skipif(not REAL.is_dir(), reason="the model checkout is not on this machine")

@@ -4,7 +4,7 @@
 
 **Model:** `ats`  (source extensions: .cc, .hh, .cpp, .hpp)
 **Wiki:** `docs/ats-knowledge-base/ats-codebase-wiki-88356cde`
-**Source:** `/global/cfs/cdirs/m4218/jingtao/amanzi/src/physics/ats`
+**Source:** `~/amanzi/src/physics/ats`
 
 ---
 

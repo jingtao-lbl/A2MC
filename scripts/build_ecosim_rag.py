@@ -41,7 +41,7 @@ re-embed (`--rebuild`) is for a change that touches every chunk (a new embedding
 rules, a corrupted index); on a profile with patches it needs `--reason`, which is recorded in the
 as-built metadata.
 
-Usage (Perlmutter): /global/homes/j/jingtao/a2mc_env/bin/python scripts/build_ecosim_rag.py
+Usage (Perlmutter): ~/a2mc_env/bin/python scripts/build_ecosim_rag.py
 
 Author: Jing Tao with Claude
 

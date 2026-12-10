@@ -57,7 +57,7 @@ CAL = """// CMT05 // Tussock Tundra //
 //Betula     Decid        EGreen       Sedges       Forbs        Lichens      Feather      Sphag        PFT8         PFT9         // pftnames:
 1.0 2.0 3.0 4.0 5.0 6.0 7.0 8.0 0.0 0.0   //cmax:
 """
-REAL_BASE = Path("/global/cfs/cdirs/m4218/jingtao/DVM-DOS-TEM_Kougarok/base/parameters")
+REAL_BASE = Path("~/DVM-DOS-TEM_Kougarok/base/parameters")
 
 
 @pytest.fixture()

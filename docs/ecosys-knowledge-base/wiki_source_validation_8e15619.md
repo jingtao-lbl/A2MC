@@ -4,7 +4,7 @@
 
 **Model:** `ecosys`  (source extensions: .f, .h, .c)
 **Wiki:** `docs/ecosys-knowledge-base/ecosys-codebase-wiki-8e15619`
-**Source:** `/global/cfs/cdirs/m5199/jingtao/ecosys`
+**Source:** `~/ecosys`
 
 ---
 

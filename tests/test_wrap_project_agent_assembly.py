@@ -326,3 +326,27 @@ def test_a_dropped_skill_leaves_the_copied_root_docs_first_cell_only(built):
         assert "| `pflotran-only` |" not in text, "%s still registers a dropped skill" % doc
         assert "| `phase5-testing` | routes to `pflotran-only` |" in text, \
             "%s lost a row that only MENTIONS the dropped skill" % doc
+
+
+def test_a_model_onboarded_after_the_list_was_written_can_be_asked_for(tmp_path):
+    """The wrap's model list is a floor plus every adapter package in the release, so a model is
+    known the day it is onboarded; and a template folder named for the display name
+    (DVM-DOS-TEM_template) is matched to the model's key (dvmdostem). Dev log 20261210k."""
+    src = _fake_release(tmp_path)
+    for f in ("spec.py", "backend.py"):
+        (src / "models" / "dvmdostem").mkdir(parents=True, exist_ok=True)
+        (src / "models" / "dvmdostem" / f).write_text("# adapter\n")
+    (src / "use_cases" / "DVM-DOS-TEM_template").mkdir(parents=True)
+    (src / "use_cases" / "DVM-DOS-TEM_template" / "README.md").write_text("template\n")
+    (src / "rag" / "chroma_db" / "dvmdostem-x1").mkdir(parents=True)
+    (src / "rag" / "chroma_db" / "dvmdostem-x1" / "chroma.sqlite3").write_text("index\n")
+    (src / "rag" / "graphs" / "dvmdostem-x1.json").write_text("{}\n")
+    (src / "rag" / "metadata" / "dvmdostem-x1.json").write_text("{}\n")
+    dest = _work(tmp_path) / "A2MC-Tem"
+    r = _wrap(src, tmp_path, "--init", "--project", "Demo", "--dest", str(dest), "--models", "dvmdostem",
+              "--calibration", "no")
+    assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
+    for rel in ("models/dvmdostem/spec.py", "use_cases/DVM-DOS-TEM_template/README.md",
+                "rag/chroma_db/dvmdostem-x1/chroma.sqlite3", "rag/graphs/dvmdostem-x1.json"):
+        assert (dest / rel).is_file(), "%s did not reach a DVM-DOS-TEM project" % rel
+    assert not (dest / "rag" / "chroma_db" / "ecosim-abc").exists(), "another model's index travelled"

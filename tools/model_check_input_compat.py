@@ -33,7 +33,7 @@ Exit codes:
 
 Usage:
     python tools/model_check_input_compat.py --model ecosim \
-        --checkout /global/cfs/cdirs/m5199/jingtao/EcoSIM \
+        --checkout ~/EcoSIM \
         --param-file Offline/EcoSIM_sample_files/input/ds_input__pft_test__ex1.nc
 
 Author: Jing Tao with Claude

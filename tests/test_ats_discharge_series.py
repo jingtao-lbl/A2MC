@@ -103,7 +103,7 @@ def test_a_missing_calendar_or_unit_field_is_refused(tmp_path, field):
 
 def test_the_papers_published_scores_are_reproduced(tmp_path):
     """Shaheen et al.: NSE 0.67, KGE 0.78, mKGE 0.85 for W1, 1995-01-01 to 1999-10-18."""
-    base = Path("/global/cfs/cdirs/m4218/jingtao/HubbardBrook_W1/unpacked")
+    base = Path("~/HubbardBrook_W1/unpacked")
     if not (base / "RTM/base_case/water_balance.csv").is_file():
         pytest.skip("the Hubbard Brook deposit is not on this machine")
     import pandas as pd

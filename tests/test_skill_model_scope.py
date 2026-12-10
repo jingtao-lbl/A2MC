@@ -90,6 +90,27 @@ def test_CONTROL_an_unknown_model_is_refused_not_silently_empty(sm):
         sm._parse_models("ecosm")
 
 
+def _adapter_packages() -> set:
+    return {p.parent.name for p in (REPO / "models").glob("*/backend.py")
+            if not p.parent.name.startswith("_") and (p.parent / "spec.py").is_file()}
+
+
+def test_every_adapter_package_is_a_known_model(sm):
+    """A model onboarded under models/ is known here the day it lands. A copied list left `ecosys`
+    out, so its run skill read as model-agnostic and travelled to every project (dev log 20261210f)."""
+    pkgs = _adapter_packages()
+    assert pkgs, "no adapter package found under models/: the enumeration went blind"
+    assert pkgs <= set(sm.MODELS), sorted(pkgs - set(sm.MODELS))
+
+
+def test_CONTROL_every_other_adapters_run_skill_is_dropped(sm):
+    """Each adapter model's own run skill is dropped for a project that does not use it."""
+    dropped = set(sm.drop_for({"ecosim"}))
+    missing = [m for m in sorted(_adapter_packages() - {"ecosim"})
+               if (SKILLS / f"{m}-run-workflow" / "SKILL.md").is_file() and f"{m}-run-workflow" not in dropped]
+    assert missing == [], "run skill(s) kept for a project without their model: %r" % missing
+
+
 def test_keep_and_drop_partition_the_catalogue(sm):
     """Every skill goes to exactly one side; nothing is lost between them."""
     wanted = {"ecosim"}

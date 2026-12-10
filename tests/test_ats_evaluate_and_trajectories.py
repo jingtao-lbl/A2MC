@@ -37,7 +37,7 @@ _spec = importlib.util.spec_from_file_location("ats_discharge_helpers",
 h = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(h)
 
-REF_CASE = Path("/global/cfs/cdirs/m4218/jingtao/HubbardBrook_W1/unpacked/RTM/base_case")
+REF_CASE = Path("~/HubbardBrook_W1/unpacked/RTM/base_case")
 REF_TARGETS = REPO / "use_cases/ATS_HBEF/validation/targets.yaml"
 
 

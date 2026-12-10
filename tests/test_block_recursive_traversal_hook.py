@@ -101,8 +101,8 @@ def test_guard_autodetects_on_this_machine():
 # --------------------------------------------------------------------------- DENY
 @pytest.mark.parametrize("cmd", [
     # the exact class of call that drew the NERSC warning
-    "grep -rn 'EDPftvarcon' --include=*.F90 /global/cfs/cdirs/m2467/jingtao/E3SM_FATES_api43",
-    "grep -rln 'phenology' /global/cfs/cdirs/m2467/jingtao/E3SM_FATES_api43/components/elm/src/",
+    "grep -rn 'EDPftvarcon' --include=*.F90 ~/E3SM_FATES_api43",
+    "grep -rln 'phenology' ~/E3SM_FATES_api43/components/elm/src/",
     # rooted AT a shared top -- never acceptable, depth flag or not
     "find /global -name '*.nc'",
     "find /global/cfs -maxdepth 3 -name '*.nc'",
@@ -111,9 +111,9 @@ def test_guard_autodetects_on_this_machine():
     "ls -R /pscratch",
     "tree /usr",
     # deeper root but unbounded
-    "find /global/cfs/cdirs/m5199/jingtao/EcoSIM -name '*.F90'",
-    "fd F90 /global/cfs/cdirs/m5199/jingtao/EcoSIM",
-    "rg --files /global/cfs/cdirs/m5199/jingtao",
+    "find ~/EcoSIM -name '*.F90'",
+    "fd F90 ~/EcoSIM",
+    "rg --files ~",
     "python -c \"import os; [print(r) for r,d,f in os.walk('/global/cfs/cdirs/m5199')]\"",
     "ls /global/cfs/cdirs/m5199/**/*.nc",
 ])
@@ -125,26 +125,26 @@ def test_denies_prohibited_traversals(cmd):
 @pytest.mark.parametrize("cmd", [
     # index-based: the sanctioned replacement, including across submodules
     "git grep -n 'EDPftvarcon' -- '*.F90'",
-    "git -C /global/cfs/cdirs/m2467/jingtao/E3SM_FATES_api43 grep --recurse-submodules -n 'EDPftvarcon' -- '*.F90'",
+    "git -C ~/E3SM_FATES_api43 grep --recurse-submodules -n 'EDPftvarcon' -- '*.F90'",
     "git ls-files --cached --others --exclude-standard",
     # bounded root + depth limit on a shared path -- explicitly permitted by NERSC
-    "find /global/cfs/cdirs/m5199/jingtao/EcoSIM -maxdepth 2 -name '*.F90'",
-    "du -sh /global/cfs/cdirs/m5199/jingtao/EcoSIM",
+    "find ~/EcoSIM -maxdepth 2 -name '*.F90'",
+    "du -sh ~/EcoSIM",
     # workspace-relative: "a bounded root inside the current workspace"
     "grep -rn 'def sample_sobol' --include=*.py .",
     "find ./tmp -name '*.txt'",
     "rg 'LEAK_TOKENS'",
     # not traversals at all
     "ls -la ~/.claude/",
-    "cat /global/cfs/cdirs/m5199/jingtao/EcoSIM/runfile.nml",
+    "cat ~/EcoSIM/runfile.nml",
     "command -v python3",
     "module spider texlive",
-    "sbatch /global/cfs/cdirs/m5199/jingtao/run.sh",
+    "sbatch ~/run.sh",
     # REGRESSION (2026-08-14): the hook denied this real command. The rglob() targets the IN-REPO
     # wiki; the shared path is only an argument to `git diff`, which is index-based. Pairing any
     # walk-token with any shared path anywhere in the command is too coarse.
     "python - <<'PY'\nimport subprocess,pathlib\n"
-    "subprocess.run(['git','-C','/global/cfs/cdirs/m2467/jingtao/E3SM_FATES_api43','diff','--name-only'])\n"
+    "subprocess.run(['git','-C','~/E3SM_FATES_api43','diff','--name-only'])\n"
     "for p in pathlib.Path('docs/fates-knowledge-base').rglob('*.md'): print(p)\nPY",
 ])
 def test_allows_legitimate_commands(cmd):
@@ -157,7 +157,7 @@ def test_prose_describing_a_traversal_is_not_a_traversal():
     is data, not code."""
     cmd = ("git commit -F - <<'EOF'\n"
            "Fix a traversal-hook false positive\n\n"
-           "os.walk('/global/cfs/cdirs/m2467/jingtao') -- where the walk's own argument IS the\n"
+           "os.walk('~') -- where the walk's own argument IS the\n"
            "shared path -- must still DENY. Also `grep -rn x /global/cfs/...` stays blocked.\n"
            "EOF")
     assert run_hook(cmd) is None
@@ -167,7 +167,7 @@ def test_command_words_in_PROSE_do_not_trigger():
     """REGRESSION (2026-08-14, third prose-as-code false positive): the hook denied a command whose
     only trigger was the English word 'tree' inside an echo string. A command name appears in command
     POSITION, not merely after a space."""
-    cmd = ('M=/global/cfs/cdirs/m2467/jingtao/E3SM_FATES_api43\n'
+    cmd = ('M=~/E3SM_FATES_api43\n'
            'echo "=== main working tree on those paths ==="\n'
            'git -C $M status --short\n'
            'echo "we should grep for it, or find the file, or du the dir"')
@@ -190,7 +190,7 @@ def test_heredoc_fed_to_an_INTERPRETER_is_still_code():
     """The narrowing must not become a bypass: the same body fed to python IS executed."""
     cmd = ("python - <<'PY'\n"
            "import os\n"
-           "[print(r) for r,d,f in os.walk('/global/cfs/cdirs/m2467/jingtao')]\n"
+           "[print(r) for r,d,f in os.walk('~')]\n"
            "PY")
     assert run_hook(cmd) == "deny"
 
@@ -206,7 +206,7 @@ def test_inline_python_walk_ON_a_shared_path_is_still_denied():
     """The narrowing above must not let the real case through: when the walk's OWN argument is the
     shared path, it is still a prohibited traversal."""
     cmd = ("python -c \"import os; [print(r) for r,d,f in "
-           "os.walk('/global/cfs/cdirs/m5199/jingtao')]\"")
+           "os.walk('~')]\"")
     assert run_hook(cmd) == "deny"
 
 
@@ -243,16 +243,16 @@ def test_a_flag_from_ANOTHER_command_does_not_make_grep_recursive():
     """REGRESSION (2026-08-14, 4th prose/token false positive): `... | grep -E "x" ; rm -rf ./tmp/y`
     was denied because GREP_R_SHORT searched the whole line and found the `-r` in `rm -rf`. A flag
     belongs to the command whose argument span it sits in."""
-    cmd = ('python tools/plot.py --tape /global/cfs/cdirs/m2467/jingtao/x.nc '
+    cmd = ('python tools/plot.py --tape ~/x.nc '
            '| grep -E "plant_C|NPP" ; rm -rf ./tmp/scratch')
     assert run_hook(cmd) is None
 
 
 def test_a_REAL_recursive_grep_beside_another_command_is_still_denied():
     """The scoping must not become a bypass: the flag is in grep's OWN span here."""
-    cmd = 'echo start ; grep -rn "x" /global/cfs/cdirs/m2467/jingtao/tree ; echo done'
+    cmd = 'echo start ; grep -rn "x" ~/tree ; echo done'
     assert run_hook(cmd) == "deny"
 
 
 def test_ls_R_scoping_likewise():
-    assert run_hook('ls -l /global/cfs/cdirs/m2467/jingtao ; tar -rf a.tar b') is None
+    assert run_hook('ls -l ~ ; tar -rf a.tar b') is None

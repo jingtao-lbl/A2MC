@@ -45,7 +45,7 @@ export PETSC_DIR=<software dir>/petsc-3.21.4
 export PETSC_ARCH=arch-perlmutter-gnu-opt-cpe2509
 ```
 
-On Perlmutter the maintained copy of exactly this file is `/global/cfs/cdirs/m5199/jingtao/pflotran_env_157a26f7_cpe2509.sh`. Two traps, both silent:
+On Perlmutter the maintained copy of exactly this file is `~/pflotran_env_157a26f7_cpe2509.sh`. Two traps, both silent:
 
 - `module load PrgEnv-gnu` **after** `cpe/25.09` reverts every version it pinned. `cpe/25.09` loads the right PrgEnv itself.
 - `module purge` breaks `MODULEPATH` on Perlmutter.
@@ -94,7 +94,7 @@ tools/model_archive_build.sh --tree <build dir>/PFLOTRAN_anchor_157a26f7 \
 
 Then add a `SHA256:` line (and `Source`, `Change`, `Binary`, `Toolchain`) to the archive's `PROVENANCE.txt`, because `tools/binary_archive_manifest.py` checks the binary against that line and the archive script does not write it. Record the archive with `tools/binary_archive_manifest.py --generate --model pflotran` and confirm with `--verify --model pflotran`.
 
-On Perlmutter the archive is `/global/cfs/cdirs/m5199/jingtao/PFLOTRAN/build_archive/anchor_cpe2509_157a26f7/pflotran` (SHA256 `c9510c94…`). A case binds to it through `A2MC_PFLOTRAN_BINARY` and loads the modules through `A2MC_PFLOTRAN_MODULES`, both in its site config, each followed by the shared name A2MC reads (`export A2MC_MODEL_BINARY="${A2MC_PFLOTRAN_BINARY}"`, `export A2MC_MODEL_MODULES="${A2MC_PFLOTRAN_MODULES}"`).
+On Perlmutter the archive is `~/PFLOTRAN/build_archive/anchor_cpe2509_157a26f7/pflotran` (SHA256 `c9510c94…`). A case binds to it through `A2MC_PFLOTRAN_BINARY` and loads the modules through `A2MC_PFLOTRAN_MODULES`, both in its site config, each followed by the shared name A2MC reads (`export A2MC_MODEL_BINARY="${A2MC_PFLOTRAN_BINARY}"`, `export A2MC_MODEL_MODULES="${A2MC_PFLOTRAN_MODULES}"`).
 
 ### 6. Verify
 

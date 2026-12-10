@@ -36,7 +36,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
 # A COMPLETE hourly case: the only kind on which the daytime reduction is even defined.
-REF_CASE = Path("/global/cfs/cdirs/m5199/jingtao/EcoSIM_BioCON_fe075014/DIEL_hourly/HR_BEST")
+REF_CASE = Path("~/EcoSIM_BioCON_fe075014/DIEL_hourly/HR_BEST")
 TARGETS = REPO / "use_cases/EcoSIM_BioCON/validation/targets.yaml"
 TOOL = REPO / "use_cases/EcoSIM_BioCON/scripts/plot_sim_vs_obs_timeseries_ecosim_biocon.py"
 ON_PERLMUTTER = Path("/global/cfs").is_dir()

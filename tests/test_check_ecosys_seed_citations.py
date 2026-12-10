@@ -135,7 +135,7 @@ def test_the_command_line_exits_by_result(src, tmp_path, monkeypatch, capsys):
     capsys.readouterr()
 
 
-REAL = Path("/global/cfs/cdirs/m5199/jingtao/ecosys")
+REAL = Path("~/ecosys")
 
 
 @pytest.mark.skipif(not (REAL / c.MARKER).is_file(), reason="the model checkout is not on this machine")
