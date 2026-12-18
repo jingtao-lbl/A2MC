@@ -3,17 +3,21 @@
 validate_agent_surface.py — pre-flight validator for the interactive-agent surface.
 
 Checks the offline (interactive) agent surface (AGENTS.md, .claude/skills/, the skills
-catalog) for the pitfalls that otherwise fail silently — a leaked private path, a
-malformed/incomplete skill, or a broken internal link. (Registry/catalog parity — a skill
+catalog) for the pitfalls that otherwise fail silently — development content in a skill that
+ships, a malformed/incomplete skill, or a broken internal link. (Registry/catalog parity — a skill
 missing from a registry, or a registry entry with no skill dir — is owned by
-tools/check_skill_registry.py, the 4-way coherence gate.) Complements the leak-scan gate in
-each sync leg's own scan (this is the richer, standalone check).
+tools/check_skill_registry.py, the 4-way coherence gate.) Its leak rule, L1, looks for
+development content, never for a host path, a username or a project code, none of which is a leak
+(PI).
 See docs/25_Offline_Interactive_Agent_Mode_Plan.md.
 
 Checks (level in [ERROR, WARN]):
 
   Leak
-    L1  private host path / username in AGENTS.md or .claude/skills/        ERROR
+    L1  development content in a public skill: a private-section marker   ERROR
+        (skill files are not filtered on sync, so the section would ship), a
+        dated entry above `## Changelog` (the strip removes that section only),
+        or a development file in the skill's folder
   Skill frontmatter
     F1  SKILL.md frontmatter does not parse as YAML                         ERROR
     F2  frontmatter missing `name` or `description`                         ERROR
@@ -27,7 +31,7 @@ Checks (level in [ERROR, WARN]):
 
   (Registry/catalog parity — C1/C2 in earlier versions — moved to
   tools/check_skill_registry.py, the 4-way coherence gate. This validator is the
-  publish/quality gate: leak + frontmatter schema + link integrity.)
+  publish/quality gate: development content + frontmatter schema + link integrity.)
 
 Usage:
     python tools/validate_agent_surface.py [--repo-root DIR] [--strict]
@@ -51,59 +55,15 @@ import yaml
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 
-# ---------------------------------------------------------------------------
-# LEAK TOKENS -- IDENTITY ONLY, NOT PATH SHAPE. Keep in sync with the identical
-# list in `scripts/sync_adapterkit_to_public.sh` (enforced by
-# tests/test_leak_tokens_in_sync.py -- two copies silently diverging is how a
-# string that commits cleanly still aborts the public sync).
-# ---------------------------------------------------------------------------
-# Policy (PI, 2026-08-14): public-facing text SHOULD carry a real path SHAPE, with the
-# identifying segments templated -- `/global/cfs/cdirs/<project>/<user>/E3SM_FATES_api43`,
-# never a bare "some shared filesystem". The shape is public knowledge (documented NERSC
-# mount points and directory conventions) and is the only thing that makes the text usable:
-# a reader substitutes their own values, and so does the agent, because `<project>`/`<user>`
-# mark exactly where. So the structural tokens (`/global/...`, `/pscratch/`, `/Users/`,
-# `/cfs/cdirs`) are NOT leaks and were removed -- they condemned the useful half.
-#
-# What remains is IDENTITY: the username and the NERSC project codes. These are not secrets
-# (allocation codes appear in published acknowledgements; the username is inferable from the
-# already-public contact address). They stay tokens because `<user>`/`<project>` is strictly
-# BETTER public text than a literal that no reader can use -- the token is what reminds the
-# author to template it. A real personal path is still caught, because a real path necessarily
-# contains one: `~/...` trips both `m2467` and `jingtao`.
-#
-# The agent does not lose the literal paths: they live in the site configs (`A2MC_MODEL_PATH`),
-# `CLAUDE.md`, and `.claude_memory/`, none of which this scan covers.
-# See `.claude_memory/feedback_scrub_paths_keep_the_example.md`.
-LEAK_TOKENS = re.compile(r"jingtao|m2467|m5199|m4218|kougarok_fates_demo")
-# The bare token `jingtao` above exists to catch HOST PATHS (~,
-# ~). The maintainer's CONTACT ADDRESS is a different thing and is already
-# published — it is in the shipped (filtered) CLAUDE.md and in README.md — so a skill that
-# tells a reader how to reach them is not a leak. Stripped before the scan so the path
-# tokens stay strict. (2026-08-02: this fired on .claude/skills/README.md's note about
-# requesting the maintainer-side private skills.)
-PUBLIC_CONTACT = re.compile(r"jingtao@lbl\.gov")
-# The GitHub ORG is public by construction: `jingtao-lbl/A2MC` is the URL a public reader clones,
-# and README.md has carried it since the first release. Subtracted before the scan (like the
-# contact address) rather than removed from LEAK_TOKENS, which must stay character-identical to the
-# copies in both sync legs (tests/test_leak_tokens_in_sync.py). A bare `jingtao` path still trips:
-# only the `jingtao-lbl` owner form is exempt. PI decision 2026-09-15, after the gate rejected a
-# skill for naming the very repo it tells you to sync to.
-PUBLIC_ORG = re.compile(r"jingtao-lbl")
+# L1 reads its patterns from the sync legs' leak gate, tools/public_copy.py, so the commit-time rule
+# and the sync-time gate cannot disagree. That tool is development-only and does not ship; a copy
+# without it skips L1, since what it would check has already shipped.
+sys.path.insert(0, str(_REPO_ROOT / "tools"))
+try:
+    import public_copy as _RELEASE
+except ImportError:
+    _RELEASE = None
 
-
-def line_leaks(line: str) -> bool:
-    """True if `line` carries a private path/username token, with the public forms subtracted.
-
-    THE SUBTRACTIONS ARE PART OF THE CHECK, so they must not live only at the call site. When
-    `PUBLIC_ORG` was added on 2026-09-15 it went into this module's scan and into both sync legs,
-    but `tests/test_offline_agent_mode.py` imported `LEAK_TOKENS` and re-applied it RAW -- so the
-    test kept failing on `jingtao-lbl/A2MC` after the exemption was agreed, and a parallel session
-    reported it as an unrelated breakage. Importing the token without the subtractions is not
-    importing the check. Everything in-process now calls this; the two shell legs necessarily
-    reimplement it in awk, and `tests/test_leak_tokens_in_sync.py` holds those to the same tokens.
-    """
-    return bool(LEAK_TOKENS.search(PUBLIC_ORG.sub("", PUBLIC_CONTACT.sub("", line))))
 # Markdown links: [text](target). We validate repo-relative targets only.
 MD_LINK = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
 NON_FILE_LINK = re.compile(r"^(https?:|mailto:|#)")
@@ -119,6 +79,51 @@ class Finding:
     code: str
     where: str
     message: str
+
+
+def _private_skill_dirs(skill_files) -> set:
+    """Folders of the skills whose SKILL.md declares `visibility: private`: they never ship."""
+    out = set()
+    for sf in skill_files:
+        try:
+            meta = _frontmatter(sf.read_text())
+        except Exception:
+            continue
+        if isinstance(meta, dict) and meta.get("visibility") == "private":
+            out.add(sf.parent)
+    return out
+
+
+def development_content(repo_root: Path, skills_md, skill_files) -> List[Finding]:
+    """L1: development content in a PUBLIC skill's files, as the sync would ship them."""
+    found: List[Finding] = []
+    private = _private_skill_dirs(skill_files)
+    for f in skills_md:
+        if any(d in f.parents for d in private):
+            continue
+        rel = f.relative_to(repo_root).as_posix()
+        if len(Path(rel).parts) < 4:
+            continue            # .claude/skills/README.md: not a skill, and the legs filter it
+        if _RELEASE.PRIVATE_PATH.match(rel):
+            found.append(Finding("ERROR", "L1", rel, "a development file inside a public skill ships with it"))
+            continue
+        in_changelog = False
+        for i, line in enumerate(f.read_text(errors="replace").splitlines(), 1):
+            if _RELEASE.MARKER.match(line):
+                found.append(Finding("ERROR", "L1", f"{rel}:{i}",
+                                     "a private-section marker in a public skill: skill files are not "
+                                     "filtered on sync, so the section would ship"))
+            if f.name != "SKILL.md":
+                continue
+            if _RELEASE.CHANGELOG_HEADING.match(line):
+                in_changelog = True
+            elif _RELEASE.H2.match(line):
+                in_changelog = False
+            elif not in_changelog and _RELEASE.DATED_ENTRY.match(line):
+                found.append(Finding("ERROR", "L1", f"{rel}:{i}",
+                                     "a dated development entry outside `## Changelog` would ship: "
+                                     "the sync strips that section only"))
+    return found
 
 
 def _frontmatter(text: str):
@@ -203,13 +208,15 @@ def validate_agent_surface(repo_root: Path) -> List[Finding]:
     skill_files = sorted(p for p in skills_md
                          if p.name == "SKILL.md" and p.parent.parent == skills_dir)
 
-    # --- L1: leak scan over the agent surface ---
+    # The agent surface: AGENTS.md and the skills' markdown, read by the link check below.
     surface_md = ([agents_md] if agents_md.exists() else []) + skills_md
-    for f in surface_md:
-        for i, line in enumerate(f.read_text().splitlines(), 1):
-            if line_leaks(line):
-                findings.append(Finding("ERROR", "L1", f"{f.relative_to(repo_root)}:{i}",
-                                        f"private path/username token: {line.strip()[:80]}"))
+
+    # --- L1: development content in what ships of the skills ---
+    if _RELEASE is not None:
+        findings += development_content(repo_root, skills_md, skill_files)
+    elif any(repo_root.glob("memory/dev_logs*")):
+        findings.append(Finding("ERROR", "L1", "tools/public_copy.py",
+                                "the sync legs' leak checker did not load, so L1 could not run"))
 
     # --- F*: skill frontmatter ---
     for sf in skill_files:

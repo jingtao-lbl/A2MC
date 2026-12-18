@@ -96,7 +96,8 @@ agent_hooks:
   remind-calibration-discipline: "Fires at the per-cycle definition of done."
   remind-setup-stage: "Fires when a setup stage looks finished and is not."
   remind-read-script-before-run: "Before a script is run, shows its side effects read from the code; before it is edited, fires if it was not read in full."
-  require-read-and-skill-before-write: "Refuses an edit of a script not read in full, and a write into a skill-governed path before its skill is loaded, through a write tool or a plain shell redirection, tee or sed -i."
+  require-read-and-skill-before-write: "Refuses an edit of a script not read in full, and a write into a skill-governed path before its skill is loaded, through a write tool, a plain shell redirection, tee or sed -i, or an ad hoc program a command runs from a file."
+  block-executing-a-script-slice: "Refuses a command that executes text cut out of a script: an eval of a sed range, a source of a slice, a slice piped into a shell."
   remind-existing-tools: "Before a new script is written, names the indexed tools with a similar name or purpose."
   session-start: "Prints the board, the state and what is not wired."
   greet-on-setup: "First contact in a clone that has never been set up."
@@ -116,6 +117,7 @@ agent_hook_edges:
   - [remind-read-script-before-run, tool-source, guards, "show a script's effects before a run; read it before an edit"]
   - [remind-existing-tools, tool-source, guards, "an existing tool is seen before a new script is written"]
   - [require-read-and-skill-before-write, tool-source, guards, "no edit of an unread script; no governed write before its skill"]
+  - [block-executing-a-script-slice, tool-source, guards, "a slice of a script is read as data, never executed"]
 
 # The part worth demonstrating: two checkers that verify ONE link from opposite ends. Neither
 # alone catches a pointer that resolves to a real file containing none of the content.

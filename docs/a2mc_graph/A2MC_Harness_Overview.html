@@ -1403,20 +1403,20 @@ html&gt;body{padding:0}&lt;/style&gt;
       };
 
       const nodes = [
-        {id:&#x27;Checkers&#x27;,g:&#x27;phase&#x27;,s:&#x27;58 of those tools assert a result rather than produce one.&#x27;},
+        {id:&#x27;Checkers&#x27;,g:&#x27;phase&#x27;,s:&#x27;61 of those tools assert a result rather than produce one.&#x27;},
         {id:&#x27;Evals&#x27;,g:&#x27;evals&#x27;,s:&#x27;Scheduled self-reviews: a checklist run as commands, each lapse tagged with its mistake class, and a score out of 100 computed by a script (target 90).&#x27;},
-        {id:&#x27;Hooks&#x27;,g:&#x27;calibration&#x27;,s:&#x27;53 numbered checks at commit, 26 more that fire while the agent works.&#x27;},
+        {id:&#x27;Hooks&#x27;,g:&#x27;calibration&#x27;,s:&#x27;55 numbered checks at commit, 28 more that fire while the agent works.&#x27;},
         {id:&#x27;Logs&#x27;,g:&#x27;meta&#x27;,s:&#x27;One per piece of work, plus a phase log per case. The record of what was done and why.&#x27;},
         {id:&#x27;Memory&#x27;,g:&#x27;memory&#x27;,s:&#x27;148 cross-session notes. What survives a session ending.&#x27;},
-        {id:&#x27;Skills&#x27;,g:&#x27;knowledge&#x27;,s:&#x27;60 procedures, one per kind of work. Says HOW, and names what to record.&#x27;},
+        {id:&#x27;Skills&#x27;,g:&#x27;knowledge&#x27;,s:&#x27;62 procedures, one per kind of work. Says HOW, and names what to record.&#x27;},
         {id:&#x27;States&#x27;,g:&#x27;authoring&#x27;,s:&#x27;Each case&#8217;s round state, run records and watcher heartbeats. Where the work stands, and what the next session resumes from.&#x27;},
-        {id:&#x27;Tools&#x27;,g:&#x27;modeldev&#x27;,s:&#x27;215 scripts. What the work is actually done with.&#x27;},
+        {id:&#x27;Tools&#x27;,g:&#x27;modeldev&#x27;,s:&#x27;224 scripts. What the work is actually done with.&#x27;},
       ];
 
       const links = [
         {source:&#x27;Skills&#x27;,target:&#x27;Tools&#x27;,t:&#x27;route&#x27;,l:&#x27;drives&#x27;},
         {source:&#x27;Skills&#x27;,target:&#x27;Logs&#x27;,t:&#x27;route&#x27;,l:&#x27;no work without a log&#x27;},
-        {source:&#x27;Skills&#x27;,target:&#x27;Checkers&#x27;,t:&#x27;route&#x27;,l:&#x27;53 of 60 name their own&#x27;},
+        {source:&#x27;Skills&#x27;,target:&#x27;Checkers&#x27;,t:&#x27;route&#x27;,l:&#x27;53 of 62 name their own&#x27;},
         {source:&#x27;Tools&#x27;,target:&#x27;Logs&#x27;,t:&#x27;route&#x27;,l:&#x27;produce the evidence a log cites&#x27;},
         {source:&#x27;Logs&#x27;,target:&#x27;Memory&#x27;,t:&#x27;route&#x27;,l:&#x27;a log names the memory it wrote&#x27;},
         {source:&#x27;Memory&#x27;,target:&#x27;Logs&#x27;,t:&#x27;route&#x27;,l:&#x27;and the memory names the log back&#x27;},

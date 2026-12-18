@@ -424,6 +424,72 @@ def test_a_python_program_creating_a_new_script_needs_add_tool(tmp_path):
     assert s.bash(cmd) == ""
 
 
+# ---- an ad hoc program the command runs from a file is read like an inline one -------------------
+# Both sync legs were once edited unread through generated programs in tmp/ (reflection 20261218c), which
+# the gate did not read. These fail against the gate before that change: every command below passed it.
+GEN = ("from pathlib import Path\nR = Path(__file__).resolve().parents[1]\n"
+       "for rel in ('tools/a_tool.py',):\n    p = R / rel\n    p.write_text(p.read_text().replace('line 3', 'x'))\n")
+
+
+def test_an_ad_hoc_python_program_that_writes_a_named_script_is_refused_until_it_is_read(tmp_path):
+    s = Session(tmp_path)
+    (tmp_path / "tmp").mkdir()
+    (tmp_path / "tmp" / "gen.py").write_text(GEN)
+    for cmd in ("python3 tmp/gen.py", "~/a2mc_env/bin/python tmp/gen.py > tmp/out.txt 2>&1",
+                "timeout 60 python3 -u tmp/gen.py", "./tmp/gen.py"):
+        said = s.bash(cmd)
+        assert "READ IT FIRST" in said and "tools/a_tool.py" in said, (cmd, said)
+    s.call("Read", {"file_path": str(s.tool)})
+    assert s.bash("python3 tmp/gen.py") == ""
+
+
+def test_an_ad_hoc_shell_script_that_edits_a_script_is_refused(tmp_path):
+    s = Session(tmp_path)
+    (tmp_path / "tmp").mkdir()
+    (tmp_path / "tmp" / "edit.sh").write_text("#!/bin/bash\nsed -i 's/line 3/x/' tools/a_tool.py\n")
+    for cmd in ("bash tmp/edit.sh", "sh tmp/edit.sh > tmp/o.txt 2>&1", "source tmp/edit.sh"):
+        said = s.bash(cmd)
+        assert "READ IT FIRST" in said and "tools/a_tool.py" in said, (cmd, said)
+
+
+def test_an_ad_hoc_program_writing_a_skill_is_refused_outright(tmp_path):
+    s = Session(tmp_path)
+    s.skill("refine-skill")
+    (tmp_path / "tmp").mkdir()
+    (tmp_path / "tmp" / "skill_gen.py").write_text(
+        "from pathlib import Path\nPath('.claude/skills/log/SKILL.md').write_text('x')\n")
+    said = s.bash("python3 tmp/skill_gen.py")
+    assert "WRITE IT WITH THE EDIT TOOL" in said and "the ad hoc program tmp/skill_gen.py" in said, said
+
+
+def test_CONTROL_a_tracked_tool_and_a_harmless_ad_hoc_program_pass(tmp_path):
+    """Fails if running a committed tool is held (in a tree git cannot read, a program outside tmp/ counts
+    as committed), or an ad hoc program that writes only data, or names a script and writes nothing."""
+    s = Session(tmp_path)
+    (tmp_path / "tmp").mkdir()
+    (tmp_path / "tools" / "gen_committed.py").write_text(GEN)
+    (tmp_path / "tmp" / "data_gen.py").write_text("open('docs/out.txt', 'w').write('x')\n")
+    (tmp_path / "tmp" / "reader.py").write_text("print(open('tools/a_tool.py').read())\n")
+    for cmd in ("python3 tools/gen_committed.py", "python3 tmp/data_gen.py", "python3 tmp/reader.py",
+                "python3 -m py_compile tmp/gen.py"):
+        assert s.bash(cmd) == "", cmd
+
+
+def test_in_a_git_tree_an_untracked_program_is_ad_hoc_and_a_committed_one_is_not(tmp_path):
+    """Fails if `tracked` reads the disk instead of git: the same program outside tmp/ is held while it is
+    untracked and passes once committed."""
+    s = Session(tmp_path)
+    env = {"PATH": "/usr/bin:/bin", "GIT_CONFIG_NOSYSTEM": "1", "HOME": str(tmp_path)}
+    git = lambda *a: subprocess.run(["git", "-C", str(tmp_path)] + list(a), stdout=subprocess.PIPE,
+                                    stderr=subprocess.PIPE, env=env, check=True)
+    git("init", "-q")
+    (tmp_path / "tools" / "gen_new.py").write_text(GEN)
+    assert "READ IT FIRST" in s.bash("python3 tools/gen_new.py")
+    git("add", "tools/gen_new.py", "tools/a_tool.py")
+    git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "x")
+    assert s.bash("python3 tools/gen_new.py") == ""
+
+
 # ---- the routing table in AGENTS.md is the hook's map ---------------------------------------------
 def test_the_agents_md_routing_table_agrees_with_the_hooks_map():
     """Fails if a governed path has no row in AGENTS.md rule 13, or the rule names a skill the hook

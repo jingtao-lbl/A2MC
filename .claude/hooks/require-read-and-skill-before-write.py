@@ -65,8 +65,16 @@ C. THE SAME TWO RULES FOR A BASH COMMAND THAT WRITES A FILE IN ONE OF THE PLAIN 
    compaction, a phase's log written from recall of skills whose text was gone was refused only when its
    claims were checked (reflection
    `memory/dev_logs_adapterkit/reflection/20261127l_Reflection_The_Skills_Were_Gone_After_The_Compaction_And_The_Work_Went_On.md`).
-   This is still the cheap version. NOT seen: a write by any other program in a file (`python x.py`), by awk,
-   `cp`, `mv`, `dd`, `patch` or `git apply`, a path built at run time inside the program, a variable
+   ALSO HELD: an AD HOC PROGRAM the command runs from a file: `python <file>`, `bash`/`sh`/`zsh <file>`,
+   `source <file>`, or the file run directly, when git does not track it (a program written this
+   session, in tmp/ or anywhere; in a tree git cannot read, a file under tmp/). A Python file is read as
+   an inline program is, with the run's arguments; a shell file as a command is, one level deep. A
+   tracked tool is not held: running a reviewed tool is a run, whose effects the reminder shows. Both
+   legs of a sync were once edited unread through generated programs in tmp/, which this gate did not
+   read (reflection
+   `memory/dev_logs_adapterkit/reflection/20261218c_Reflection_A_Script_Slice_Was_Executed_And_Two_Legs_Were_Edited_Unread.md`).
+   This is still the cheap version. NOT seen: a write by awk, `cp`, `mv`, `dd`, `patch` or `git apply`
+   outside rule D, a program a tracked tool runs, a path built at run time inside the program, a variable
    set any other way (an export from an earlier command, a command substitution other than
    `ls -d`), and a redirection inside `bash -c "..."`. A quoted `>` (as in `echo "a > b"`) is text and
    is not read as a redirection.
@@ -120,9 +128,10 @@ import json
 import os
 import re
 import shlex
+import subprocess
 import sys
 
-ROOT = os.environ.get("CLAUDE_PROJECT_DIR") or os.path.dirname(
+ROOT =os.environ.get("CLAUDE_PROJECT_DIR") or os.path.dirname(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -445,6 +454,118 @@ def py_writes(prog, args, cwd):
     return targets, literals
 
 
+def py_refused(text, args, cwd):
+    """(repository-relative path, what it is, how) for each SHELL_REFUSED file a Python program writes."""
+    out = []
+    res = py_writes(text, args, cwd)
+    if res is None:                                   # does not parse here: the regex reading, conservatively
+        if PY_WRITES.search(text):
+            for a in args + [m.group(1) or m.group(2) for m in STR_LIT.finditer(text)]:
+                hit = shell_refused(a, cwd)
+                if hit:
+                    out.append(hit + ("a Python program that writes a file and names it",))
+    else:
+        targets, literals = res
+        for t in targets:
+            hit = shell_refused(t, cwd)
+            if hit:
+                out.append(hit + ("a Python program that writes it",))
+        if any(UNKNOWN in t for t in targets):        # a write the parse could not follow
+            for a in args + literals:
+                hit = shell_refused(a, cwd)
+                if hit or "SKILL.md" in a:
+                    out.append((hit or (a, "a skill"))[:2] +
+                               ("a Python program whose write target could not be read, naming it",))
+    return out
+
+
+def tracked(path):
+    """True when git tracks this file in the repository. In a tree git cannot read, a file is treated as
+    tracked unless it lies under the repository's tmp/, so only a scratch program is read as ad hoc."""
+    rel = relpath(path)
+    if rel is None:
+        return False                                  # outside the repository: ad hoc by definition
+    try:
+        top = subprocess.run(["git", "-C", ROOT, "rev-parse", "--show-toplevel"],
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=5,
+                             universal_newlines=True)
+        if top.returncode == 0 and os.path.realpath(top.stdout.strip()) == os.path.realpath(ROOT):
+            r = subprocess.run(["git", "-C", ROOT, "ls-files", "--error-unmatch", "--", rel],
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=5)
+            return r.returncode == 0
+    except Exception:
+        pass
+    return not (rel == "tmp" or rel.startswith("tmp/"))
+
+
+def adhoc_program(toks, cwd, mod):
+    """(path, text, arguments, kind) when this command runs a program from a file git does not track:
+    `python <file>`, `bash|sh|zsh <file>`, `source|. <file>`, or the file itself; kind is "python" or
+    "shell". None otherwise, and for a file over 1 MB or one that cannot be read."""
+    core = mod.strip_prefix(toks)
+    if not core:
+        return None
+    w, rest = os.path.basename(core[0]), core[1:]
+    if PYTHON.match(w):
+        kind = "python"
+    elif w in ("bash", "sh", "zsh") or core[0] in ("source", "."):
+        kind = "shell"
+    elif "/" in core[0] and core[0].endswith((".py", ".sh", ".bash")):
+        kind, rest = ("python" if core[0].endswith(".py") else "shell"), [core[0]] + rest
+    else:
+        return None
+    i = 0
+    while i < len(rest):
+        a = rest[i]
+        if a in ("-c", "-", "-m") or a.startswith(("<", ">")):
+            return None                               # inline programs are read elsewhere
+        if a in ("-W", "-X", "-o", "-O"):
+            i += 2
+            continue
+        if a.startswith("-"):
+            i += 1
+            continue
+        break
+    if i >= len(rest):
+        return None
+    p = mod.resolve(rest[i], cwd)
+    if not p or not os.path.isfile(p) or tracked(p):
+        return None
+    try:
+        if os.path.getsize(p) > 1000000:
+            return None
+        with open(p, errors="ignore") as fh:
+            text = fh.read()
+    except OSError:
+        return None
+    args = []
+    for a in rest[i + 1:]:
+        if a.startswith(("<", ">")) or re.match(r"^\d?>", a):
+            break
+        args.append(a)
+    return p, text, args, kind
+
+
+def program_targets(path, text, args, cwd, mod):
+    """The repository files an ad hoc Python program writes or, writing anything, names as a script: the
+    same reading as python_targets and py_writes give an inline program. Never the program itself."""
+    out = []
+    if PY_WRITES.search(text):
+        named = [a for a in args if not a.startswith("-")]
+        named += [m.group(1) or m.group(2) for m in STR_LIT.finditer(text)]
+        for n in named:
+            p = mod.resolve(n, cwd)
+            if p and mod.in_repo(p) and mod.is_script(p) and p not in out:
+                out.append(p)
+    res = py_writes(text, args, cwd)
+    for t in (res[0] if res else []):
+        p = mod.resolve(t, cwd) if UNKNOWN not in t else None
+        if p and mod.in_repo(p) and p not in out:
+            out.append(p)
+    me = os.path.realpath(path)
+    return [p for p in out if os.path.realpath(p) != me]
+
+
 def shell_writes_refused(toks, bodies, cwd, mod):
     """(repository-relative path, what it is, how) for each file in SHELL_REFUSED that this one command
     writes: a Python program's write target, `cp`/`mv`/`install` onto it, `perl -i`, or a `git apply` or
@@ -452,26 +573,7 @@ def shell_writes_refused(toks, bodies, cwd, mod):
     out = []
     prog = python_program(toks, bodies)
     if prog:
-        text, args = prog
-        res = py_writes(text, args, cwd)
-        if res is None:                               # does not parse here: the regex reading, conservatively
-            if PY_WRITES.search(text):
-                for a in args + [m.group(1) or m.group(2) for m in STR_LIT.finditer(text)]:
-                    hit = shell_refused(a, cwd)
-                    if hit:
-                        out.append(hit + ("a Python program that writes a file and names it",))
-        else:
-            targets, literals = res
-            for t in targets:
-                hit = shell_refused(t, cwd)
-                if hit:
-                    out.append(hit + ("a Python program that writes it",))
-            if any(UNKNOWN in t for t in targets):    # a write the parse could not follow
-                for a in args + literals:
-                    hit = shell_refused(a, cwd)
-                    if hit or "SKILL.md" in a:
-                        out.append((hit or (a, "a skill"))[:2] +
-                                   ("a Python program whose write target could not be read, naming it",))
+        out.extend(py_refused(prog[0], prog[1], cwd))
     if not toks:
         return out
     cmd, args = toks[0], toks[1:]
@@ -626,10 +728,11 @@ def phase_log_targets(toks, cwd, mod):
     return [os.path.join(p, "memory", "logs", name)] if p else []
 
 
-def bash_targets(cmd, cwd, refused=None):
+def bash_targets(cmd, cwd, refused=None, depth=0):
     """The files a Bash command writes in one of the plain forms (a redirection, `tee`, `sed -i`), with
     variables assigned earlier in the command expanded, the scripts a writing Python heredoc or `-c`
-    program names, and the files whose path such a program's write calls resolve to. When `refused` is a
+    program names, and the files whose path such a program's write calls resolve to. An ad hoc program
+    the command runs from a file is read the same way (a shell file one level deep). When `refused` is a
     list, each write onto a SHELL_REFUSED path is appended to it as (path, what, how)."""
     mod = reader()
     if mod is None:
@@ -648,6 +751,20 @@ def bash_targets(cmd, cwd, refused=None):
             for p in python_targets(toks, mine, cwd, mod) + phase_log_targets(toks, cwd, mod):
                 if p not in found:
                     found.append(p)
+            ad = adhoc_program(toks, cwd, mod) if depth < 2 else None
+            if ad:
+                apath, atext, aargs, kind = ad
+                if kind == "python":
+                    for p in program_targets(apath, atext, aargs, cwd, mod):
+                        if p not in found:
+                            found.append(p)
+                    if refused is not None:
+                        for h in py_refused(atext, aargs, cwd):
+                            add_refused(refused, h[:2], h[2] + ", in the ad hoc program %s" % (relpath(apath) or apath))
+                else:
+                    for p in bash_targets(atext, cwd, refused, depth + 1):
+                        if p not in found:
+                            found.append(p)
             prog = python_program(toks, mine)
             if prog:
                 res = py_writes(prog[0], prog[1], cwd)

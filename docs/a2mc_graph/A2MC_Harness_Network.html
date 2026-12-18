@@ -1373,7 +1373,7 @@ html&gt;body{padding:0}&lt;/style&gt;
   &lt;div class=&quot;network-stage&quot;&gt;
     &lt;svg id=&quot;skill-network-svg&quot; role=&quot;img&quot; aria-labelledby=&quot;skill-network-title skill-network-desc&quot;&gt;
       &lt;title id=&quot;skill-network-title&quot;&gt;A2MC skill network&lt;/title&gt;
-      &lt;desc id=&quot;skill-network-desc&quot;&gt;A directed network of 135 nodes: what the A2MC agent writes, the checkers that assert it, and the hooks that refuse a commit. Solid arrows show enforcement routing. Dashed arrows show what a checker governs.&lt;/desc&gt;
+      &lt;desc id=&quot;skill-network-desc&quot;&gt;A directed network of 138 nodes: what the A2MC agent writes, the checkers that assert it, and the hooks that refuse a commit. Solid arrows show enforcement routing. Dashed arrows show what a checker governs.&lt;/desc&gt;
     &lt;/svg&gt;
   &lt;/div&gt;
   &lt;div id=&quot;skill-network-detail&quot; class=&quot;network-detail text-small&quot; aria-live=&quot;polite&quot;&gt;Select a node to see its purpose and direct connections. Select the background to reset.&lt;/div&gt;
@@ -1406,6 +1406,7 @@ html&gt;body{padding:0}&lt;/style&gt;
         {id:&#x27;ats-run-workflow&#x27;,g:&#x27;knowledge&#x27;,s:&#x27;Skill: ats-run-workflow&#x27;},
         {id:&#x27;ats_tested_params_in_kb&#x27;,g:&#x27;phase&#x27;,s:&#x27;Check (44): check_ats_tested_params_in_kb&#x27;},
         {id:&#x27;block-ai-attribution&#x27;,g:&#x27;modeldev&#x27;,s:&#x27;Refuses an AI attribution line as it is being written.&#x27;},
+        {id:&#x27;block-executing-a-script-slice&#x27;,g:&#x27;modeldev&#x27;,s:&#x27;Refuses a command that executes text cut out of a script: an eval of a sed range, a source of a slice, a slice piped into a shell.&#x27;},
         {id:&#x27;block-forbidden-writes&#x27;,g:&#x27;modeldev&#x27;,s:&#x27;Refuses a write outside home, per the machine&#8217;s hard rule.&#x27;},
         {id:&#x27;block-recursive-traversal&#x27;,g:&#x27;modeldev&#x27;,s:&#x27;Refuses an unbounded search of a shared filesystem.&#x27;},
         {id:&#x27;bound_source&#x27;,g:&#x27;phase&#x27;,s:&#x27;Check (17): check_bound_source&#x27;},
@@ -1469,6 +1470,7 @@ html&gt;body{padding:0}&lt;/style&gt;
         {id:&#x27;model_change_ledger&#x27;,g:&#x27;phase&#x27;,s:&#x27;Check (25): check_model_change_ledger&#x27;},
         {id:&#x27;model_evolution_conformance&#x27;,g:&#x27;phase&#x27;,s:&#x27;Check (24): check_model_evolution_conformance&#x27;},
         {id:&#x27;model_rag_queries&#x27;,g:&#x27;phase&#x27;,s:&#x27;Check (43): check_model_rag_queries&#x27;},
+        {id:&#x27;no_devnull&#x27;,g:&#x27;phase&#x27;,s:&#x27;Check (52): check_no_devnull&#x27;},
         {id:&#x27;number_trace&#x27;,g:&#x27;phase&#x27;,s:&#x27;Check (47): check_number_trace&#x27;},
         {id:&#x27;offline_log_evidence&#x27;,g:&#x27;phase&#x27;,s:&#x27;Check (11): check_offline_log_evidence&#x27;},
         {id:&#x27;onboard-case&#x27;,g:&#x27;knowledge&#x27;,s:&#x27;Skill: onboard-case&#x27;},
@@ -1507,7 +1509,7 @@ html&gt;body{padding:0}&lt;/style&gt;
         {id:&#x27;report_figure_freshness&#x27;,g:&#x27;phase&#x27;,s:&#x27;Check (20): check_report_figure_freshness&#x27;},
         {id:&#x27;report_figures&#x27;,g:&#x27;phase&#x27;,s:&#x27;Check (46): check_report_figures&#x27;},
         {id:&#x27;report_references&#x27;,g:&#x27;phase&#x27;,s:&#x27;Check (16): check_report_references&#x27;},
-        {id:&#x27;require-read-and-skill-before-write&#x27;,g:&#x27;modeldev&#x27;,s:&#x27;Refuses an edit of a script not read in full, and a write into a skill-governed path before its skill is loaded, through a write tool or a plain shell redirection, tee or sed -i.&#x27;},
+        {id:&#x27;require-read-and-skill-before-write&#x27;,g:&#x27;modeldev&#x27;,s:&#x27;Refuses an edit of a script not read in full, and a write into a skill-governed path before its skill is loaded, through a write tool, a plain shell redirection, tee or sed -i, or an ad hoc program a command runs from a file.&#x27;},
         {id:&#x27;round-housekeeping&#x27;,g:&#x27;knowledge&#x27;,s:&#x27;Skill: round-housekeeping&#x27;},
         {id:&#x27;script_provenance&#x27;,g:&#x27;phase&#x27;,s:&#x27;Check (33): check_script_provenance&#x27;},
         {id:&#x27;script_visibility&#x27;,g:&#x27;phase&#x27;,s:&#x27;Check (26): check_script_visibility&#x27;},
@@ -1524,6 +1526,7 @@ html&gt;body{padding:0}&lt;/style&gt;
         {id:&#x27;sync-downstream&#x27;,g:&#x27;knowledge&#x27;,s:&#x27;Skill: sync-downstream&#x27;},
         {id:&#x27;todo_scope&#x27;,g:&#x27;phase&#x27;,s:&#x27;Check (30): check_todo_scope&#x27;},
         {id:&#x27;tool-source&#x27;,g:&#x27;meta&#x27;,s:&#x27;A new checker or test, which ships the moment it is committed.&#x27;},
+        {id:&#x27;tool_routed&#x27;,g:&#x27;phase&#x27;,s:&#x27;Check (53): check_tool_routed&#x27;},
         {id:&#x27;update-harness-config&#x27;,g:&#x27;knowledge&#x27;,s:&#x27;Skill: update-harness-config&#x27;},
         {id:&#x27;validate-rag-chain&#x27;,g:&#x27;knowledge&#x27;,s:&#x27;Skill: validate-rag-chain&#x27;},
         {id:&#x27;version&#x27;,g:&#x27;meta&#x27;,s:&#x27;The version header and its changelog entry.&#x27;},
@@ -1632,6 +1635,8 @@ html&gt;body{padding:0}&lt;/style&gt;
         {source:&#x27;pre-commit&#x27;,target:&#x27;report_figures&#x27;,t:&#x27;route&#x27;,l:&#x27;check 46&#x27;},
         {source:&#x27;report_figures&#x27;,target:&#x27;report&#x27;,t:&#x27;support&#x27;,l:&#x27;governs&#x27;},
         {source:&#x27;pre-commit&#x27;,target:&#x27;number_trace&#x27;,t:&#x27;route&#x27;,l:&#x27;check 47&#x27;},
+        {source:&#x27;pre-commit&#x27;,target:&#x27;no_devnull&#x27;,t:&#x27;route&#x27;,l:&#x27;check 52&#x27;},
+        {source:&#x27;pre-commit&#x27;,target:&#x27;tool_routed&#x27;,t:&#x27;route&#x27;,l:&#x27;check 53&#x27;},
         {source:&#x27;pre-commit&#x27;,target:&#x27;model_build_lineage&#x27;,t:&#x27;route&#x27;,l:&#x27;check 51&#x27;},
         {source:&#x27;pre-commit&#x27;,target:&#x27;capability_map&#x27;,t:&#x27;route&#x27;,l:&#x27;check 49&#x27;},
         {source:&#x27;pre-commit&#x27;,target:&#x27;generate_capability_index&#x27;,t:&#x27;route&#x27;,l:&#x27;check 49&#x27;},
@@ -1642,8 +1647,10 @@ html&gt;body{padding:0}&lt;/style&gt;
         {source:&#x27;add-skill&#x27;,target:&#x27;harness_query&#x27;,t:&#x27;route&#x27;,l:&#x27;enforced by&#x27;},
         {source:&#x27;add-skill&#x27;,target:&#x27;agent_surface&#x27;,t:&#x27;route&#x27;,l:&#x27;enforced by&#x27;},
         {source:&#x27;add-tool&#x27;,target:&#x27;case_script_index&#x27;,t:&#x27;route&#x27;,l:&#x27;enforced by&#x27;},
+        {source:&#x27;add-tool&#x27;,target:&#x27;no_devnull&#x27;,t:&#x27;route&#x27;,l:&#x27;enforced by&#x27;},
         {source:&#x27;add-tool&#x27;,target:&#x27;script_visibility&#x27;,t:&#x27;route&#x27;,l:&#x27;enforced by&#x27;},
         {source:&#x27;add-tool&#x27;,target:&#x27;skill_registry&#x27;,t:&#x27;route&#x27;,l:&#x27;enforced by&#x27;},
+        {source:&#x27;add-tool&#x27;,target:&#x27;tool_routed&#x27;,t:&#x27;route&#x27;,l:&#x27;enforced by&#x27;},
         {source:&#x27;add-tool&#x27;,target:&#x27;generate_tool_index&#x27;,t:&#x27;route&#x27;,l:&#x27;enforced by&#x27;},
         {source:&#x27;arm-hpc-monitoring&#x27;,target:&#x27;watcher_state&#x27;,t:&#x27;route&#x27;,l:&#x27;enforced by&#x27;},
         {source:&#x27;arm-local-monitoring&#x27;,target:&#x27;watcher_state&#x27;,t:&#x27;route&#x27;,l:&#x27;enforced by&#x27;},
@@ -1843,6 +1850,7 @@ html&gt;body{padding:0}&lt;/style&gt;
         {source:&#x27;remind-read-script-before-run&#x27;,target:&#x27;tool-source&#x27;,t:&#x27;guards&#x27;,l:&#x27;show a script&#8217;s effects before a run; read it before an edit&#x27;},
         {source:&#x27;remind-existing-tools&#x27;,target:&#x27;tool-source&#x27;,t:&#x27;guards&#x27;,l:&#x27;an existing tool is seen before a new script is written&#x27;},
         {source:&#x27;require-read-and-skill-before-write&#x27;,target:&#x27;tool-source&#x27;,t:&#x27;guards&#x27;,l:&#x27;no edit of an unread script; no governed write before its skill&#x27;},
+        {source:&#x27;block-executing-a-script-slice&#x27;,target:&#x27;tool-source&#x27;,t:&#x27;guards&#x27;,l:&#x27;a slice of a script is read as data, never executed&#x27;},
         {source:&#x27;log_conformance&#x27;,target:&#x27;memory_bucket&#x27;,t:&#x27;binds&#x27;,l:&#x27;a log names the memory it wrote; the memory names the log back&#x27;},
         {source:&#x27;skill_claims&#x27;,target:&#x27;skill&#x27;,t:&#x27;binds&#x27;,l:&#x27;a log claiming a skill is checked against the session transcript&#x27;},
       ];

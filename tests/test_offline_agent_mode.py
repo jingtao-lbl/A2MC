@@ -5,8 +5,7 @@ Covers the mode-aware substrate the ported agent components rely on:
   - describe_mode / config.MODE resolves and renders for representative modes
     (ELM-FATES + ECA, and ELM-only) and reflects nutrient_comp_pathway
   - every shipped SKILL.md has a valid `modes:` frontmatter block
-  - the public agent surface (AGENTS.md + .claude/skills/) is leak-clean
-    (no private host paths / usernames) — the same gate sync_to_public.sh enforces
+  - tools/validate_agent_surface.py passes on the real surface and fires on its pitfalls
 
 Run:
     python -m unittest tests.test_offline_agent_mode -v
@@ -27,12 +26,6 @@ sys.path.insert(0, str(_REPO_ROOT))
 
 SKILLS_DIR = _REPO_ROOT / ".claude" / "skills"
 
-# IMPORTED, never re-declared. This file previously carried its own copy of the pattern, which
-# silently enforced a stale policy: when the tokens were relaxed in the tool, this test kept
-# failing on text the PI had explicitly asked for. A test asserting a contract must read the
-# contract, not a snapshot of it. The remaining shell copies are pinned by
-# tests/test_leak_tokens_in_sync.py. (2026-08-14)
-from tools.validate_agent_surface import line_leaks  # noqa: E402
 
 
 class TestDescribeMode(unittest.TestCase):
@@ -118,26 +111,6 @@ class TestSkillFrontmatter(unittest.TestCase):
                              f"{skill.parent.name}: requires_fates={rf}, expected {expected}")
 
 
-class TestAgentSurfaceLeakClean(unittest.TestCase):
-    """AGENTS.md + .claude/skills/ contain no private host paths / usernames."""
-
-    def test_no_leak_tokens(self):
-        # Scan the shipped surface only; skip gitignored local artifacts (.ipynb_checkpoints)
-        # that are never synced to the public repo.
-        surface = [_REPO_ROOT / "AGENTS.md"] + [
-            f for f in SKILLS_DIR.rglob("*.md") if ".ipynb_checkpoints" not in f.parts]
-        offenders = []
-        for f in surface:
-            for i, line in enumerate(f.read_text().splitlines(), 1):
-                # `line_leaks`, NOT a raw `LEAK_TOKENS.search`: the public-contact and
-                # public-org subtractions are part of the check, and re-applying the token
-                # alone reintroduced a failure on `jingtao-lbl/A2MC` after that form was
-                # deliberately exempted (PI, 2026-09-15).
-                if line_leaks(line):
-                    offenders.append(f"{f.relative_to(_REPO_ROOT)}:{i}: {line.strip()}")
-        self.assertEqual(offenders, [], "leak tokens in agent surface:\n" + "\n".join(offenders))
-
-
 class TestAgentSurfaceValidator(unittest.TestCase):
     """tools/validate_agent_surface.py passes on the real surface and fires on pitfalls."""
 
@@ -175,43 +148,13 @@ class TestAgentSurfaceValidator(unittest.TestCase):
                 f"{sub}/ is INSIDE the repo but is not its top: git must not be trusted here, "
                 "or the enumeration silently describes the outer repo")
 
-    def test_public_contact_is_exempt_but_never_masks_a_real_leak(self):
-        """`jingtao@lbl.gov` is published; the bare `jingtao` token targets HOST PATHS.
-
-        Adopted from `main` v2.229-era (`PUBLIC_CONTACT`). The third case is the one worth
-        keeping: stripping the address must not blind the scan to a host path sharing the
-        SAME line, which is how an exemption turns into a hole.
-        """
-        import tempfile, shutil
-        from tools.validate_agent_surface import validate_agent_surface
-        head = ("---\nname: goodskill\ndescription: d\n"
-                "modes:\n  requires_fates: false\n---\n")
-
-        def _l1(body):
-            d = Path(tempfile.mkdtemp())
-            try:
-                sk = d / ".claude/skills/goodskill"
-                sk.mkdir(parents=True)
-                (d / "AGENTS.md").write_text("# A\n")
-                (sk / "SKILL.md").write_text(head + body)
-                return [f for f in validate_agent_surface(d) if f.code == "L1"]
-            finally:
-                shutil.rmtree(d)
-
-        self.assertEqual(_l1("Reach the maintainer at jingtao@lbl.gov.\n"), [],
-                         "the published contact address is not a leak")
-        self.assertTrue(_l1("see ~/x\n"),
-                        "a host path must still fire")
-        self.assertTrue(_l1("mail jingtao@lbl.gov about ~/x\n"),
-                        "stripping the address must NOT mask a host path on the same line")
-
-    def test_fallback_drops_dot_dirs_but_still_catches_real_leaks(self):
+    def test_fallback_drops_dot_dirs_but_still_reads_the_live_skill(self):
         """The non-git fallback (main's v2.230 _on_surface predicate), both directions.
 
         A tmpdir is not a git repo, so `git ls-files` cannot answer and the fallback runs.
         It must drop a dot-directory autosave (the false positive that cost both branches a
-        day on 2026-08-06) WITHOUT going blind to a real leak in the live SKILL.md — a
-        narrowed scan and a disabled one look identical from a green run.
+        day on 2026-08-06) WITHOUT going blind to the live SKILL.md -- a narrowed scan and a
+        disabled one look identical from a green run. A broken link is the probe.
         """
         import tempfile, shutil
         from tools.validate_agent_surface import validate_agent_surface
@@ -225,21 +168,62 @@ class TestAgentSurfaceValidator(unittest.TestCase):
             (sk / "SKILL.md").write_text(head + "# body\n")
             ck = sk / ".ipynb_checkpoints"
             ck.mkdir()
-            (ck / "SKILL-checkpoint.md").write_text("leak ~/stale\n")
+            (ck / "SKILL-checkpoint.md").write_text("[stale](nope/missing.md)\n")
 
             codes = {(f.level, f.code) for f in validate_agent_surface(d)}
-            self.assertNotIn(("ERROR", "L1"), codes,
-                             "a leak inside a dot-directory must NOT fire (gitignored autosave)")
+            self.assertNotIn(("ERROR", "D1"), codes,
+                             "a broken link inside a dot-directory must NOT fire (gitignored autosave)")
             self.assertIn(("WARN", "G1"), codes,
                           "the non-git fallback must announce itself, not degrade silently")
 
-            # ...and the scan must still be live for the file that actually ships.
-            (sk / "SKILL.md").write_text(head + "leak ~/real\n")
+            # ...and the check must still be live for the file that actually ships.
+            (sk / "SKILL.md").write_text(head + "[real](nope/missing.md)\n")
             codes = {(f.level, f.code) for f in validate_agent_surface(d)}
-            self.assertIn(("ERROR", "L1"), codes,
-                          "a real leak in the live SKILL.md must still fire on the fallback")
+            self.assertIn(("ERROR", "D1"), codes,
+                          "a broken link in the live SKILL.md must still fire on the fallback")
         finally:
             shutil.rmtree(d)
+
+    def test_development_content_in_a_public_skill_is_L1(self):
+        """L1 in both directions. Each kind of development content fires in a public skill; nothing
+        fires in a private skill (it never ships), below `## Changelog` (the sync strips it), in the
+        skills README (the legs filter it), or for a path, username or project code (not a leak)."""
+        import tempfile
+        from tools import downstream
+        from tools.validate_agent_surface import validate_agent_surface
+        # L1 reads its patterns from tools/public_copy.py, which is development-only and does not ship; in a
+        # marked copy L1 does not run, by design. Here (no marker) the helper returns nothing and the test runs.
+        if downstream.absent_in_copy(_REPO_ROOT, "tools/public_copy.py"):
+            self.skipTest("a synced copy carries no tools/public_copy.py, so L1 does not run there")
+        (_REPO_ROOT / "tmp").mkdir(exist_ok=True)
+
+        def l1(files):
+            with tempfile.TemporaryDirectory(dir=str(_REPO_ROOT / "tmp")) as d:
+                for rel, text in files.items():
+                    p = Path(d) / rel
+                    p.parent.mkdir(parents=True, exist_ok=True)
+                    p.write_text(text)
+                return [f.where for f in validate_agent_surface(Path(d)) if f.code == "L1"]
+
+        def skill(vis, body):
+            return ("---\nname: s\ndescription: d\nvisibility: %s\n"
+                    "modes:\n  requires_fates: false\n---\n" % vis) + body
+
+        section = "<!-- private -->\nan internal note\n<!-- /private -->\n"
+        dated = "- 2026-12-17: what changed and why\n"
+        self.assertTrue(l1({".claude/skills/s/SKILL.md": skill("public", section)}),
+                        "a private section in a public skill would ship whole")
+        self.assertTrue(l1({".claude/skills/s/SKILL.md": skill("public", dated)}),
+                        "a dated entry above the changelog survives the strip")
+        self.assertTrue(l1({".claude/skills/s/SKILL.md": skill("public", "# s\n"),
+                            ".claude/skills/s/reflection/20261217a_x.md": "x\n"}),
+                        "a reflection log inside a public skill's folder ships with it")
+        self.assertEqual(l1({".claude/skills/s/SKILL.md": skill("public", "# s\n\n## Changelog\n\n" + dated)}), [])
+        self.assertEqual(l1({".claude/skills/s/SKILL.md": skill("private", section + dated)}), [])
+        self.assertEqual(l1({".claude/skills/s/SKILL.md": skill("public", "# s\n"),
+                             ".claude/skills/README.md": section}), [])
+        self.assertEqual(l1({".claude/skills/s/SKILL.md": skill(
+            "public", "run as jingtao on m4218 in ~/x\n")}), [])
 
     def test_pitfalls_fire(self):
         import tempfile
@@ -249,7 +233,7 @@ class TestAgentSurfaceValidator(unittest.TestCase):
         (d / "docs/a2mc_reference").mkdir(parents=True)
         (d / "AGENTS.md").write_text(
             "# A\nsee [cat](docs/a2mc_reference/skills_catalog.md)\n"
-            "leak ~/x\n[dead](nope/missing.md)\n"
+            "a path ~/x\n[dead](nope/missing.md)\n"
         )
         (d / ".claude/skills/goodskill/SKILL.md").write_text(
             "---\nname: wrongname\ndescription: d\n"
@@ -257,8 +241,10 @@ class TestAgentSurfaceValidator(unittest.TestCase):
         )
         (d / "docs/a2mc_reference/skills_catalog.md").write_text("# cat\n[phantom](phantom/SKILL.md)\n")
         codes = {(f.level, f.code) for f in validate_agent_surface(d)}
-        for need in [("ERROR", "L1"), ("ERROR", "F4"), ("ERROR", "F5"), ("ERROR", "D1")]:
+        for need in [("ERROR", "F4"), ("ERROR", "F5"), ("ERROR", "D1")]:
             self.assertIn(need, codes, f"validator failed to fire {need}")
+        # A host path, username or project code is not a finding: none of them is a leak (PI).
+        self.assertNotIn("L1", {c for _, c in codes})
         # Registry/catalog parity (C1/C2) moved to check_skill_registry.py (D1 de-dup, v2.107):
         # validate_agent_surface no longer fires them; check_skill_registry owns that (see
         # TestRegistryAndPhaseDocGates below).

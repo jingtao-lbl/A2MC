@@ -13,7 +13,7 @@ gates:                     # the checkers that judge this skill's steps; the fie
   - tool: tools/check_skill_registry.py   # check 1: registry parity, frontmatter, cited paths, gates
     when: commit
     blocks: true
-  - tool: tools/validate_agent_surface.py   # check 4: the shipped skills carry no private path or name
+  - tool: tools/validate_agent_surface.py   # check 4: no development content in a public skill; frontmatter; links
     when: commit
     blocks: true
   - tool: tools/check_harness_change_logged.py   # check 28: a changed harness component carries a dev log in the same commit
@@ -95,8 +95,8 @@ rewrites a skill on its own.**
 - **Branch-scoped** — keep each branch's skills aligned to that branch's reality (a pinned
   API + manuscript flow vs generic `main`); don't import the other branch's assumptions.
 - **Case references need CONTEXT — skills SHIP.** `.claude/skills/` is on the public-sync INCLUDE
-  list and the leak-scan gate checks host PATHS only, so case names and round labels pass through
-  unchecked. This is NOT a ban on specifics: cross-references are what make a rule traceable, and
+  list, and no gate checks case names or round labels on the way out (the sync's leak gate looks for
+  development content), so they pass through unchecked. This is NOT a ban on specifics: cross-references are what make a rule traceable, and
   `[[memory_name]]` pointers, log filenames, and worked examples all belong here.
   What must not appear is a case-specific token dropped with no context — a reader outside this
   project cannot parse "the R2 ensemble" or "the XRLA lever", but can parse "a 258-task array",

@@ -13,7 +13,7 @@ gates:                     # the checkers that judge this skill's steps; the fie
   - tool: tools/check_skill_registry.py   # check 1: registry parity, frontmatter, cited paths, gates
     when: commit
     blocks: true
-  - tool: tools/validate_agent_surface.py   # check 4: the shipped skills carry no private path or name
+  - tool: tools/validate_agent_surface.py   # check 4: no development content in a public skill; frontmatter; links
     when: commit
     blocks: true
   - tool: tools/check_harness_change_logged.py   # check 28: a changed harness component carries a dev log in the same commit
@@ -64,7 +64,8 @@ all of it and verifies it mechanically. Conventions live in `.claude/skills/READ
      — pick the group (schema table in `.claude/skills/README.md`).
      **Visibility is WHOLE-SKILL, and that is a decision, not a limitation (PI, 2026-08-29).** There is no
      private SECTION inside a skill: `filter_private` runs over a fixed file list that does not include
-     `SKILL.md` bodies, so a `<!-- private -->` block in one would ship the text AND the markers. Do not add
+     `SKILL.md` bodies, so a `<!-- private -->` block in one would ship the text AND the markers (check 4
+     refuses one in a public skill). Do not add
      skill bodies to that list. **When one step applies only to a private clone, write a mode-aware
      CONDITIONAL instead** — `onboard-session`'s framework-log step runs only if `memory/dev_logs*/` exists,
      so both clones run the same skill and it is correct in each. Splitting the text would ship the public
@@ -89,8 +90,10 @@ all of it and verifies it mechanically. Conventions live in `.claude/skills/READ
      anything below the changelog is what a strip can silently take with it. Enforced by
      `tools/check_skill_registry.py` (CHANGELOG-LAST).
    - **Public-sync aware:** skills ship to the public demo via this branch's sync leg (`sync_adapterkit_to_public.sh` here; `sync_to_public.sh` is main's and does not exist on this branch). No
-     secrets; host-path tokens are advisory-OK on the demo leg (the leak scan), but prefer
-     `$PY` / relative paths / `<placeholders>` over hardcoded personal paths.
+     secrets and no development content: a dated entry above the changelog, a private-section
+     marker, or a log file in the skill's folder is refused at commit (check 4, L1) and by the
+     sync's leak gate. A host path is not a leak, but prefer `$PY` / relative paths /
+     `<placeholders>` so the skill works on another machine.
 4. **Register in all THREE registries (the manual step):**
    - add a row to the **"Current skills" table** in `.claude/skills/README.md`
      (`| [<name>](<name>/SKILL.md) | triggers when… |`);

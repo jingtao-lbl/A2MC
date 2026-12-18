@@ -120,18 +120,19 @@ if git diff --cached --name-only --diff-filter=ACMRD | grep -qE '^\.claude_memor
         exit 1
     fi
 fi
-# (4) tools/validate_agent_surface.py (leak scan for private host paths / usernames / private
-# branch names across AGENTS.md + .claude/skills/, plus modes-block shape and broken relative
-# links) when the agent surface is staged. Gated HERE and not only at sync time: on 2026-07-31
-# an allocation ID and a private branch name were written into a PUBLICLY-SYNCED skill and were
-# caught only because the validator happened to be run by hand.
+# (4) tools/validate_agent_surface.py (development content in a public skill, skill frontmatter, the
+# modes: block and broken relative links across AGENTS.md + .claude/skills/) when the agent surface is
+# staged. Its leak rule, L1, takes its patterns from tools/public_copy.py, the sync legs' leak gate:
+# a private-section marker in a public skill (skill files are not filtered on sync), a dated entry
+# above a skill's changelog, or a development file in a public skill's folder. A private skill never
+# ships and is not judged by L1. A host path, username, project code or branch name is not a leak (PI).
 if git diff --cached --name-only --diff-filter=ACMRD | grep -qE '^(\.claude/skills/|AGENTS\.md$)'; then
     PY="$(pick_py)"
     if [[ -n "$PY" ]] && ! run_tool "$PY" "$ROOT/tools/validate_agent_surface.py"; then
         echo "" >&2
-        echo "pre-commit: agent-surface validation failed — a private path/username/branch token," >&2
-        echo "  a malformed modes: block, or a broken relative link. The leak scan matters most:" >&2
-        echo "  .claude/skills/ and AGENTS.md SHIP PUBLICLY. Bypass with --no-verify only if sure." >&2
+        echo "pre-commit: agent-surface validation failed — development content in a public skill (L1)," >&2
+        echo "  malformed skill frontmatter, a malformed modes: block, or a broken relative link." >&2
+        echo "  Bypass with --no-verify only if sure." >&2
         exit 1
     fi
 fi
