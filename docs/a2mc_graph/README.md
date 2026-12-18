@@ -46,7 +46,7 @@ Exclusions live in `graph_data.yaml` with a reason each, and the generator print
 
 ## Where it ships
 
-**The public leg carries `docs/a2mc_graph/`** (PI, 2026-09-25). `docs/` is not wholesale-included by either leg, only its named subdirectories, so this one is listed explicitly.
+**Both sync legs carry `docs/a2mc_graph/`**: the public leg since 2026-09-25 and the leg to the Genesis project repository since 2026-12-17 (PI). `docs/` is not wholesale-included by either leg, only its named subdirectories, so this one is listed explicitly in each. The folder ships as generated here, so a copy that leaves out a model still sees that model in the graphs.
 
 The graph shows **the catalogue, not the shippable subset**: it carries every skill on disk minus the declared exclusions, and that includes the ones marked `visibility: private`, which a public reader does not have. That is deliberate. A reader who wants a map of the skills *they* have runs `tools/generate_skill_graph.py`, which ships too and derives its node set from their own `.claude/skills/`.
 

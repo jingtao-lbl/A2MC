@@ -2,7 +2,7 @@
 
 **Project:** A2MC (Agentic Adaptive Multi-target Calibration)
 **Purpose:** Fully autonomous multi-target calibration of process-based environmental models using AI API + HPC + Adaptive Memory. **This line is the NON-CIME one** (EcoSIM · PFLOTRAN · ATS · DVM-DOS-TEM · ecosys, via the `models/` adapter registry); the CIME-configured ESMs (ELM, ELM-FATES) are developed in the sibling **[`A2MC-elm`](https://github.com/jingtao-lbl/A2MC-elm/)**. See §"What is A2MC?" below.
-**Status:** Implementation Complete (v2.833)
+**Status:** Implementation Complete (v2.845)
 **Last Updated:** September 15, 2026
 ---
 
@@ -358,6 +358,8 @@ These skills are the **interactive (offline) agent's capability catalog** (the o
 | `offline-testing-workflow` | FATES | Design + launch + analyze a parameter-sweep HPC experiment (V0 reproducibility gate → KB injection) |
 | `add-fates-parameter` | FATES | Model-evolution — wire a new FATES parameter into EDParamsMod + the parameter file (experiment branch, default-off, V0-at-equality) |
 | `model-evolution` | any | Model-evolution umbrella — the workflow for evolving ANY onboarded model's source, ELM/FATES · EcoSIM · PFLOTRAN · ATS · DVM-DOS-TEM · ecosys (branch, preserve the baseline binary, default-off, paired verify, fork-only push) |
+| `model-code-trace` | any | Trace a claim about model behaviour to the model's source at the commit the run was built from, confirm it in the run's output, and record it with its evidence grade (code-read, measured, intervened) |
+| `track-simulations` | any | Keep a case's record of its simulations true: the per-round run ledger and the table generated from it, from submission to verdict and score. Points at the tools that write each row |
 | `phase0-design` | any | Offline Phase 0 — sample/materialize/submit + monitor the ensemble |
 | `phase1-exploration` | any | Offline Phase 1 — extract Y matrix + Morris sensitivity, interpret μ* |
 | `phase2-screening` | any | Offline Phase 2 — rank the ensemble vs validation targets |

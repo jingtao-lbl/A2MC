@@ -753,6 +753,22 @@ def found_late(lapses: list, starts: list) -> list:
     return out
 
 
+def score_without(s: dict, cls: str) -> float:
+    """A review's score had it made no finding of class `cls`: 100 less every OTHER deduction, floored at 0
+    as tools/self_eval_score.py floors it. Adding the class's points back to the floored score instead
+    would overstate any review whose other deductions alone already exceed 100."""
+    rest = s["deducted"] - sum(d for (c, _w), d in s["deductions"].items() if c == cls)
+    return max(0.0, 100.0 - rest)
+
+
+def _minmax(xs, nd=None):
+    """[min, max] of the values present, rounded to nd places when given; None when there are none."""
+    xs = [x for x in xs if x is not None]
+    if not xs:
+        return None
+    return [round(min(xs), nd), round(max(xs), nd)] if nd is not None else [min(xs), max(xs)]
+
+
 def report_numbers(data: dict, per: list, rows: list) -> dict:
     """Every number the report quotes that is not already a cell of the CSVs."""
     fr = [r for r in rows if r["period"].startswith(PERIODS)]
@@ -782,9 +798,10 @@ def report_numbers(data: dict, per: list, rows: list) -> dict:
         "firing_scores": [r["score"] for r in fr],
         "firing_mean_score": round(sum(r["score"] for r in fr) / len(fr), 1),
         "firing_total_findings": sum(r["findings"] for r in fr),
-        "n_compactions": len(comp_t), "compaction_pre_tokens_min_max": [min(pre), max(pre)],
-        "compaction_post_tokens_min_max": [min(post), max(post)],
-        "hours_between_compactions_min_max": [round(min(gaps), 1), round(max(gaps), 1)],
+        # a span can hold one compaction or none (the next can fall after the cron's deletion): no range then
+        "n_compactions": len(comp_t), "compaction_pre_tokens_min_max": _minmax(pre),
+        "compaction_post_tokens_min_max": _minmax(post),
+        "hours_between_compactions_min_max": _minmax(gaps, 1),
         "context_ktok_min_max_overall": [round(min(ctx) / 1000), round(max(ctx) / 1000)],
         "window_mean_context_ktok_min_max": [min(r["mean_context_ktok"] for r in fr), max(r["mean_context_ktok"] for r in fr)],
         "review_turn_minutes_min_max": [round(min(review_min), 1), round(max(review_min), 1)],
@@ -798,10 +815,8 @@ def report_numbers(data: dict, per: list, rows: list) -> dict:
         "points_by_class_all_firings": dict(sorted(by_class.items(), key=lambda kv: -kv[1])),
         "findings_by_class_all_firings": dict(sorted(n_class.items(), key=lambda kv: -kv[1])),
         "total_points_deducted_all_firings": round(sum(by_class.values()), 1),
-        "score_without_invented": [round(p["s"]["score"] + sum(d for (c, _w), d in p["s"]["deductions"].items()
-                                                              if c == "invented"), 1) for p in fp],
-        "n_below_target_without_invented": sum(p["s"]["score"] + sum(d for (c, _w), d in p["s"]["deductions"].items()
-                                                                     if c == "invented") < 90 for p in fp),
+        "score_without_invented": [round(score_without(p["s"], "invented"), 1) for p in fp],
+        "n_below_target_without_invented": sum(score_without(p["s"], "invented") < 90 for p in fp),
         "chain_tokens_added_vs_compactions_in_window": dict(zip(("rho", "permutation_p"), (round(v, 3) for v in spearman_perm(
             [r["tokens_added_ktok"] for r in fr], [r["compactions_in_window"] for r in fr])))),
         "n_permutations": N_PERM,
@@ -838,6 +853,11 @@ def compaction_runs(times: list, gap) -> list:
         else:
             runs.append((i, i, c, c))
     return runs
+
+
+def compaction_label(n: int) -> str:
+    """The time axis's name for the dashed compaction lines: a range only when there are several."""
+    return "no compaction" if n == 0 else "compaction C1" if n == 1 else f"compactions C1-C{n}"
 
 
 def time_tick_step(span_h: float) -> int:
@@ -1196,7 +1216,7 @@ def cmd_plot(a) -> int:
     off = LOCAL.utcoffset(None).total_seconds() / 3600
     # two lines: on one, the label is wider than the panels once nothing else widens the right margin, and
     # constrained layout does not shrink an axis to fit its label's width
-    axs[-1].set_xlabel(f"local time (UTC{off:+g}), {t0.year}\ndashed: compactions C1-C{len(comps)};  dotted: cron deleted")
+    axs[-1].set_xlabel(f"local time (UTC{off:+g}), {t0.year}\ndashed: {compaction_label(len(comps))};  dotted: cron deleted")
     for ax, s in zip(axs, "abcde"):
         ax.text(-0.14, 1.06, s, transform=ax.transAxes, fontsize=11, fontweight="bold", va="top")
 

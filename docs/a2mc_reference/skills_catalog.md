@@ -572,6 +572,20 @@ branch, **push only to the `jingtao-lbl` fork (never upstream)**, switch-gated d
 - **Modes:** `requires_fates: false` (covers any onboarded model's source); model-dev.
 - **Per-model, not generic:** the *workflow* is shared; the **build system** (CIME builds per case, a shared CMake tree has one mutable binary), the **knob surface** (`EDParamsMod`/`EDPftvarcon` vs a guarded NetCDF read path), and the **fork remotes** differ by model.
 
+### `model-code-trace`
+- **Purpose:** Trace a claim about model behaviour to the model's source at the commit the run was built from, confirm it in the run's output, and record it with its evidence grade (code-read, measured, intervened). The knowledge base is queried first; this is the confirmation that follows, and where the evidence grades are defined.
+- **Invoke when:** a statement about how a model behaves is about to go into a log, a diagnosis, a figure caption, a knowledge-store entry or a question to the model's developers.
+- **Modes:** `requires_fates: false` (any onboarded model); analysis, model-dev.
+- **Backing tools:** `tools/describe_mode.py` (the model and its checkout); `git grep` and `git show <commit>:<path>` in the model's checkout; the model's run skill for a run's resolved inputs and outputs.
+- **Key discipline:** read the tree the run's archived binary was built from, not the checkout's head; every `file:line` names its commit; a code-read claim is a candidate, and "confirmed", "root cause" and "ruled out" are kept for a measured or intervened one.
+
+### `track-simulations`
+- **Purpose:** Keep a case's record of its simulations true: the per-round run ledger and the table generated from it, from submission to verdict and score. Points at the tools that write each row.
+- **Invoke when:** a run is about to be submitted, has ended, was cancelled or resubmitted, or the simulation table is in question.
+- **Modes:** `requires_fates: false` (any onboarded model); process.
+- **Backing tools:** `tools/submit_run.py` (submit and register in one step), `tools/record_run_status.py` (settle, list, table, check), `tools/round_binary.py` (the binary a round's runs must use).
+- **Key discipline:** the table is generated from the ledger and never edited by hand; a run's state is read again before it is quoted; the scheduler's "completed" is not the model's verdict.
+
 ### `add-fates-parameter`
 - **Purpose:** Wire a new FATES parameter (an `EDParamsMod` entry read from the parameter file) into the model source — declare/register/retrieve in `EDParamsMod`, `use` it in the consuming module, and add the value to every parameter file (JSON on api-43, `.nc` on api-31/demo). A **per-PFT** knob goes in `EDPftvarcon`, not `EDParamsMod`.
 - **Invoke when:** "add a FATES parameter", "make X an EDParamsMod parameter", "promote this hardcoded constant to a FATES parameter", "switch-gate this model change".

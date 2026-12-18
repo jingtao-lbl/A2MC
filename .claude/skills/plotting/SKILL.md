@@ -189,6 +189,7 @@ ax.scatter(x, y, c=value, cmap=bwr, norm=TwoSlopeNorm(vcenter=0))   # white sits
 
 ## Footguns
 
+- **A figure whose script changed after it was drawn.** A phase script is edited for the next figure, and nothing says whether an earlier figure still matches it. `python tools/stamp_figure_provenance.py stamp <figure.png> --script <plot.py>` records the script's code fingerprint in the figure's caption, and `... check <folder or figure>` says later whether the computation has changed since (a comment or a blank line does not count).
 - **Legend/annotation drawn last but placed by habit** (`loc="best"` or a fixed corner) lands on the data
   when the data shape changes. Re-check placement whenever the data changes — and view the PNG (rule above).
 - **`plt.show()` / no Agg backend on Perlmutter** → hang or error on the login node. Always Agg + savefig.

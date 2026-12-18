@@ -48,7 +48,7 @@ no command can answer it; say so in the log rather than marking it passed.
 | 2 | the governing skills and memories were invoked at the START of the step, not after a hook, a checker or the user caught something | the order of skill invocations against the first write, in the session | `skill-not-invoked` |
 | 3 | the knowledge base was consulted before model source was read, in the tiers the question needs. A mechanism question (how a parameter reaches an output, an experiment's design, a diagnosis) needs all three: Tier 1 documents and codebase wiki for the conditions a code line runs under (a switch, a flag, a branch), Tier 2 RAG index and knowledge graph for the route, Tier 3 the model- and case-level gained knowledge for what past calibration experiments showed about the parameter or mechanism. A narrow lookup (a variable's units, where a file lives) needs only the tier that answers it. Source only confirms what the knowledge base said | for mechanism work, a `kb_network` artifact (`tools/kb_network.py` queries all three tiers; `query-knowledge-base`) with its document and memory sections read, not only its graph section, and the log naming `query-knowledge-base`; for a lookup, the tier consulted | `kb-skipped` |
 | 4 | **nothing invented:** every skill claimed was invoked, every memory named exists, every script and file cited exists, every number has a source | `python3 tools/check_skill_claims.py --staged`; `python3 tools/check_memory_bucket.py`; `python3 tools/check_offline_log_evidence.py <log>` (dead pointers); reading | `invented` |
-| 5 | every claim is supported by data, and every number by the script or data file that derives it | `tools/check_offline_log_evidence.py` (load-bearing numbers); reading | `claim-without-evidence`, `stated-from-recall` |
+| 5 | every claim is supported by data, and every number by the script or data file that derives it | `tools/check_offline_log_evidence.py` (load-bearing numbers); for the replies to the user, `python3 tools/reply_number_check.py --transcript <session transcript> --replay` (the numbers and clock times in each turn's final reply that nothing the turn read contains; it cannot see a misread or a statement with no number in it); reading | `claim-without-evidence`, `stated-from-recall` |
 | 6 | each argument is complete: analysis, discussion, conclusion, re-verification; each finding states the subset it rests on | reading | `logic-flow-incomplete`, `generalised-early` |
 | 7 | each constraint or assumption was checked against the model's output | reading | `unchecked-assumption` |
 | 8 | every new figure has its own caption and names its script in git | `python3 tools/check_figure_captions.py <figures>` | `uncaptioned-figure` |
@@ -167,6 +167,20 @@ The report then:
 - **`tools/self_eval_score.py`:** the score. **`tools/self_eval_report.py`:** the series report's data and
   figures (Step 6), written under **`write-report`**. **`tools/check_self_eval_report.py`:** the check
   that an ended series has its report (Stop-hook check 5).
+- **`tools/draft_benchmark_items.py`:** gathers the tagged findings of many self-review logs into
+  candidates for agent-benchmark items, ranked by class weight and by who caught each one, with a
+  coverage table by class and case. Run it when benchmark items are being written or refreshed; it
+  drafts candidates and writes no item. It is why a finding's description should say what the agent
+  did and what it should have done, in words a reader of that one row can follow.
+- **`tools/agent_benchmark.py`:** the benchmark those items belong to. It checks an item bank, samples
+  it, renders the prompt a fresh agent answers, grades and scores the answers, and compares two runs.
+  Run its `check` after an item is written or reworded, always with `--bank <the repository's bank>`;
+  the bank's header names its categories, its strict categories and its history file. An item written
+  from a known lapse goes in the bank's dev split, never its held-out one.
+- **`tools/split_benchmark_provenance.py`:** keeps the record of where an item came from out of the
+  bank. An item's `why` states the trap in plain words; the log or finding behind it, and the log that
+  added it, go to a provenance file keyed by item id. Run it after writing items from a self-review
+  record, with `--dry-run` first; it lists any `why` that still names a record, for a hand edit.
 - **The checks named in Step 2:** `tools/check_figure_captions.py`, `tools/check_skill_claims.py`,
   `tools/check_memory_bucket.py`, `tools/check_offline_log_evidence.py`,
   `tools/check_calibration_log_conformance.py`, `tools/check_workflow_state_offline.py`,

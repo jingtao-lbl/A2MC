@@ -20,6 +20,14 @@ gates:                     # the checkers that judge this skill's steps; the fie
     when: commit
     blocks: true
     args: --staged
+  - tool: tools/check_no_devnull.py   # check 52: a line a commit adds to a script does not send output to the null device
+    when: commit
+    blocks: true
+    args: --staged
+  - tool: tools/check_tool_routed.py   # check 53: a command-line script a commit adds is named by a skill
+    when: commit
+    blocks: true
+    args: --staged
 ---
 
 # add-tool — a script that is found, reused and indexed
@@ -63,6 +71,7 @@ Moving a script up a level is a decision, not a tidy-up: generalize it first (se
 - **A usage line** (`Run:` or `Usage:`), and `Author:`.
 - **A new checker or validator** states what would make it FAIL, and has a test file of its own, `tests/test_<name>.py`, with at least one case that must fail.
 - **Keep incident history out of the docstring.** What the script does and why it is shaped that way belongs there; a dated account of what went wrong belongs in the log, cited by path.
+- **No output thrown away.** A new line in a script does not send output to the null device: write it to a file under `tmp/`, let it print, or in Python capture it with `subprocess.PIPE`. `tools/check_no_devnull.py` refuses the commit otherwise. It judges only the lines a commit adds, in the framework's code folders, the case templates (`use_cases/TEMPLATE/` and each `use_cases/<Model>_template/`) and a model's `.tmpl` run templates; a real case's scripts and a script kept in a dev log's attachment folder are not judged. A line that must name the device without using it carries `devnull-ok: <why>`.
 
 ## Step 4 — wire it into its skill (required)
 
@@ -77,7 +86,10 @@ Check the result:
 
 ```bash
 python3 tools/generate_tool_index.py --orphans | grep <name>     # no output: something names it
+python3 tools/check_tool_routed.py <path>                        # routed: a skill names it above its changelog
 ```
+
+The second is stricter than the first, and the commit runs it (`--staged`) on every command-line script the commit adds: a mention in a memory, a reference document or a skill's changelog does not count, only a skill's own text. A script that only another tool or a hook runs says so in its header, `Not routed: <why>`, and is not asked for a skill. `python3 tools/check_tool_routed.py --unrouted` lists the scripts already in the tree that no skill names.
 
 ## Renaming or retiring a script
 

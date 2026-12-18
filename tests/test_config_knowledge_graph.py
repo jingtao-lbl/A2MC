@@ -6,6 +6,10 @@ visibility: public
 and the private `docs/a2mc_graph_private/config_data_private.yaml`), each model's `spec.py`, the
 retired-name table and the extractor's setters and readers. These tests hold the graph to the code.
 
+They check the development repository. A tree a sync or a wrap has marked as a downstream copy
+(tools/downstream.py) carries no sync leg, and a project repository may carry no graph, so there each
+test that needs a missing input skips and names it. Unmarked, a missing input fails.
+
 What would make these FAIL:
   * a model that neither binds a concept marked for every model nor says why not;
   * a variable set or read in code that no data file, binding or retired entry covers, beyond the
@@ -16,7 +20,8 @@ What would make these FAIL:
   * the public graph naming a variable whose code occurrences do not ship, a host path, or the private
     data folder appearing on a sync leg's include list;
   * a generated file out of date, or one that a moved line would make out of date;
-  * the model list written by hand rather than read from the specs.
+  * the model list written by hand rather than read from the specs;
+  * a missing input excused in a tree that no sync or wrap has marked as a copy.
 
 Author: Jing Tao with Claude on Perlmutter
 """
@@ -35,13 +40,51 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "tools"))
 
 import config_graph as cg  # noqa: E402
+import downstream  # noqa: E402
 import generate_config_graph as gen  # noqa: E402
 
 MODEL_PREFIXED = re.compile(r"^A2MC_(" + "|".join(m.upper() for m in cg.MODELS) + ")_")
 
 
+def require(*paths: Path) -> None:
+    """Skip in a downstream copy that lacks one of `paths`; in the development repository, fail as usual.
+
+    These tests hold the development repository's graph to its code and to the public sync leg. No sync
+    leg ships, and a project repository may carry no configuration graph at all, so a copy of the
+    framework cannot run them. Strict is the default (tools/downstream.py): only a tree a sync or a
+    wrap has marked is excused, so a missing input in the development repository is still an error.
+    """
+    absent = downstream.absent_in_copy(REPO, *paths)
+    if absent:
+        pytest.skip(f"checks the development repository; not in this copy of the framework: {', '.join(absent)}")
+
+
+def test_a_missing_input_is_excused_only_in_a_marked_copy(tmp_path, monkeypatch):
+    """CONTROL: an unmarked tree missing an input is not skipped, so its test fails; a marked copy is.
+    An unexpected skip is turned into a failure here, since a skip would otherwise hide it."""
+    monkeypatch.setitem(require.__globals__, "REPO", tmp_path)
+    absent = tmp_path / "absent.sh"
+
+    def skipped() -> bool:
+        try:
+            require(absent)
+        except pytest.skip.Exception:
+            return True
+        return False
+
+    assert not skipped(), "unmarked tree: a missing input must fail, not skip"
+    (tmp_path / downstream.MARKER).write_text("")
+    assert skipped(), "marked copy: a missing input skips"
+    (tmp_path / "memory" / "dev_logs_x").mkdir(parents=True)
+    assert not skipped(), "marker beside dev logs: a contradiction, checked strict"
+    (tmp_path / "memory" / "dev_logs_x").rmdir()
+    absent.write_text("")
+    assert not skipped(), "marked copy with the input present: no skip"
+
+
 @pytest.fixture(scope="module")
 def world():
+    require(gen.LEG, gen.PUBLIC_DATA)
     data_pub = gen.load_yaml(gen.PUBLIC_DATA)
     data_priv = gen.load_yaml(gen.PRIVATE_DATA) if gen.PRIVATE_DATA.is_file() else {}
     specs, g, ship = gen.model_specs(), cg.scan_rows(cg.grep_rows()), gen.ShipRule()
@@ -165,6 +208,7 @@ def test_a_variable_used_only_by_a_sync_script_is_not_public(world):
 
 @pytest.mark.parametrize("name", ["config_graph.json", "A2MC_Config_Card.md", "A2MC_Config_Network.html"])
 def test_no_host_path_or_private_destination_in_a_public_output(name):
+    require(gen.PUBLIC_DIR / name, gen.LEG)
     text = (gen.PUBLIC_DIR / name).read_text()
     assert not gen.HOST_PATH.search(text), name
     # a leg named for its destination, sync_adapterkit_for<Destination>.sh: that name must not appear
@@ -175,6 +219,7 @@ def test_no_host_path_or_private_destination_in_a_public_output(name):
 
 
 def test_the_private_folder_is_on_no_sync_leg():
+    require(gen.LEG)
     assert len(LEGS) >= 2, "premise: both sync legs are here"
     for leg in LEGS:
         assert "a2mc_graph_private" not in leg.read_text(), leg.name
@@ -182,6 +227,7 @@ def test_the_private_folder_is_on_no_sync_leg():
 
 
 def test_the_generated_files_are_current():
+    require(gen.LEG, gen.PUBLIC_DATA)
     assert gen.main(["--check"]) == 0
 
 
@@ -234,8 +280,9 @@ def test_the_models_are_read_from_the_specs():
 def test_the_configuration_page_is_titled_as_the_configuration_network(path):
     """The page's template was copied from the harness page's, and its browser title still read
     "A2MC Harness Network": two tabs with one name. Every title in the page names this graph."""
-    if not path.is_file():
+    if path.parent == gen.PRIVATE_DIR and not path.is_file():
         pytest.skip("the private page exists only in the development repository")
+    require(path)
     text = path.read_text()
     titles = re.findall(r"<title>(.*?)</title>|&lt;title&gt;(.*?)&lt;/title&gt;|\btitle=\"([^\"]*)\"", text)
     names = [t for row in titles for t in row if t]

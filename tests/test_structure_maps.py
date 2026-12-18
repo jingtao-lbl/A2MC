@@ -15,6 +15,10 @@ What would make these FAIL:
   * `Offline/` in a map, or a development-only entry in the user guide's map;
   * the parse of either source going blind (the counts are asserted).
 
+In a tree a sync has marked as a downstream copy (tools/downstream.py), a test that needs the sync
+leg, which no copy carries, skips, and so does the root `CLAUDE.md` map, since a project repository
+keeps its own `CLAUDE.md`. Unmarked, both fail as above.
+
 Author: Jing Tao with Claude on Perlmutter
 """
 from __future__ import annotations
@@ -24,6 +28,8 @@ import subprocess
 from pathlib import Path
 
 import pytest
+
+from tools import downstream
 
 REPO = Path(__file__).resolve().parents[1]
 LEG = REPO / "scripts" / "sync_adapterkit_to_public.sh"
@@ -35,6 +41,9 @@ MAPS = {
 
 def _map_block(path: Path, heading: str) -> str:
     """The first fenced block after `heading`."""
+    if path.name == "CLAUDE.md" and downstream.is_downstream(REPO):
+        pytest.skip("in a copy the root CLAUDE.md may be the destination's own document; "
+                    "the development repository checks the framework's")
     text = path.read_text()
     m = re.search(re.escape(heading) + r"\n+```\n(.*?)\n```", text, re.S)
     assert m, f"{path.name}: no fenced map under {heading!r}"
@@ -43,6 +52,9 @@ def _map_block(path: Path, heading: str) -> str:
 
 def _shipped_top_level() -> set:
     """First path component of every entry on the public leg's include list."""
+    absent = downstream.absent_in_copy(REPO, LEG)
+    if absent:
+        pytest.skip(f"reads the public sync leg, which no copy of the framework carries: {absent[0]}")
     text = LEG.read_text()
     m = re.search(r"^INCLUDE_FILES=\(\n(.*?)^\)", text, re.M | re.S)
     assert m, "INCLUDE_FILES array not found in the public leg"

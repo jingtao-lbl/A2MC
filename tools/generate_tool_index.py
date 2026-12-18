@@ -86,6 +86,39 @@ def git_ls(root):
     return [l for l in out.splitlines() if l]
 
 
+def git_ls_staged(root):
+    """[(path, blob)] for every file in the index (stage 0), submodules left out."""
+    out = subprocess.run(["git", "ls-files", "-s", "-z"], cwd=str(root), stdout=subprocess.PIPE, check=True).stdout
+    rows = []
+    for rec in out.split(b"\0"):
+        if not rec:
+            continue
+        meta, path = rec.split(b"\t", 1)
+        mode, blob, stage = meta.split()
+        if stage == b"0" and mode != b"160000":
+            rows.append((path.decode("utf-8", "replace"), blob.decode()))
+    return rows
+
+
+def read_blobs(root, blobs):
+    """{blob: text} for each blob, through one `git cat-file --batch`."""
+    if not blobs:
+        return {}
+    out = subprocess.run(["git", "cat-file", "--batch"], cwd=str(root), input="".join(b + "\n" for b in blobs).encode(),
+                         stdout=subprocess.PIPE, check=True).stdout
+    texts, i = {}, 0
+    for blob in blobs:
+        nl = out.index(b"\n", i)
+        head = out[i:nl].split()
+        if len(head) < 3:                      # "<blob> missing"
+            i = nl + 1
+            continue
+        start = nl + 1
+        texts[blob] = out[start:start + int(head[2])].decode("utf-8", "replace")
+        i = start + int(head[2]) + 1
+    return texts
+
+
 #: a module docstring before any code: optional shebang/comments/blank lines, then the string.
 _LEADING_DOC = re.compile(r'\A(?:[ \t]*(?:#[^\n]*)?\n)*[ \t]*[rRuU]?("""|\'\'\')(.*?)\1', re.S)
 
@@ -98,13 +131,15 @@ def _first_text(lines):
     return None
 
 
-def summary_of(path):
+def summary_of(path, txt=None):
     """The author's own one-liner: a Python module docstring's first line, or a shell script's first
-    comment line with words in it (skipping the shebang and ruler lines)."""
-    try:
-        txt = path.read_text(errors="replace")
-    except OSError:
-        return "_(unreadable)_"
+    comment line with words in it (skipping the shebang and ruler lines). `txt` is the file's text
+    when it was read already (from the index)."""
+    if txt is None:
+        try:
+            txt = path.read_text(errors="replace")
+        except OSError:
+            return "_(unreadable)_"
     if path.suffix == ".sh":
         comments = [l.lstrip("#") for l in txt.splitlines()[:40]
                     if l.startswith("#") and not l.startswith("#!")]
@@ -123,10 +158,10 @@ def summary_of(path):
     return _first_text(doc.splitlines()) or "_(empty docstring)_"
 
 
-def is_cli(path):
+def is_cli(path, txt=None):
     if path.suffix == ".sh":
         return True
-    txt = path.read_text(errors="replace")
+    txt = path.read_text(errors="replace") if txt is None else txt
     return "argparse" in txt or '__name__ == "__main__"' in txt or "__name__ == '__main__'" in txt
 
 

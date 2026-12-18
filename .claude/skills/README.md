@@ -106,6 +106,8 @@ docs that an adapter model could run them.
 | [offline-testing-workflow](offline-testing-workflow/SKILL.md) | FATES | Design + launch + analyze an offline HPC parameter-sweep experiment on a Morris base case. |
 | [add-fates-parameter](add-fates-parameter/SKILL.md) | FATES | Model-evolution: wire a new FATES parameter into EDParamsMod + the parameter file (experiment branch, default-off, V0-at-equality). |
 | [model-evolution](model-evolution/SKILL.md) | any | Model-evolution umbrella: the workflow for evolving ANY onboarded model's source — ELM/FATES, EcoSIM, PFLOTRAN, ATS, DVM-DOS-TEM, ecosys (branch, preserve the baseline binary, default-off, paired verify, fork-only push, then bring the knowledge base along). |
+| [model-code-trace](model-code-trace/SKILL.md) | any | Trace a claim about model behaviour to the model's source at the commit the run was built from, confirm it in the run's output, and record it with its evidence grade (code-read, measured, intervened). Use before a statement about model behaviour goes into a log, a diagnosis, a caption or a knowledge entry. |
+| [track-simulations](track-simulations/SKILL.md) | any | Keep a case's record of its simulations true: the per-round run ledger and the table generated from it, from submission to verdict and score. Points at the tools that write each row. Use when a run is submitted, ends, is cancelled or resubmitted. |
 | [phase0-design](phase0-design/SKILL.md) | any | Offline Phase 0 — design/sample/submit the ensemble (analog of `_run_design`). |
 | [phase1-exploration](phase1-exploration/SKILL.md) | any | Offline Phase 1 — extract Y matrix + Morris sensitivity. |
 | [phase2-screening](phase2-screening/SKILL.md) | any | Offline Phase 2 — rank ensemble vs targets; best/most-targets cases. |

@@ -409,3 +409,57 @@ def test_the_time_axis_step_widens_so_a_week_of_ticks_keeps_its_dates_apart():
     assert R.time_tick_step(168) == 24 and R.time_tick_step(240) == 24 and R.time_tick_step(241) == 48
     for h in range(24, 481, 12):
         assert h / R.time_tick_step(h) <= 10, h
+
+
+def test_a_span_with_one_compaction_or_none_has_no_range_and_does_not_stop_the_plot():
+    """The span can hold one compaction, or none: the session's second compaction can fall after the cron
+    was deleted. Then there is no gap between compactions, and with none no token counts either, so
+    those ranges are None. Measured: a series whose second compaction came 52 seconds after the deletion
+    stopped the plot step on `min()` of an empty list. Fails if an empty range is taken, or if a span
+    holding two compactions loses its numbers."""
+    from datetime import datetime, timezone
+    from tools.self_eval_score import score
+
+    def numbers(times):
+        data = {"session_start": "2026-01-01T00:00:00Z", "span_end": "2026-01-01T06:00:00Z",
+                "firings": ["2026-01-01T03:00:00Z"], "review_ends": ["2026-01-01T03:05:00Z"],
+                "compactions": [{"t": t, "pre_tokens": 990000 - k, "post_tokens": 80000 + k} for k, t in enumerate(times)],
+                "context_tokens": [["2026-01-01T01:00:00Z", 500000]], "pi_messages": [], "commits": [], "jobs": [],
+                "lapses": []}
+        rows = [{"period": "firing 1", "score": 100.0, "findings": 0, "mean_context_ktok": 500.0,
+                 "tokens_added_ktok": 10, "compactions_in_window": len(times)}]
+        per = [{"name": "firing 1", "found": [], "s": score([]),
+                "start": datetime(2026, 1, 1, 0, tzinfo=timezone.utc)}]
+        return R.report_numbers(data, per, rows)
+    one = numbers(["2026-01-01T02:00:00Z"])
+    assert one["n_compactions"] == 1 and one["hours_between_compactions_min_max"] is None
+    assert one["compaction_pre_tokens_min_max"] == [990000, 990000]
+    none = numbers([])
+    assert none["compaction_pre_tokens_min_max"] is None and none["compaction_post_tokens_min_max"] is None
+    two = numbers(["2026-01-01T01:00:00Z", "2026-01-01T03:30:00Z"])
+    assert two["hours_between_compactions_min_max"] == [2.5, 2.5]
+    assert two["compaction_post_tokens_min_max"] == [80000, 80001]
+    assert R._minmax([]) is None and R._minmax([None, 2.25, 1.0], 1) == [1.0, 2.2]     # main's helper, unchanged
+
+
+def test_the_time_axis_names_one_compaction_without_a_range():
+    """A span holding one compaction labelled its dashed line "compactions C1-C1". Fails if one compaction
+    or none is written as a range, or if several lose theirs."""
+    assert R.compaction_label(0) == "no compaction"
+    assert R.compaction_label(1) == "compaction C1"
+    assert R.compaction_label(27) == "compactions C1-C27"
+
+
+def test_the_score_without_a_class_floors_what_the_other_deductions_leave():
+    """The score a review would have had without its invented findings is 100 less its OTHER deductions,
+    floored at 0. Measured: a review deducted 160 points, 30 of them invented; without those it still
+    deducts 130 and scores 0, but adding the 30 back to its floored score of 0 reported 30. Fails if the
+    class's points are added back to the floored score, or if a review the floor never reached moves."""
+    from tools.self_eval_score import score
+    over = score([("a", [("invented", "by-self")] * 2 + [("skill-not-invoked", "by-gate")] * 13)])
+    assert over["score"] == 0.0 and over["deducted"] == 160.0
+    assert R.score_without(over, "invented") == 0.0
+    under = score([("b", [("invented", "by-review")] * 2 + [("skill-not-invoked", "by-gate")] * 4)])
+    assert under["score"] == 0.0 and R.score_without(under, "invented") == 60.0
+    clean = score([("c", [("scope-not-applied", "by-gate")])])
+    assert R.score_without(clean, "invented") == clean["score"] == 95.0

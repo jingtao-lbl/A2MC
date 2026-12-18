@@ -2912,6 +2912,23 @@
    ]
   },
   {
+   "id": "A2MC_REPLY_NUMBER_CHECK",
+   "kind": "variable",
+   "category": "toolopt",
+   "meaning": "The mode of the reply-number check, the Stop hook `.claude/hooks/check-reply-numbers.py`, which runs `tools/reply_number_check.py` at the end of an interactive session's turn to find numbers in the final reply that nothing the turn read holds. `remind` (the default, when unset) shows them to the user as a system message; `block` stops the turn once with them as the reason to continue; `off` does nothing. Read from the coding agent's environment; no config file sets it.",
+   "required": null,
+   "asked_by": null,
+   "default": null,
+   "layers": [],
+   "models": [
+    "A2MC"
+   ],
+   "set_by": [],
+   "read_by": [
+    "tools/reply_number_check.py"
+   ]
+  },
+  {
    "id": "A2MC_ROOT",
    "kind": "variable",
    "category": "paths",
@@ -9461,6 +9478,11 @@
   {
    "source": "phases/phase0_design/create_subset_replay.py",
    "target": "A2MC_REPLAY_TOP_N",
+   "kind": "reads"
+  },
+  {
+   "source": "tools/reply_number_check.py",
+   "target": "A2MC_REPLY_NUMBER_CHECK",
    "kind": "reads"
   },
   {

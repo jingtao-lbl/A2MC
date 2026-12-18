@@ -204,6 +204,7 @@ Set on a tool's command line or environment for one run of that tool, not in the
 | `A2MC_PLOT_SCRIPT_DIR` | Milestone plot tool: folder of the plotting script. | script or job file |  |
 | `A2MC_POLL_INTERVAL_SECONDS` | Ensemble monitor: seconds between checks (default 1800). | script or job file |  |
 | `A2MC_REGEN_HELPER` | Ensemble monitor: the script that regenerates the milestone plot. | script or job file |  |
+| `A2MC_REPLY_NUMBER_CHECK` | The mode of the reply-number check, the Stop hook `.claude/hooks/check-reply-numbers.py`, which runs `tools/reply_number_check.py` at the end of an interactive session's turn to find numbers in the final reply that nothing the turn read holds. `remind` (the default, when unset) shows them to the user as a system message; `block` stops the turn once with them as the reason to continue; `off` does nothing. Read from the coding agent's environment; no config file sets it. | nothing |  |
 | `A2MC_TARGET_TOTAL` | Ensemble monitor: how many cases to expect. | script or job file |  |
 | `A2MC_TRANS_RESTART_PATH` | Ensemble monitor: the glob of the restart file that shows a FATES case finished. | script or job file |  |
 | `A2MC_WATCHER_SNAPSHOT` | Set by the job watcher's run-scoped copy of itself, so the copy does not copy itself again. | script or job file |  |

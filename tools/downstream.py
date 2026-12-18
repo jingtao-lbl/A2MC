@@ -34,3 +34,20 @@ def state(root: Path):
 
 def is_downstream(root: Path) -> bool:
     return state(root)[0]
+
+
+def absent_in_copy(root: Path, *paths) -> list:
+    """The `paths` (absolute, or relative to `root`) that do not exist, when `root` is a marked copy.
+
+    For a shipped test that checks the development repository against something no copy carries: a
+    sync leg, a development case, a dev log, a data file a leg leaves out. The test skips when this
+    is non-empty. In an unmarked tree it is always empty, so there a missing input still fails.
+    """
+    if not is_downstream(root):
+        return []
+    out = []
+    for p in paths:
+        p = Path(p)
+        if not (p if p.is_absolute() else root / p).exists():
+            out.append((p.relative_to(root) if p.is_absolute() else p).as_posix())
+    return out

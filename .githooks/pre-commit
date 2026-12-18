@@ -946,8 +946,9 @@ fi
 # (27) tools/generate_skill_graph.py --check -- the skill graph tracks the catalogue.
 # ADVISORY, and gated on a skill actually changing. The graph is a generated view of
 # .claude/skills/; it went eight skills stale as a hand-built snapshot because nothing compared it
-# to the catalogue. It ships nowhere, so a stale one blocks nobody -- hence a warning rather than a
-# refusal. What it must not do is go unnoticed again.
+# to the catalogue. Both sync legs ship it as generated here, so in a copy, which holds fewer skills,
+# it reads as stale until regenerated there; a stale graph blocks nobody -- hence a warning rather
+# than a refusal. What it must not do is go unnoticed again.
 # Both graphs DERIVE from these: the skill catalogue, the hook itself, the agent hooks, and the
 # curated halves. A change to any of them can make a committed graph stale.
 if git diff --cached --name-only --diff-filter=ACMRD | grep -qE '^\.claude/skills/[^/]+/SKILL\.md$|^\.githooks/pre-commit$|^\.claude/hooks/|^docs/a2mc_graph/.*\.yaml$'; then
@@ -1507,6 +1508,64 @@ if git diff --cached --name-only --diff-filter=ACMR | grep -qE '^use_cases/[^/]+
             echo "  above. Cite the file that holds it in the same paragraph, list item or table (or" >&2
             echo "  its section), write the output that computes it into the folder, or correct it." >&2
             exit 1
+        fi
+    fi
+fi
+
+# (52) tools/check_no_devnull.py --staged -- a line this commit ADDS to one of A2MC's own scripts does
+# not send output to the null device, in any spelling the checker's header lists (PI's rule for new
+# code, 2026-12-12: output thrown away cannot be read when the command goes wrong). The block calls the
+# tool for any staged .py, .sh or .tmpl file or git hook, and the TOOL decides what is A2MC's own: the
+# framework's code folders, the case templates under use_cases/, and a model's .tmpl run templates; not
+# a real case, and not a script kept in a dev log's attachment folder. A line already in a script is not
+# judged. A line that must name the device without using it carries the marker the checker's header
+# describes. The tool is the other branch's, taken unchanged. BLOCKING on exit 1. A crash or any other
+# status says "did not run" and does not block.
+if { git diff --cached --name-only --diff-filter=ACMR || true; } | grep -qE '(\.(py|sh|tmpl)$|^\.githooks/)'; then
+    PY="$(pick_py)"
+    if [[ -n "$PY" ]]; then
+        set +e
+        CND_OUT="$(run_tool "$PY" "$ROOT/tools/check_no_devnull.py" --staged 2>&1)"
+        CND_RC=$?
+        set -e
+        # A refusal is exit 1 WITH the checker's own count line. Exit 1 without it is a crash (an
+        # uncaught Python error also exits 1), and that must not block.
+        if [[ $CND_RC -eq 1 ]] && ! grep -qF "send output to the null device" <<< "$CND_OUT"; then CND_RC=3; fi
+        if [[ $CND_RC -ne 0 && $CND_RC -ne 1 ]]; then
+            echo "$CND_OUT" | tail -5 >&2 || true
+            echo "pre-commit (52): the null-device check did not run (exit $CND_RC); not blocking." >&2
+        elif [[ $CND_RC -eq 1 ]]; then
+            echo "" >&2
+            echo "$CND_OUT" | sed 's/^/  /' >&2
+            echo "pre-commit (52): a line this commit adds to a script sends output to the null device." >&2
+            echo "  Write it to a file under tmp/, let it print, or capture it with subprocess.PIPE." >&2
+            exit 1
+        fi
+    fi
+fi
+
+# (53) tools/check_tool_routed.py --staged -- a command-line script this commit ADDS under tools/,
+# scripts/ or a phase folder is named by a skill, above that skill's changelog, or says in its header
+# why it is not (`Not routed: <why>`, for a script only another tool or a hook runs). A skill is what
+# an agent has in front of it while it works, so a tool no skill names is one the next session will
+# not reach. Scripts already in the tree are not judged: run the tool with no argument for the report.
+# The tool is the other branch's, taken unchanged. BLOCKING on exit 1 with the checker's own count
+# line in its output; any other failure says "did not run" and does not block.
+if { git diff --cached --name-only --diff-filter=A || true; } | grep -qE '^(tools|scripts|phases)/.*\.(py|sh)$'; then
+    PY="$(pick_py)"
+    if [[ -n "$PY" ]]; then
+        set +e
+        CTR_OUT="$(run_tool "$PY" "$ROOT/tools/check_tool_routed.py" --staged 2>&1)"
+        CTR_RC=$?
+        set -e
+        if [[ $CTR_RC -eq 1 ]] && grep -qF "named by no skill" <<< "$CTR_OUT"; then
+            echo "" >&2
+            echo "$CTR_OUT" | sed 's/^/  /' >&2
+            echo "pre-commit (53): a script this commit adds is named by no skill -- see above." >&2
+            exit 1
+        elif [[ $CTR_RC -ne 0 ]]; then
+            echo "$CTR_OUT" | tail -5 >&2 || true
+            echo "pre-commit (53): the routed-tool check did not run (exit $CTR_RC); not blocking." >&2
         fi
     fi
 fi

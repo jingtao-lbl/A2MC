@@ -393,6 +393,9 @@ variables:
   A2MC_REPLAY_TOP_N:
     category: loop
     meaning: 'Subset replay: how many top cases (default 200).'
+  A2MC_REPLY_NUMBER_CHECK:
+    category: toolopt
+    meaning: 'The mode of the reply-number check, the Stop hook `.claude/hooks/check-reply-numbers.py`, which runs `tools/reply_number_check.py` at the end of an interactive session''s turn to find numbers in the final reply that nothing the turn read holds. `remind` (the default, when unset) shows them to the user as a system message; `block` stops the turn once with them as the reason to continue; `off` does nothing. Read from the coding agent''s environment; no config file sets it.'
   A2MC_REPO:
     category: paths
     meaning: The A2MC checkout, read by two `EcoSIM_Lusignan` case scripts whose default is a home-directory path.

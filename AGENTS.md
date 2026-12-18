@@ -207,6 +207,8 @@ At a glance. Most skills apply to every model. Five are one model's run skill (`
 | `offline-testing-workflow` | **FATES** | Design + launch + analyze a parameter-sweep HPC experiment |
 | `add-fates-parameter` | **FATES** | Model-evolution: wire a new FATES parameter into EDParamsMod + the parameter file |
 | `model-evolution` | any | Model-evolution umbrella: the workflow for evolving ANY onboarded model's source code (ELM/FATES, EcoSIM, PFLOTRAN, ATS, DVM-DOS-TEM, ecosys) |
+| `model-code-trace` | any | Trace a claim about model behaviour to the model's source at the commit the run was built from, confirm it in the run's output, and record it with its evidence grade (code-read, measured, intervened) |
+| `track-simulations` | any | Keep a case's record of its simulations true: the per-round run ledger and the table generated from it, from submission to verdict and score. Points at the tools that write each row |
 | `phase0-design` | any | Offline Phase 0 — design/sample/submit the ensemble |
 | `phase1-exploration` | any | Offline Phase 1 — extract Y matrix + Morris sensitivity |
 | `phase2-screening` | any | Offline Phase 2 — rank ensemble vs validation targets |

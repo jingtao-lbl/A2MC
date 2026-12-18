@@ -519,3 +519,66 @@ candidates:
   source_commit: 8e15619
   promoted_from: use_cases/Ecosys_Kougarok/reports/20261207b_R1_cycle7_the_mosss_light_is_saturated_and_class_1_overshoots_at_g2/graph_gap_candidates.yaml#G1
   promoted_at: '2026-12-07'
+- id: ecosys-016
+  from: parameter:SCNV
+  relation: affects
+  to: output:PSI_CAN
+  source:
+  - f77src/ecosys_core/hour1.f:933 (hour1)
+  - f77src/ecosys_core/hour1.f:1971 (hour1)
+  - f77src/ecosys_core/uptake.f:379-380 (uptake)
+  - f77src/ecosys_core/uptake.f:430 (uptake)
+  - f77src/ecosys_core/uptake.f:649-650 (uptake)
+  - f77src/ecosys_core/uptake.f:746 (uptake)
+  claim: The vertical conductivity factor SCNV sets the canopy water potential through root water uptake. SCNV scales
+    each layer's vertical hydraulic conductivity table, HCND(3,K,L) = SCNV(L)*YK*SUM1/SUM2 (hour1.f:933); the conductivity
+    a root sees, CNDU, is the mean of a lateral and the vertical entry at the layer's water content (hour1.f:1971);
+    the soil's resistance to uptake is RSSX = RSSL/CNDU (uptake.f:379-380) and enters the soil-plus-root resistance
+    RSRS (uptake.f:430); each rooted layer's uptake is (PSILC - PSIST1(L))/RSRS (uptake.f:649-650); and the canopy
+    water potential PSILT is iterated until uptake balances transpiration (uptake.f:746). A lower SCNV raises the
+    soil resistance, so the canopy must fall to a lower water potential to draw the same water. Holds in layers
+    the roots occupy (ILYR 1), whose water and conductivity are above zero.
+  prompted_by: 'Ecosys_PointReyes R1 c02: arms A1 (case 89''s plant values on E6''s soil) and A3 (case 89''s whole
+    deck, SCNV x0.2 among six soil values) differ only in the soil files and the fourth significant figure of two
+    site values (deck_contrast_a1_a3.txt, stem 20261204j); A1 keeps no canopy at cells 1 to 3 and A3 keeps cell
+    3''s (spring_budget_case89_a3.csv, stem 20261204j). The graph gives SCNV no route to PSI_CAN or the leaf area.'
+  found: 2026-12-14
+  review: accepted
+  review_note: 'Accepted 2026-12-14. Every citation re-read at 8e15619 in the model checkout: HCND(N,K,L)=SCNV(L)*YK*SUM1/SUM2
+    inside IF(N.EQ.3) (hour1.f:933); CNDU(L)=0.5*(HCND(1,K,L)+HCND(3,K,L)) (hour1.f:1971); RSSL and RSSX(N,L)=RSSL/CNDU(L)
+    (uptake.f:379-380); RSRS(N,L)=RSSX(N,L)+RSRT(N,L) (uptake.f:430); UPWTR bounded by (PSILC-PSIST1(L))/RSRS(N,L)
+    for ILYR(N,L) 1 (uptake.f:649-650); PSILT=AMIN1(0.0,PSILT+0.5*DPSI) before the next iteration (uptake.f:746).
+    Condition stated in the claim: rooted layers only. The cycle''s runs used the runoff-netting fix build 08f85b2,
+    which changes none of these lines.'
+  source_commit: 8e15619
+  promoted_from: use_cases/Ecosys_PointReyes/reports/20261214a_R1_cycle2_the_downslope_canopy_follows_the_soil_and_is_fragile/graph_gap_candidates.yaml#G1
+  promoted_at: '2026-12-14'
+- id: ecosys-017
+  from: parameter:SCNH
+  relation: affects
+  to: output:PSI_CAN
+  source:
+  - f77src/ecosys_core/hour1.f:943 (hour1)
+  - f77src/ecosys_core/hour1.f:1971 (hour1)
+  - f77src/ecosys_core/uptake.f:379-380 (uptake)
+  - f77src/ecosys_core/uptake.f:430 (uptake)
+  - f77src/ecosys_core/uptake.f:649-650 (uptake)
+  - f77src/ecosys_core/uptake.f:746 (uptake)
+  claim: 'The lateral conductivity factor SCNH sets the canopy water potential through root water uptake, by the
+    same chain as SCNV: SCNH scales the lateral entries of the conductivity table, HCND(N,K,L) = SCNH(L)*YK*SUM1/SUM2
+    for N 1 and 2 (hour1.f:943); half of the conductivity a root sees, CNDU, is the lateral entry HCND(1) (hour1.f:1971);
+    and CNDU sets the soil resistance to uptake (uptake.f:379-380, uptake.f:430), the uptake from each rooted layer
+    (uptake.f:649-650) and the canopy water potential it balances (uptake.f:746). Holds in layers the roots occupy
+    (ILYR 1).'
+  prompted_by: 'Ecosys_PointReyes R1 c02: A3 carries case 89''s SCNH x0.794597 with five other soil values and keeps
+    cell 3''s canopy where A1, on E6''s soil, keeps none (deck_contrast_a1_a3.txt, spring_budget_case89_a3.csv,
+    stem 20261204j); along case 89''s Morris trajectory the step SCNH 5 to 0.7946 (case 86 to 87) gave cells 1 to
+    3 canopies (steps_trajectory_81to100.txt, stem 20261204d). The graph gives SCNH no route to PSI_CAN.'
+  found: 2026-12-14
+  review: accepted
+  review_note: 'Accepted 2026-12-14. Re-read at 8e15619: the ELSE branch HCND(N,K,L)=SCNH(L)*YK*SUM1/SUM2 for N
+    other than 3 (hour1.f:943); CNDU takes HCND(1,K,L), a lateral entry, with HCND(3,K,L) (hour1.f:1971); the uptake
+    lines as in G1. Condition stated in the claim: rooted layers only.'
+  source_commit: 8e15619
+  promoted_from: use_cases/Ecosys_PointReyes/reports/20261214a_R1_cycle2_the_downslope_canopy_follows_the_soil_and_is_fragile/graph_gap_candidates.yaml#G2
+  promoted_at: '2026-12-14'
